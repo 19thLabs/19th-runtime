@@ -1,0 +1,58 @@
+[
+ {
+  "age": 18,
+  "region": "n"
+ },
+ {
+  "age": 40,
+  "region": "s"
+ },
+ {
+  "age": null,
+  "region": "N"
+ },
+ {
+  "age": 90,
+  "region": "e"
+ },
+ {
+  "age": "65",
+  "region": ""
+ },
+ {
+  "age": 10,
+  "region": null
+ },
+ {
+  "age": 95,
+  "region": "n"
+ },
+ {
+  "age": 18,
+  "region": "s"
+ },
+ {
+  "age": 40,
+  "region": "N"
+ },
+ {
+  "age": null,
+  "region": "e"
+ },
+ {
+  "age": 90,
+  "region": ""
+ },
+ {
+  "age": "65",
+  "region": null
+ },
+ {
+  "age": 10,
+  "region": "n"
+ },
+ {
+  "age": 95,
+  "region": "s"
+ }
+]

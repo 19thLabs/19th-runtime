@@ -1,0 +1,23 @@
+{
+ "effective_inputs": [
+  {
+   "kind": "numeric",
+   "name": "hour"
+  },
+  {
+   "kind": "numeric",
+   "name": "temp"
+  },
+  {
+   "kind": "categorical",
+   "name": "season"
+  }
+ ],
+ "input_columns": [
+  "hour",
+  "temp",
+  "season"
+ ],
+ "output_kind": "count_value",
+ "task": "count"
+}

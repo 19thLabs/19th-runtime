@@ -1,0 +1,501 @@
+{
+ "constants": {
+  "labels": null,
+  "levels": [
+   0.1,
+   0.2,
+   0.3,
+   0.4,
+   0.5,
+   0.6,
+   0.7,
+   0.8,
+   0.9
+  ],
+  "range80_scale": 1.0,
+  "values": null
+ },
+ "rows": [
+  {
+   "datetime_invalid": {},
+   "label_index": 1,
+   "probabilities": [
+    0.4527112543582916,
+    0.5472887754440308
+   ],
+   "unseen": {
+    "plan": false,
+    "region": false
+   }
+  },
+  {
+   "datetime_invalid": {},
+   "label_index": 0,
+   "probabilities": [
+    0.936885416507721,
+    0.06311459839344025
+   ],
+   "unseen": {
+    "plan": false,
+    "region": false
+   }
+  },
+  {
+   "datetime_invalid": {},
+   "label_index": 0,
+   "probabilities": [
+    0.5076938271522522,
+    0.4923062026500702
+   ],
+   "unseen": {
+    "plan": true,
+    "region": false
+   }
+  },
+  {
+   "datetime_invalid": {},
+   "label_index": 0,
+   "probabilities": [
+    0.8931623101234436,
+    0.106837697327137
+   ],
+   "unseen": {
+    "plan": false,
+    "region": false
+   }
+  },
+  {
+   "datetime_invalid": {},
+   "label_index": 0,
+   "probabilities": [
+    0.9686812162399292,
+    0.031318821012973785
+   ],
+   "unseen": {
+    "plan": false,
+    "region": false
+   }
+  },
+  {
+   "datetime_invalid": {},
+   "label_index": 0,
+   "probabilities": [
+    0.8933191299438477,
+    0.10668084025382996
+   ],
+   "unseen": {
+    "plan": false,
+    "region": false
+   }
+  },
+  {
+   "datetime_invalid": {},
+   "label_index": 1,
+   "probabilities": [
+    0.4700830578804016,
+    0.5299170017242432
+   ],
+   "unseen": {
+    "plan": false,
+    "region": false
+   }
+  },
+  {
+   "datetime_invalid": {},
+   "label_index": 0,
+   "probabilities": [
+    0.8977818489074707,
+    0.10221811383962631
+   ],
+   "unseen": {
+    "plan": false,
+    "region": false
+   }
+  },
+  {
+   "datetime_invalid": {},
+   "label_index": 0,
+   "probabilities": [
+    0.6044166684150696,
+    0.3955833911895752
+   ],
+   "unseen": {
+    "plan": false,
+    "region": false
+   }
+  },
+  {
+   "datetime_invalid": {},
+   "label_index": 1,
+   "probabilities": [
+    0.44222119450569153,
+    0.5577787756919861
+   ],
+   "unseen": {
+    "plan": false,
+    "region": false
+   }
+  },
+  {
+   "datetime_invalid": {},
+   "label_index": 0,
+   "probabilities": [
+    0.8933191299438477,
+    0.10668084025382996
+   ],
+   "unseen": {
+    "plan": false,
+    "region": false
+   }
+  },
+  {
+   "datetime_invalid": {},
+   "label_index": 0,
+   "probabilities": [
+    0.8977818489074707,
+    0.10221811383962631
+   ],
+   "unseen": {
+    "plan": true,
+    "region": false
+   }
+  },
+  {
+   "datetime_invalid": {},
+   "label_index": 0,
+   "probabilities": [
+    0.5076938271522522,
+    0.4923062026500702
+   ],
+   "unseen": {
+    "plan": true,
+    "region": false
+   }
+  },
+  {
+   "datetime_invalid": {},
+   "label_index": 0,
+   "probabilities": [
+    0.7143864035606384,
+    0.2856135964393616
+   ],
+   "unseen": {
+    "plan": false,
+    "region": false
+   }
+  },
+  {
+   "datetime_invalid": {},
+   "label_index": 0,
+   "probabilities": [
+    0.8584553599357605,
+    0.1415446698665619
+   ],
+   "unseen": {
+    "plan": false,
+    "region": false
+   }
+  },
+  {
+   "datetime_invalid": {},
+   "label_index": 1,
+   "probabilities": [
+    0.4700830578804016,
+    0.5299170017242432
+   ],
+   "unseen": {
+    "plan": false,
+    "region": false
+   }
+  },
+  {
+   "datetime_invalid": {},
+   "label_index": 0,
+   "probabilities": [
+    0.8933191299438477,
+    0.10668084025382996
+   ],
+   "unseen": {
+    "plan": false,
+    "region": false
+   }
+  },
+  {
+   "datetime_invalid": {},
+   "label_index": 0,
+   "probabilities": [
+    0.9661603569984436,
+    0.033839598298072815
+   ],
+   "unseen": {
+    "plan": false,
+    "region": false
+   }
+  },
+  {
+   "datetime_invalid": {},
+   "label_index": 0,
+   "probabilities": [
+    0.5510275959968567,
+    0.4489724338054657
+   ],
+   "unseen": {
+    "plan": false,
+    "region": false
+   }
+  },
+  {
+   "datetime_invalid": {},
+   "label_index": 1,
+   "probabilities": [
+    0.3998149633407593,
+    0.6001850366592407
+   ],
+   "unseen": {
+    "plan": false,
+    "region": false
+   }
+  },
+  {
+   "datetime_invalid": {},
+   "label_index": 0,
+   "probabilities": [
+    0.7143864035606384,
+    0.2856135964393616
+   ],
+   "unseen": {
+    "plan": false,
+    "region": false
+   }
+  },
+  {
+   "datetime_invalid": {},
+   "label_index": 1,
+   "probabilities": [
+    0.44222119450569153,
+    0.5577787756919861
+   ],
+   "unseen": {
+    "plan": false,
+    "region": false
+   }
+  },
+  {
+   "datetime_invalid": {},
+   "label_index": 1,
+   "probabilities": [
+    0.44222119450569153,
+    0.5577787756919861
+   ],
+   "unseen": {
+    "plan": false,
+    "region": false
+   }
+  },
+  {
+   "datetime_invalid": {},
+   "label_index": 0,
+   "probabilities": [
+    0.5076938271522522,
+    0.4923062026500702
+   ],
+   "unseen": {
+    "plan": true,
+    "region": false
+   }
+  },
+  {
+   "datetime_invalid": {},
+   "label_index": 1,
+   "probabilities": [
+    0.4700830578804016,
+    0.5299170017242432
+   ],
+   "unseen": {
+    "plan": false,
+    "region": true
+   }
+  },
+  {
+   "datetime_invalid": {},
+   "label_index": 0,
+   "probabilities": [
+    0.8584553599357605,
+    0.1415446698665619
+   ],
+   "unseen": {
+    "plan": false,
+    "region": true
+   }
+  },
+  {
+   "datetime_invalid": {},
+   "label_index": 0,
+   "probabilities": [
+    0.7143864035606384,
+    0.2856135964393616
+   ],
+   "unseen": {
+    "plan": false,
+    "region": false
+   }
+  },
+  {
+   "datetime_invalid": {},
+   "label_index": 0,
+   "probabilities": [
+    0.9661603569984436,
+    0.033839598298072815
+   ],
+   "unseen": {
+    "plan": true,
+    "region": false
+   }
+  },
+  {
+   "datetime_invalid": {},
+   "label_index": 0,
+   "probabilities": [
+    0.8933191299438477,
+    0.10668084025382996
+   ],
+   "unseen": {
+    "plan": false,
+    "region": false
+   }
+  },
+  {
+   "datetime_invalid": {},
+   "label_index": 0,
+   "probabilities": [
+    0.7143864035606384,
+    0.2856135964393616
+   ],
+   "unseen": {
+    "plan": false,
+    "region": false
+   }
+  },
+  {
+   "datetime_invalid": {},
+   "label_index": 1,
+   "probabilities": [
+    0.44222119450569153,
+    0.5577787756919861
+   ],
+   "unseen": {
+    "plan": false,
+    "region": false
+   }
+  },
+  {
+   "datetime_invalid": {},
+   "label_index": 0,
+   "probabilities": [
+    0.9686812162399292,
+    0.031318821012973785
+   ],
+   "unseen": {
+    "plan": false,
+    "region": false
+   }
+  },
+  {
+   "datetime_invalid": {},
+   "label_index": 0,
+   "probabilities": [
+    0.5510275959968567,
+    0.4489724338054657
+   ],
+   "unseen": {
+    "plan": true,
+    "region": false
+   }
+  },
+  {
+   "datetime_invalid": {},
+   "label_index": 0,
+   "probabilities": [
+    0.9661603569984436,
+    0.033839598298072815
+   ],
+   "unseen": {
+    "plan": true,
+    "region": false
+   }
+  },
+  {
+   "datetime_invalid": {},
+   "label_index": 0,
+   "probabilities": [
+    0.8977818489074707,
+    0.10221811383962631
+   ],
+   "unseen": {
+    "plan": true,
+    "region": false
+   }
+  },
+  {
+   "datetime_invalid": {},
+   "label_index": 0,
+   "probabilities": [
+    0.5076938271522522,
+    0.4923062026500702
+   ],
+   "unseen": {
+    "plan": false,
+    "region": false
+   }
+  },
+  {
+   "datetime_invalid": {},
+   "label_index": 0,
+   "probabilities": [
+    0.5510275959968567,
+    0.4489724338054657
+   ],
+   "unseen": {
+    "plan": true,
+    "region": false
+   }
+  },
+  {
+   "datetime_invalid": {},
+   "label_index": 0,
+   "probabilities": [
+    0.508729875087738,
+    0.49127012491226196
+   ],
+   "unseen": {
+    "plan": false,
+    "region": false
+   }
+  },
+  {
+   "datetime_invalid": {},
+   "label_index": 1,
+   "probabilities": [
+    0.4527112543582916,
+    0.5472887754440308
+   ],
+   "unseen": {
+    "plan": false,
+    "region": false
+   }
+  },
+  {
+   "datetime_invalid": {},
+   "label_index": 0,
+   "probabilities": [
+    0.8977818489074707,
+    0.10221811383962631
+   ],
+   "unseen": {
+    "plan": false,
+    "region": true
+   }
+  }
+ ],
+ "task": "binary"
+}

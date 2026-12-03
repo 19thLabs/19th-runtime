@@ -1,0 +1,82 @@
+[
+ {
+  "bm25": 3.5,
+  "brand": "acme",
+  "item": "sku0",
+  "listed": "2021-12-31",
+  "price": 20.0,
+  "query": "q1"
+ },
+ {
+  "bm25": 9.0,
+  "brand": "zen",
+  "item": "sku1",
+  "listed": null,
+  "price": null,
+  "query": "q1"
+ },
+ {
+  "bm25": null,
+  "brand": "ok",
+  "item": "sku2",
+  "listed": "2019-05-01",
+  "price": 150.0,
+  "query": "q1"
+ },
+ {
+  "bm25": 1.0,
+  "brand": "ACME",
+  "item": "sku3",
+  "listed": "garbage",
+  "price": 99.0,
+  "query": "q1"
+ },
+ {
+  "bm25": 12.0,
+  "brand": "new",
+  "item": "sku4",
+  "listed": "2023-07-14",
+  "price": "x",
+  "query": "q1"
+ },
+ {
+  "bm25": "4",
+  "brand": "",
+  "item": "sku5",
+  "listed": "2020-02-29",
+  "price": 5.0,
+  "query": "q2"
+ },
+ {
+  "bm25": 0.5,
+  "brand": null,
+  "item": "sku6",
+  "listed": "NaT",
+  "price": 60.0,
+  "query": " q2 "
+ },
+ {
+  "bm25": 7.0,
+  "brand": "Zen",
+  "item": "sku7",
+  "listed": "2018-01-01",
+  "price": 1.0,
+  "query": 7
+ },
+ {
+  "bm25": 2.0,
+  "brand": "ok",
+  "item": "sku8",
+  "listed": "",
+  "price": 200.0,
+  "query": "7"
+ },
+ {
+  "bm25": 6.5,
+  "brand": "acme",
+  "item": "sku9",
+  "listed": "2022-08-08",
+  "price": 33.0,
+  "query": "solo"
+ }
+]

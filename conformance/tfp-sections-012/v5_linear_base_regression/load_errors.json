@@ -1,0 +1,886 @@
+[
+ {
+  "id": "format_v4",
+  "ops": [
+   {
+    "op": "set",
+    "path": [
+     "manifest",
+     "format"
+    ],
+    "value": "tfp-model-v4"
+   }
+  ],
+  "source": "tfp-serving/4 needs tfp-model-v5",
+  "target": "model"
+ },
+ {
+  "id": "format_unknown",
+  "ops": [
+   {
+    "op": "set",
+    "path": [
+     "manifest",
+     "format"
+    ],
+    "value": "tfp-model-v5.1"
+   }
+  ],
+  "source": "an unknown format string",
+  "target": "model"
+ },
+ {
+  "id": "schema_v3",
+  "ops": [
+   {
+    "op": "set",
+    "path": [
+     "manifest",
+     "serving",
+     "schema"
+    ],
+    "value": "tfp-serving/3"
+   },
+   {
+    "op": "set",
+    "path": [
+     "manifest",
+     "serving",
+     "runtime_api"
+    ],
+    "value": "tfp-runtime-0.8"
+   }
+  ],
+  "source": "a v5 file needs tfp-serving/4",
+  "target": "serving"
+ },
+ {
+  "id": "schema_v2",
+  "ops": [
+   {
+    "op": "set",
+    "path": [
+     "manifest",
+     "serving",
+     "schema"
+    ],
+    "value": "tfp-serving/2"
+   },
+   {
+    "op": "set",
+    "path": [
+     "manifest",
+     "serving",
+     "runtime_api"
+    ],
+    "value": "tfp-runtime-0.7"
+   }
+  ],
+  "source": "a v5 file needs tfp-serving/4",
+  "target": "serving"
+ },
+ {
+  "id": "runtime_pair",
+  "ops": [
+   {
+    "op": "set",
+    "path": [
+     "manifest",
+     "serving",
+     "runtime_api"
+    ],
+    "value": "tfp-runtime-0.8"
+   }
+  ],
+  "source": "tfp-serving/4 only with tfp-runtime-0.9 or 0.10",
+  "target": "serving"
+ },
+ {
+  "id": "nets_missing",
+  "ops": [
+   {
+    "op": "delete",
+    "path": [
+     "manifest",
+     "networks",
+     "nets"
+    ],
+    "value": null
+   }
+  ],
+  "source": "networks.nets is required",
+  "target": "model"
+ },
+ {
+  "id": "nets_short",
+  "ops": [
+   {
+    "op": "delete",
+    "path": [
+     "manifest",
+     "networks",
+     "nets",
+     3
+    ],
+    "value": null
+   }
+  ],
+  "source": "one layout per network",
+  "target": "model"
+ },
+ {
+  "id": "nets_extra_key",
+  "ops": [
+   {
+    "op": "set",
+    "path": [
+     "manifest",
+     "networks",
+     "nets",
+     0,
+     "sigma"
+    ],
+    "value": 0.1
+   }
+  ],
+  "source": "a layout has only layers and pbld",
+  "target": "model"
+ },
+ {
+  "id": "networks_extra_key",
+  "ops": [
+   {
+    "op": "set",
+    "path": [
+     "manifest",
+     "networks",
+     "seeds"
+    ],
+    "value": [
+     17
+    ]
+   }
+  ],
+  "source": "networks has only count and nets",
+  "target": "model"
+ },
+ {
+  "id": "first_layer_kron",
+  "ops": [
+   {
+    "op": "set",
+    "path": [
+     "manifest",
+     "networks",
+     "nets",
+     0,
+     "layers",
+     0
+    ],
+    "value": "kron"
+   }
+  ],
+  "source": "the first hidden layer is dense",
+  "target": "model"
+ },
+ {
+  "id": "layer_kind_unknown",
+  "ops": [
+   {
+    "op": "set",
+    "path": [
+     "manifest",
+     "networks",
+     "nets",
+     0,
+     "layers",
+     3
+    ],
+    "value": "conv"
+   }
+  ],
+  "source": "dense or kron",
+  "target": "model"
+ },
+ {
+  "id": "layers_short",
+  "ops": [
+   {
+    "op": "delete",
+    "path": [
+     "manifest",
+     "networks",
+     "nets",
+     0,
+     "layers",
+     3
+    ],
+    "value": null
+   }
+  ],
+  "source": "one kind per hidden layer",
+  "target": "model"
+ },
+ {
+  "id": "pbld_flag_type",
+  "ops": [
+   {
+    "op": "set",
+    "path": [
+     "manifest",
+     "networks",
+     "nets",
+     0,
+     "pbld"
+    ],
+    "value": 1
+   }
+  ],
+  "source": "pbld is a boolean",
+  "target": "model"
+ },
+ {
+  "id": "count_17",
+  "ops": [
+   {
+    "op": "set",
+    "path": [
+     "manifest",
+     "networks",
+     "count"
+    ],
+    "value": 17
+   }
+  ],
+  "source": "at most 16 networks",
+  "target": "model"
+ },
+ {
+  "id": "depth_disagrees",
+  "ops": [
+   {
+    "op": "set",
+    "path": [
+     "manifest",
+     "student",
+     "depth"
+    ],
+    "value": 5
+   }
+  ],
+  "source": "student.depth is every layout's length",
+  "target": "model"
+ },
+ {
+  "id": "student_width",
+  "ops": [
+   {
+    "op": "set",
+    "path": [
+     "manifest",
+     "student",
+     "width"
+    ],
+    "value": 16
+   }
+  ],
+  "source": "student keys are the public ones",
+  "target": "model"
+ },
+ {
+  "id": "kron_as_dense",
+  "ops": [
+   {
+    "op": "set",
+    "path": [
+     "manifest",
+     "networks",
+     "nets",
+     0,
+     "layers",
+     2
+    ],
+    "value": "dense"
+   }
+  ],
+  "source": "a Kronecker layer's arrays follow its kind",
+  "target": "model"
+ },
+ {
+  "id": "kron_b_missing",
+  "ops": [
+   {
+    "op": "delete",
+    "path": [
+     "arrays",
+     "hidden2.kron_b"
+    ],
+    "value": null
+   }
+  ],
+  "source": "both factors are present",
+  "target": "model"
+ },
+ {
+  "id": "kron_scale_shape",
+  "ops": [
+   {
+    "op": "set",
+    "path": [
+     "arrays",
+     "hidden2.kron_a",
+     "scale",
+     "shape"
+    ],
+    "value": [
+     4
+    ]
+   }
+  ],
+  "source": "one int8 scale per factor row: [r, m]",
+  "target": "model"
+ },
+ {
+  "id": "pbld_spec",
+  "ops": [
+   {
+    "op": "set",
+    "path": [
+     "manifest",
+     "pbld",
+     "spec"
+    ],
+    "value": "tfp-pbld-v9"
+   }
+  ],
+  "source": "spec tfp-pbld-v1 or tfp-pbld-v2",
+  "target": "model"
+ },
+ {
+  "id": "pbld_clip",
+  "ops": [
+   {
+    "op": "set",
+    "path": [
+     "manifest",
+     "pbld",
+     "clip"
+    ],
+    "value": 0
+   }
+  ],
+  "source": "a positive clip",
+  "target": "model"
+ },
+ {
+  "id": "pbld_frequencies",
+  "ops": [
+   {
+    "op": "set",
+    "path": [
+     "manifest",
+     "pbld",
+     "frequencies"
+    ],
+    "value": 65
+   }
+  ],
+  "source": "1-64 frequencies",
+  "target": "model"
+ },
+ {
+  "id": "pbld_outputs_disagree",
+  "ops": [
+   {
+    "op": "set",
+    "path": [
+     "manifest",
+     "pbld",
+     "outputs"
+    ],
+    "value": 2
+   }
+  ],
+  "source": "outputs match the arrays",
+  "target": "model"
+ },
+ {
+  "id": "pbld_extra_key",
+  "ops": [
+   {
+    "op": "set",
+    "path": [
+     "manifest",
+     "pbld",
+     "sigma"
+    ],
+    "value": 0.1
+   }
+  ],
+  "source": "no unknown pbld keys",
+  "target": "model"
+ },
+ {
+  "id": "pbld_missing",
+  "ops": [
+   {
+    "op": "delete",
+    "path": [
+     "manifest",
+     "pbld"
+    ],
+    "value": null
+   }
+  ],
+  "source": "a network using the encoding needs the block",
+  "target": "model"
+ },
+ {
+  "id": "pbld_unused",
+  "ops": [
+   {
+    "op": "set",
+    "path": [
+     "manifest",
+     "networks",
+     "nets",
+     0,
+     "pbld"
+    ],
+    "value": false
+   },
+   {
+    "op": "set",
+    "path": [
+     "manifest",
+     "networks",
+     "nets",
+     2,
+     "pbld"
+    ],
+    "value": false
+   }
+  ],
+  "source": "a block nobody uses",
+  "target": "model"
+ },
+ {
+  "id": "pbld_shared_missing",
+  "ops": [
+   {
+    "op": "delete",
+    "path": [
+     "arrays",
+     "pbld.scale"
+    ],
+    "value": null
+   }
+  ],
+  "source": "pbld.scale is present",
+  "target": "model"
+ },
+ {
+  "id": "pbld_w1_missing",
+  "ops": [
+   {
+    "op": "delete",
+    "path": [
+     "arrays",
+     "pbld.w1"
+    ],
+    "value": null
+   }
+  ],
+  "source": "a network's encoding arrays are present",
+  "target": "model"
+ },
+ {
+  "id": "pbld_flag_without_arrays",
+  "ops": [
+   {
+    "op": "set",
+    "path": [
+     "manifest",
+     "networks",
+     "nets",
+     1,
+     "pbld"
+    ],
+    "value": true
+   }
+  ],
+  "source": "a network using the encoding has its arrays",
+  "target": "model"
+ },
+ {
+  "id": "pbld_int8",
+  "ops": [
+   {
+    "op": "set",
+    "path": [
+     "arrays",
+     "pbld.centre",
+     "dtype"
+    ],
+    "value": "i8"
+   }
+  ],
+  "source": "pbld arrays stay float32",
+  "target": "model"
+ },
+ {
+  "id": "layer1_unfolded",
+  "ops": [
+   {
+    "op": "set",
+    "path": [
+     "manifest",
+     "layer1"
+    ],
+    "value": {
+     "factored": []
+    }
+   }
+  ],
+  "source": "layer1 only on a folded file",
+  "target": "model"
+ },
+ {
+  "id": "feature_layout_alone",
+  "ops": [
+   {
+    "op": "set",
+    "path": [
+     "manifest",
+     "feature_layout"
+    ],
+    "value": {
+     "width": 3
+    }
+   }
+  ],
+  "source": "feature_layout only with embedding columns",
+  "target": "model"
+ },
+ {
+  "id": "linear_base_under_runtime_0_11",
+  "ops": [
+   {
+    "op": "set",
+    "path": [
+     "manifest",
+     "serving",
+     "runtime_api"
+    ],
+    "value": "tfp-runtime-0.11"
+   }
+  ],
+  "source": "the linear base needs tfp-runtime-0.12",
+  "target": "serving"
+ },
+ {
+  "id": "linear_base_under_runtime_0_10",
+  "ops": [
+   {
+    "op": "set",
+    "path": [
+     "manifest",
+     "serving",
+     "runtime_api"
+    ],
+    "value": "tfp-runtime-0.10"
+   }
+  ],
+  "source": "the linear base needs tfp-runtime-0.12",
+  "target": "serving"
+ },
+ {
+  "id": "linear_base_array_under_runtime_0_11",
+  "ops": [
+   {
+    "op": "delete",
+    "path": [
+     "manifest",
+     "linear_base"
+    ],
+    "value": null
+   },
+   {
+    "op": "set",
+    "path": [
+     "manifest",
+     "serving",
+     "runtime_api"
+    ],
+    "value": "tfp-runtime-0.11"
+   }
+  ],
+  "source": "the linear base's array needs tfp-runtime-0.12 too",
+  "target": "serving"
+ },
+ {
+  "id": "section_array_missing",
+  "ops": [
+   {
+    "op": "delete",
+    "path": [
+     "arrays",
+     "rate.base.columns"
+    ],
+    "value": null
+   }
+  ],
+  "source": "the section's array is listed",
+  "target": "model"
+ },
+ {
+  "id": "section_array_dtype",
+  "ops": [
+   {
+    "op": "set",
+    "path": [
+     "arrays",
+     "rate.base.columns",
+     "dtype"
+    ],
+    "value": "f32"
+   }
+  ],
+  "source": "the section's array keeps its own dtype",
+  "target": "model"
+ },
+ {
+  "id": "linear_base_arrays_without_section",
+  "ops": [
+   {
+    "op": "delete",
+    "path": [
+     "manifest",
+     "linear_base"
+    ],
+    "value": null
+   }
+  ],
+  "source": "the linear base's array needs its manifest entry",
+  "target": "model"
+ },
+ {
+  "id": "linear_base_and_rate_trees",
+  "ops": [
+   {
+    "op": "set",
+    "path": [
+     "manifest",
+     "rate_trees"
+    ],
+    "value": {
+     "spec": "tfp-rate-trees/1"
+    }
+   }
+  ],
+  "source": "a file carries the linear base or rate trees, not both",
+  "target": "model"
+ },
+ {
+  "id": "linear_base_spec",
+  "ops": [
+   {
+    "op": "set",
+    "path": [
+     "manifest",
+     "linear_base",
+     "spec"
+    ],
+    "value": "tfp-linear-base/2"
+   }
+  ],
+  "source": "an unknown linear-base spec",
+  "target": "model"
+ },
+ {
+  "id": "linear_base_task",
+  "ops": [
+   {
+    "op": "set",
+    "path": [
+     "manifest",
+     "linear_base",
+     "task"
+    ],
+    "value": "binary"
+   }
+  ],
+  "source": "a section task that is not regression",
+  "target": "model"
+ },
+ {
+  "id": "linear_base_transform",
+  "ops": [
+   {
+    "op": "set",
+    "path": [
+     "manifest",
+     "target_transform"
+    ],
+    "value": "log1p"
+   }
+  ],
+  "source": "the linear base needs target_transform none",
+  "target": "model"
+ },
+ {
+  "id": "linear_base_weights_length",
+  "ops": [
+   {
+    "op": "set",
+    "path": [
+     "manifest",
+     "linear_base",
+     "weights"
+    ],
+    "value": [
+     37.2625123456789,
+     -1250.4999999999998,
+     0.0
+    ]
+   }
+  ],
+  "source": "one weight per column",
+  "target": "model"
+ },
+ {
+  "id": "linear_base_weight_text",
+  "ops": [
+   {
+    "op": "set",
+    "path": [
+     "manifest",
+     "linear_base",
+     "weights",
+     0
+    ],
+    "value": "1.0"
+   }
+  ],
+  "source": "a weight that is not a number",
+  "target": "model"
+ },
+ {
+  "id": "linear_base_weights_missing",
+  "ops": [
+   {
+    "op": "delete",
+    "path": [
+     "manifest",
+     "linear_base",
+     "weights"
+    ],
+    "value": null
+   }
+  ],
+  "source": "no weights",
+  "target": "model"
+ },
+ {
+  "id": "linear_base_fill_length",
+  "ops": [
+   {
+    "op": "set",
+    "path": [
+     "manifest",
+     "linear_base",
+     "fill"
+    ],
+    "value": [
+     201.125
+    ]
+   }
+  ],
+  "source": "one fill value per column",
+  "target": "model"
+ },
+ {
+  "id": "linear_base_fill_null",
+  "ops": [
+   {
+    "op": "set",
+    "path": [
+     "manifest",
+     "linear_base",
+     "fill",
+     0
+    ],
+    "value": null
+   }
+  ],
+  "source": "a fill value that is not a number",
+  "target": "model"
+ },
+ {
+  "id": "linear_base_bias_text",
+  "ops": [
+   {
+    "op": "set",
+    "path": [
+     "manifest",
+     "linear_base",
+     "bias"
+    ],
+    "value": "0"
+   }
+  ],
+  "source": "a bias that is not a number",
+  "target": "model"
+ },
+ {
+  "id": "linear_base_bias_bool",
+  "ops": [
+   {
+    "op": "set",
+    "path": [
+     "manifest",
+     "linear_base",
+     "bias"
+    ],
+    "value": true
+   }
+  ],
+  "source": "a bias that is a boolean",
+  "target": "model"
+ },
+ {
+  "id": "linear_base_bias_missing",
+  "ops": [
+   {
+    "op": "delete",
+    "path": [
+     "manifest",
+     "linear_base",
+     "bias"
+    ],
+    "value": null
+   }
+  ],
+  "source": "no bias",
+  "target": "model"
+ },
+ {
+  "id": "linear_base_columns_2d",
+  "ops": [
+   {
+    "op": "set",
+    "path": [
+     "arrays",
+     "rate.base.columns",
+     "shape"
+    ],
+    "value": [
+     2,
+     1
+    ]
+   }
+  ],
+  "source": "rate.base.columns is one-dimensional",
+  "target": "model"
+ }
+]

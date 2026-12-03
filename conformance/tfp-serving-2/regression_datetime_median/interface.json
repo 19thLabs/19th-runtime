@@ -1,0 +1,28 @@
+{
+ "effective_inputs": [
+  {
+   "kind": "numeric",
+   "name": "size"
+  },
+  {
+   "formats": [
+    "%d/%m/%Y"
+   ],
+   "kind": "datetime",
+   "name": "built",
+   "parts": [
+    "epoch_days",
+    "year",
+    "month",
+    "day",
+    "dayofweek"
+   ]
+  }
+ ],
+ "input_columns": [
+  "size",
+  "built"
+ ],
+ "output_kind": "numeric_value",
+ "task": "regression"
+}

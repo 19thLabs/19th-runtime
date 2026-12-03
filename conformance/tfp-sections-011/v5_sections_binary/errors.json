@@ -1,0 +1,58 @@
+[
+ {
+  "column": "x",
+  "error": "absent",
+  "id": "0:x:absent",
+  "rows": [
+   {
+    "joined": "2019-12-31",
+    "plan": "L023"
+   }
+  ],
+  "scope": "serving"
+ },
+ {
+  "column": "x",
+  "error": "invalid",
+  "id": "1:x:invalid",
+  "rows": [
+   {
+    "joined": "2019-12-31",
+    "plan": "L023",
+    "x": {
+     "a": 1
+    }
+   }
+  ],
+  "scope": "serving"
+ },
+ {
+  "column": "x",
+  "error": "invalid",
+  "id": "2:x:invalid",
+  "rows": [
+   {
+    "joined": "2019-12-31",
+    "plan": "L023",
+    "x": [
+     1,
+     2
+    ]
+   }
+  ],
+  "scope": "serving"
+ },
+ {
+  "column": "joined",
+  "error": "DATETIME_TIMEZONE_UNSUPPORTED",
+  "id": "3:joined:DATETIME_TIMEZONE_UNSUPPORTED",
+  "rows": [
+   {
+    "joined": "2020-01-02 10:00:00+05:30",
+    "plan": "L023",
+    "x": "-2.123"
+   }
+  ],
+  "scope": "serving"
+ }
+]

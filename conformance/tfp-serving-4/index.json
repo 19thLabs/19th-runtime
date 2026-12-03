@@ -1,0 +1,439 @@
+{
+ "cases": [
+  {
+   "covers": "8 networks, [dense, kron, kron] rank 1 (m 4), the encoding on every network, a temperature, a category and a date input (rebuilt: five date parts)",
+   "files": {
+    "bundle.json": "5cf08610b3f937a7aed62c675f8f7fe8235722744435de9a503c866517778d57",
+    "errors.json": "2d0c81bbedf3c7b764da718fc266e01e3715a553e313524323cee901e0039ea4",
+    "expected.json": "c57f06b3e4b96ff340c696efdb935e8d89645b27a107f7083fcf8f1e9e9b6a74",
+    "load_errors.json": "b96d64d947f4f528969bcfbef41bb47607fdfa8c5b40c743ec7cd7dd6047e953",
+    "model.tfpb": "914b00c227e2db5f84bdcedabd032594cb5da1d197fb51afaf753899ecf97690",
+    "rows.json": "5643f8385aa608e9f984b0f9a0329bc4fb092c370cac209ab365cd12f7e73464"
+   },
+   "folded": false,
+   "int8": true,
+   "layouts": [
+    "dense/kron/kron"
+   ],
+   "load_mutations": 31,
+   "name": "v5_binary_fact8",
+   "networks": 8,
+   "pbld_networks": 8,
+   "projection_widths": [],
+   "request_errors": 4,
+   "rows": 50,
+   "runtime_api": "tfp-runtime-0.9",
+   "task": "binary",
+   "vector_fields": 0
+  },
+  {
+   "covers": "4 classes, [dense, kron, kron] at rank 2, no encoding, missing indicators, float file",
+   "files": {
+    "bundle.json": "cf57e2930c1a014759b891cc068f8ca240c01a324e000e93975c59078c612c66",
+    "errors.json": "e6b288e17a2eaa70ee0847a0a0b6b10fc94977e8a410fc22301414bcad182a46",
+    "expected.json": "6811a15b64f90e1d6957c80c7ee2925aee50add2aad31e27b09b383cf9798f3a",
+    "load_errors.json": "7d10ab281363ce8e0d14f7d9a3e61069bfc7b889f9bc0b526db269166301be2a",
+    "model.tfpb": "ca0f10bbdd619f704c64cc11f02b00af8eed3d0433271e7fcffab928407ed079",
+    "rows.json": "a54ae994f916fd961cb13fc80f06f6abfaf99eda45f9f402a763bec58fecea36"
+   },
+   "folded": false,
+   "int8": false,
+   "layouts": [
+    "dense/kron/kron"
+   ],
+   "load_mutations": 22,
+   "name": "v5_multiclass_r2",
+   "networks": 2,
+   "pbld_networks": 0,
+   "projection_widths": [],
+   "request_errors": 4,
+   "rows": 50,
+   "runtime_api": "tfp-runtime-0.9",
+   "task": "multiclass",
+   "vector_fields": 0
+  },
+  {
+   "covers": "4 networks [dense, dense, kron, dense], the encoding on networks 0 and 2 only, log1p target, range80",
+   "files": {
+    "bundle.json": "3df84639b7bcd3d732c327a6e63bb8e585548de2b24968030a670659ba06a7d9",
+    "errors.json": "264cd6d7e569481bb84b69c622e8ae8c46282245c3fb2cda1c8a81f7767f42bd",
+    "expected.json": "d26dddf5516e2a5eb8180d4f94a57c439e1594ffcc98a65dab178e40a9f44a31",
+    "load_errors.json": "102e298b834f0dada39d2dfc35e541293f6d90a01376767d9b94efb90476d0b1",
+    "model.tfpb": "6abe908e6e88a5a6c3362ed6808cf6d624b94d5a0fb372f57b92d9640cae99be",
+    "rows.json": "1584d43ff20a7bc4a58f66f12ef1fa2c5ba5792253981635098c23c613803636"
+   },
+   "folded": false,
+   "int8": true,
+   "layouts": [
+    "dense/dense/kron/dense"
+   ],
+   "load_mutations": 32,
+   "name": "v5_regression_mid4",
+   "networks": 4,
+   "pbld_networks": 2,
+   "projection_widths": [],
+   "request_errors": 4,
+   "rows": 40,
+   "runtime_api": "tfp-runtime-0.9",
+   "task": "regression",
+   "vector_fields": 0
+  },
+  {
+   "covers": "ordinal grades 1/2/4/7, [dense, kron, kron], encoding on both",
+   "files": {
+    "bundle.json": "efa50580137e24f9fe5df4eb720f03e064a87bb7cbef6c00fb1d2e9a0c8ee646",
+    "errors.json": "fa725380d6e97c727832f7a13e8c8e24890f864c3ea8e27946dc0a8fb641c8eb",
+    "expected.json": "60065ba56f752d049f4d408e5d0f39d4024590fb70115b5a8f003566cf06c5bc",
+    "load_errors.json": "3347386af6ca24ef59cd75e7dc3fe05f881845e7e9d16bef254cef6e5a0a99ba",
+    "model.tfpb": "3beacbc238cbbdaaf8c528a2f645d6fb5cdff5fddabc745ac7dd5d540af95c8e",
+    "rows.json": "fe4d730f519dc6f7aef1b23aac9bceb7dc5c06297f013e682a984d42b9497987"
+   },
+   "folded": false,
+   "int8": true,
+   "layouts": [
+    "dense/kron/kron"
+   ],
+   "load_mutations": 31,
+   "name": "v5_ordinal_fact2",
+   "networks": 2,
+   "pbld_networks": 2,
+   "projection_widths": [],
+   "request_errors": 4,
+   "rows": 50,
+   "runtime_api": "tfp-runtime-0.9",
+   "task": "ordinal",
+   "vector_fields": 0
+  },
+  {
+   "covers": "count (mean from the quantiles), [dense, dense, kron, dense], encoding on network 1 only",
+   "files": {
+    "bundle.json": "ea100b2c040537d679440845cbaec4525454e0688bf7635abc41b988d6279335",
+    "errors.json": "972a7760e14a68ab653d050b9174c795de244cfa48b92a7cef5a8166000e7ad1",
+    "expected.json": "b3ed32fb534be4637ee3ad969a972b198b6632bae8965b272c6b5802507ccc29",
+    "load_errors.json": "48092410e8388058a9d77ded1e4fe085c0bad08618cd1886f0748170d443647b",
+    "model.tfpb": "ff6c4819ef4bbd06863933a1735a63f9af86aa24b70c1ab26856be4397c8505c",
+    "rows.json": "463cb28baeea5e133e2cdd8b00fb319aedd9d711a2d7c454e07eddd2afdbf2e1"
+   },
+   "folded": false,
+   "int8": true,
+   "layouts": [
+    "dense/dense/kron/dense"
+   ],
+   "load_mutations": 32,
+   "name": "v5_count_mid2",
+   "networks": 2,
+   "pbld_networks": 1,
+   "projection_widths": [],
+   "request_errors": 4,
+   "rows": 50,
+   "runtime_api": "tfp-runtime-0.9",
+   "task": "count",
+   "vector_fields": 0
+  },
+  {
+   "covers": "multi-label with temperatures, all dense, no encoding (rebuilt: no derived inputs)",
+   "files": {
+    "bundle.json": "a43fcccc28fbae5a17809298b359ae78384291e1467dde6843b4b8c87437c77a",
+    "errors.json": "f59778796a16984b3125aafafcc4db12cd1c5c248a7d4bee55d60bc441c1de78",
+    "expected.json": "fbecfcf8e4189a238218ab18a6a679dd860ec6cba2c12891dad7928caca122d6",
+    "load_errors.json": "1950c77ff4fc1ca594a114cdbb0abbb180e4449d0735ecbc34dadd7f9877bd68",
+    "model.tfpb": "0ac4cfd05dcaa0af8218558275c2d8154063f22be1f72b6175d28f861e9bba3f",
+    "rows.json": "52a3943b68244fda469996b7be3a4eec05feb75d16d9ac50ce7137da2fc21d23"
+   },
+   "folded": false,
+   "int8": true,
+   "layouts": [
+    "dense/dense/dense"
+   ],
+   "load_mutations": 21,
+   "name": "v5_multilabel_dense2",
+   "networks": 2,
+   "pbld_networks": 0,
+   "projection_widths": [],
+   "request_errors": 4,
+   "rows": 48,
+   "runtime_api": "tfp-runtime-0.9",
+   "task": "multilabel",
+   "vector_fields": 0
+  },
+  {
+   "covers": "ranking with group and candidate columns, a date input, all dense (rebuilt: five date parts)",
+   "files": {
+    "bundle.json": "4141fe205dc3f4759e9aaac1ae10c4ed771ccda45813dd791cbb3029fc68cb6b",
+    "errors.json": "e0e4143834ca52c0f02818c03a595ecdc7498b6ee467e0edf24b2c8e84c0134e",
+    "expected.json": "8d6e8edbcb623cdcc754d0e9fd537097b9c3dea9fbe94ff3f84aecdbda9e0339",
+    "load_errors.json": "26e57760c71653a61262a73617f8cec2c8acdba6135afbbe54e3772d3aa31c44",
+    "model.tfpb": "5964a2e7f3a53827995c791071be88cc9baf8a32a396b7e7772afd9683c3b79c",
+    "rows.json": "eab70222c334c400d9c4ae5fdd8923986818712cdf7c6474f389095d249aabed"
+   },
+   "folded": false,
+   "int8": true,
+   "layouts": [
+    "dense/dense"
+   ],
+   "load_mutations": 21,
+   "name": "v5_ranking_dense2",
+   "networks": 2,
+   "pbld_networks": 0,
+   "projection_widths": [],
+   "request_errors": 7,
+   "rows": 58,
+   "runtime_api": "tfp-runtime-0.9",
+   "task": "ranking",
+   "vector_fields": 0
+  },
+  {
+   "covers": "categories only (no continuous input, no encoding), [dense, kron]",
+   "files": {
+    "bundle.json": "9e6f4567c30e589b0554414acd61f98f0ec532b6b77475d2a2ce2ee95be3b9c3",
+    "errors.json": "e304690f2d3ff403f95359a972028d334703cbc6842a504506f112433738437e",
+    "expected.json": "366da7b50e9451e46f6674f60639de8e29c4d9c2c9591375ab147c4743604870",
+    "load_errors.json": "bd4719770ad7d72fb0eb3e5effc4090f43da724fc710a8ea5ba2afc9dfa0162b",
+    "model.tfpb": "88f338d9b36f222444396d057754065c8d12b053d422620c5b035d454b139fa5",
+    "rows.json": "e70a5938ed7d68492c151124c8dc8e5e9076a036c0e875173302fdc04fb966c0"
+   },
+   "folded": false,
+   "int8": true,
+   "layouts": [
+    "dense/kron"
+   ],
+   "load_mutations": 23,
+   "name": "v5_coded_only",
+   "networks": 2,
+   "pbld_networks": 0,
+   "projection_widths": [],
+   "request_errors": 2,
+   "rows": 40,
+   "runtime_api": "tfp-runtime-0.9",
+   "task": "binary",
+   "vector_fields": 0
+  },
+  {
+   "covers": "2 dense layers, no encoding (plain dense layout), event output, float (rebuilt: five date parts)",
+   "files": {
+    "bundle.json": "bb1e47724aaca89370d798b99f4922bb773d10e1ee0f266c634d43430f27da54",
+    "errors.json": "33d9db054f4b194111e5569930be05f5ccea8ed2d1835aa405d27f99a444ba12",
+    "expected.json": "a774f468380cdbc7f6b8889e4e915c465e3c1d5587b9777eed19a4c19bb1f182",
+    "load_errors.json": "26e57760c71653a61262a73617f8cec2c8acdba6135afbbe54e3772d3aa31c44",
+    "model.tfpb": "1038351d0ccf2f251b60c9cb354e315a6fa497c5f583792ebf8f500af3ce8996",
+    "rows.json": "19c69de06bb99b8ac51b6d97436203a586ee0d8ba492f89e9d8b83f57a55559b"
+   },
+   "folded": false,
+   "int8": false,
+   "layouts": [
+    "dense/dense"
+   ],
+   "load_mutations": 21,
+   "name": "v5_plain2",
+   "networks": 2,
+   "pbld_networks": 0,
+   "projection_widths": [],
+   "request_errors": 4,
+   "rows": 50,
+   "runtime_api": "tfp-runtime-0.9",
+   "task": "binary",
+   "vector_fields": 0
+  },
+  {
+   "covers": "v5_multiclass_r2 folded (layer1, every input folded): later layers keep their Kronecker kind",
+   "files": {
+    "bundle.json": "afb25fbf3478d76f31b64212c2a537f0e840474a6ef743dc4f5438f3b7ffa16c",
+    "errors.json": "04a82b2ff3d56c5dff2e02d922a60f170558f37411e4845c1caf81cbc194e630",
+    "expected.json": "bb9a3c0f3f107ee8a626780b6ccf4662843ec500869ea0cf452fb7d67cad8ef5",
+    "load_errors.json": "c10454d1a0ca78ab6327dfe8026a099a4788ea2637e32db60cfde3bbac2d09b2",
+    "model.tfpb": "90d2f980ef644970a0e5028b93a24776803d839403e8f9d6656386fa51cd40d3",
+    "rows.json": "64b0b52805728231eb5f9557c281d6c8dde24f19a96c1fdb70f601fd97a3b261"
+   },
+   "folded": true,
+   "int8": true,
+   "layouts": [
+    "dense/kron/kron"
+   ],
+   "load_mutations": 24,
+   "name": "v5_multiclass_r2_fold",
+   "networks": 2,
+   "pbld_networks": 0,
+   "projection_widths": [],
+   "request_errors": 4,
+   "rows": 50,
+   "runtime_api": "tfp-runtime-0.9",
+   "task": "multiclass",
+   "vector_fields": 0
+  },
+  {
+   "covers": "v5_plain2 folded (rebuilt: five date parts)",
+   "files": {
+    "bundle.json": "0c030c2264d1679d2fcea49404d5897a61f0d3692e428be4fb02001fab79ad88",
+    "errors.json": "d17de6cbf3f6e5441a8c36d8be57794b652f383087c2ea3539853a669be39cdc",
+    "expected.json": "49056cd79e0b04379a0a7cefaf00c86e27ac46d7fe64503fada4f39e22d1a2dc",
+    "load_errors.json": "15c567cac6bd92298439dbc8f9a01cf96674fca16efc3d6459434be0326a093f",
+    "model.tfpb": "0925fc760f67957d2490510aadca26eabfafaab7b6b6d7b95f60d9907f97206e",
+    "rows.json": "f5e4571146aec045f898bdf46746dd39ca0ef947fb6e52d70783ee48cc9302e7"
+   },
+   "folded": true,
+   "int8": true,
+   "layouts": [
+    "dense/dense"
+   ],
+   "load_mutations": 22,
+   "name": "v5_plain2_fold",
+   "networks": 2,
+   "pbld_networks": 0,
+   "projection_widths": [],
+   "request_errors": 4,
+   "rows": 50,
+   "runtime_api": "tfp-runtime-0.9",
+   "task": "binary",
+   "vector_fields": 0
+  },
+  {
+   "covers": "tool 0.9.0 log tails: the encoding's inputs squashed by tfp-pbld-v2 (on the log tail and past the +-100 cap), the encoding on network 0 only",
+   "files": {
+    "bundle.json": "1121ddaeaf24e37c4cf3cfb432462ca18b79591d39c3d98ae8a60299ab7033c1",
+    "errors.json": "bed1990f3c7ed348839e15b8a5b06eb6ae9ced97f7755c9a6f60885587520927",
+    "expected.json": "ad5ed88ba315ae56d0a2d1d8ce673d7fb5a53422aad0696ce269fa2de44cc139",
+    "load_errors.json": "80d9d31242d65272025800035ae03e0fbf5e03b2a97d5c383dd153c5d8efb902",
+    "model.tfpb": "705f5e4cdda5673318d38c31e2773c831f6370fa27b5085d2fdbe1a16729f7c9",
+    "rows.json": "c1033b915277f5700409fa708ddd49027188ca9e9a2b631466a329ebc3623e49"
+   },
+   "folded": false,
+   "int8": true,
+   "layouts": [
+    "dense/dense/kron/dense"
+   ],
+   "load_mutations": 32,
+   "name": "v5_regression_logtail",
+   "networks": 2,
+   "pbld_networks": 1,
+   "projection_widths": [],
+   "request_errors": 4,
+   "rows": 40,
+   "runtime_api": "tfp-runtime-0.9",
+   "task": "regression",
+   "vector_fields": 0
+  },
+  {
+   "covers": "two embedding columns (D 6, every carrier) and their pair beside a number, a category and a date; [dense, kron, kron], the encoding on network 0 only, 8-bit",
+   "files": {
+    "bundle.json": "2c4a48d6c64da5d6ce376f04d1030c8a16c2554f859df4dc17d0347789df8750",
+    "errors.json": "57b4c8259ae4aeac3ecc1323487d2446e900dca5dc4b781cf156847a1b9668fb",
+    "expected.json": "4bf7f20e05fe0400d675355cb171df06da51a825946ca1ae31d133516237769d",
+    "load_errors.json": "074a046489aaeb7cddd9b02d6ce472ec60027ddb64b8a3e4bee93619d2b53226",
+    "model.tfpb": "da21ab0559e031f871e0d69a91cd71086722e2a60ae5d26d22f957e46af9798b",
+    "rows.json": "a40456483e14636e61937147848100b6be82c11c64884e30ce3ee4d14843410f"
+   },
+   "folded": false,
+   "int8": true,
+   "layouts": [
+    "dense/kron/kron"
+   ],
+   "load_mutations": 35,
+   "name": "v5_binary_vectors",
+   "networks": 2,
+   "pbld_networks": 1,
+   "projection_widths": [
+    32,
+    32,
+    32
+   ],
+   "request_errors": 10,
+   "rows": 16,
+   "runtime_api": "tfp-runtime-0.9",
+   "task": "binary",
+   "vector_fields": 3
+  },
+  {
+   "covers": "many-tag multi-label (40 labels): two embedding columns (D 48) with stored whole-length projections (W 48) and their pair (D 97, W 97) beside two numbers and a category; [dense, kron, kron], the encoding on network 0 only, 8-bit",
+   "files": {
+    "bundle.json": "21944b8c2ed471049894a7242c2bb4c460912e6f780e0cc2780b5440966c0532",
+    "errors.json": "4386feda8b0969aa7634143afb2138aeb33f6ab84de377e02bf83425cdd33fa1",
+    "expected.json": "2a8e606219e3e07c5e1302d1f65238c7d32ca531c2f915a17d9ea85dc638a52c",
+    "load_errors.json": "80174131fd0c7d0729ea816983089aa7e8210425816212acde301b6ac5a8c965",
+    "model.tfpb": "f664c7eea90846e8eddecff59f0c6b3a901a9499416499fa88cd640381b73a98",
+    "rows.json": "f54fa8bbf7a101a9f6c5e42f7aefac4e3b4ef95036af913d512411d7b32133e5"
+   },
+   "folded": false,
+   "int8": true,
+   "layouts": [
+    "dense/kron/kron"
+   ],
+   "load_mutations": 42,
+   "name": "v5_multilabel_wide",
+   "networks": 2,
+   "pbld_networks": 1,
+   "projection_widths": [
+    48,
+    48,
+    97
+   ],
+   "request_errors": 10,
+   "rows": 16,
+   "runtime_api": "tfp-runtime-0.10",
+   "task": "multilabel",
+   "vector_fields": 3
+  },
+  {
+   "covers": "v5_regression_mid4 as a tool 0.10.0 file (tfp-runtime-0.10, no embedding columns)",
+   "files": {
+    "bundle.json": "b743fbccf300a1d5eea144eab3d67839f9a6ce5b5f878e675a72bc78e615f9dd",
+    "errors.json": "264cd6d7e569481bb84b69c622e8ae8c46282245c3fb2cda1c8a81f7767f42bd",
+    "expected.json": "d26dddf5516e2a5eb8180d4f94a57c439e1594ffcc98a65dab178e40a9f44a31",
+    "load_errors.json": "102e298b834f0dada39d2dfc35e541293f6d90a01376767d9b94efb90476d0b1",
+    "model.tfpb": "b2db1bf5b9327dff90043c28096bd1411396b3bed21c8ff07e67b08364df5fa9",
+    "rows.json": "1584d43ff20a7bc4a58f66f12ef1fa2c5ba5792253981635098c23c613803636"
+   },
+   "folded": false,
+   "int8": true,
+   "layouts": [
+    "dense/dense/kron/dense"
+   ],
+   "load_mutations": 32,
+   "name": "v5_regression_mid4_rt010",
+   "networks": 4,
+   "pbld_networks": 2,
+   "projection_widths": [],
+   "request_errors": 4,
+   "rows": 40,
+   "runtime_api": "tfp-runtime-0.10",
+   "task": "regression",
+   "vector_fields": 0
+  },
+  {
+   "covers": "tool 0.10.0 many-tag multi-label (40 labels): two embedding columns (D 48) and their pair (D 97) with no projection (projection_width 0: the standardised vectors enter the first layer, no vec<j>.weight / .bias) beside two numbers and a category; [dense, kron, kron], the encoding on network 0 only, 8-bit",
+   "files": {
+    "bundle.json": "baf3d0a42317c1f5c52e6c63a54384b1c90a35c4862a2f4e0110961006b3f552",
+    "errors.json": "45861136d553a3607b49d585524aa7e7a3188246ea2ab9f1526007ddaf5da899",
+    "expected.json": "c80c3b7626621e11a579c809572c43adf8c43b68037976469e4e06a9a93a278c",
+    "load_errors.json": "b53c82e3b126cf483256c737ca4361540737b34caffab7c2845a7a8a7476ce44",
+    "model.tfpb": "8cca6503b8ec94d2ce74769268c510aa8e628229bd4fc56017a1e55e4a2a7509",
+    "rows.json": "5466254fab14b8295f01bfaa349014ee1d916a4af4240456f3ba318717229aa0"
+   },
+   "folded": false,
+   "int8": true,
+   "layouts": [
+    "dense/kron/kron"
+   ],
+   "load_mutations": 39,
+   "name": "v5_multilabel_noproj",
+   "networks": 2,
+   "pbld_networks": 1,
+   "projection_widths": [
+    0,
+    0,
+    0
+   ],
+   "request_errors": 10,
+   "rows": 15,
+   "runtime_api": "tfp-runtime-0.10",
+   "task": "multilabel",
+   "vector_fields": 3
+  }
+ ],
+ "fixture": "tools/table_fast_path/runtimes/quant/fixtures/v5.json",
+ "runtime_apis": [
+  "tfp-runtime-0.9",
+  "tfp-runtime-0.10"
+ ],
+ "schema": "tfp-serving-4-conformance/1",
+ "serving_schema": "tfp-serving/4"
+}

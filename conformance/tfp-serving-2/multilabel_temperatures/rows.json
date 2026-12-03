@@ -1,0 +1,82 @@
+[
+ {
+  "a": 1.5,
+  "genre": "rock",
+  "joined": "2021-03-04"
+ },
+ {
+  "a": null,
+  "genre": "jazz",
+  "joined": null
+ },
+ {
+  "a": "x",
+  "genre": "pop",
+  "joined": "garbage"
+ },
+ {
+  "a": 9.0,
+  "genre": "folk",
+  "joined": "2019-12-31"
+ },
+ {
+  "a": -1.0,
+  "genre": "Rock",
+  "joined": "2024-02-29"
+ },
+ {
+  "a": "3",
+  "genre": "metal",
+  "joined": "today"
+ },
+ {
+  "a": 1.5,
+  "genre": "",
+  "joined": "2021-03-04"
+ },
+ {
+  "a": null,
+  "genre": null,
+  "joined": null
+ },
+ {
+  "a": "x",
+  "genre": "rock",
+  "joined": "garbage"
+ },
+ {
+  "a": 9.0,
+  "genre": "jazz",
+  "joined": "2019-12-31"
+ },
+ {
+  "a": -1.0,
+  "genre": "pop",
+  "joined": "2024-02-29"
+ },
+ {
+  "a": "3",
+  "genre": "folk",
+  "joined": "today"
+ },
+ {
+  "a": 1.5,
+  "genre": "Rock",
+  "joined": "2021-03-04"
+ },
+ {
+  "a": null,
+  "genre": "metal",
+  "joined": null
+ },
+ {
+  "a": "x",
+  "genre": "",
+  "joined": "garbage"
+ },
+ {
+  "a": 9.0,
+  "genre": null,
+  "joined": "2019-12-31"
+ }
+]

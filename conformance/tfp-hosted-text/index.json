@@ -1,0 +1,32 @@
+{
+ "cases": [
+  {
+   "covers": "a hosted text input (the exporter public contract: desc, kind text, text_encoding) read through its embedding field desc__emb (D 256, six-key encoder) beside a number, a category and a date; rows with the text and vector, the vector alone, or neither; TEXT_VECTOR_MISSING refusals; [dense, kron, kron], the encoding on network 0 only, 8-bit, tfp-runtime-0.12",
+   "files": {
+    "bundle.json": "665777e6f9683ec01d720f8f370843d90519e83dd10cfb6a2e270eb4cd51ba27",
+    "errors.json": "9094efd780bc32e6929f8ba1da767b33aed0818878461793975a0bbfd54a1d3e",
+    "expected.json": "3845991bd1d71da2b21ec0771872388df875661574688f1068eb515d3affa602",
+    "load_errors.json": "5b5a73402665eee956f6b2a6f48a009048fda12e25314ad1debaf9306bb4f683",
+    "model.tfpb": "b53b423775851da23ad203def4e197e39e392e7604be18f80a6d826b09585fe8",
+    "rows.json": "3f7e44e9565682ee16662540c9c22623f2589d10b971d49c52d893778b2fd9cd"
+   },
+   "hosted_text": {
+    "desc": "desc__emb"
+   },
+   "int8": true,
+   "load_mutations": 47,
+   "name": "v5_binary_hosted_text",
+   "request_errors": 12,
+   "rows": 24,
+   "runtime_api": "tfp-runtime-0.12",
+   "task": "binary",
+   "text_vector_missing": 5
+  }
+ ],
+ "error_code": "TEXT_VECTOR_MISSING",
+ "runtime_apis": [
+  "tfp-runtime-0.12"
+ ],
+ "schema": "tfp-hosted-text-conformance/1",
+ "serving_schema": "tfp-serving/4"
+}

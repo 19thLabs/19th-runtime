@@ -1,0 +1,62 @@
+[
+ {
+  "color": "red",
+  "seen": "2024-01-15",
+  "size": 1.0
+ },
+ {
+  "color": "Green",
+  "seen": "2024-01-15T10:30:00.123456",
+  "size": null
+ },
+ {
+  "color": "BLUE",
+  "seen": "2024-01-15 10:30:00.1234567",
+  "size": "3"
+ },
+ {
+  "color": " red",
+  "seen": "2024-01-15t10:30:00",
+  "size": 7.5
+ },
+ {
+  "color": "teal",
+  "seen": "2024-01-15  10:30:00",
+  "size": 1.0
+ },
+ {
+  "color": null,
+  "seen": "2024",
+  "size": null
+ },
+ {
+  "color": "",
+  "seen": "2024-01",
+  "size": "3"
+ },
+ {
+  "color": "RED",
+  "seen": "1/5/2024",
+  "size": 7.5
+ },
+ {
+  "color": "Red",
+  "seen": "2024-01-15T10:30:00-00:00",
+  "size": 1.0
+ },
+ {
+  "color": "red ",
+  "seen": "N/A",
+  "size": null
+ },
+ {
+  "color": " GREEN ",
+  "seen": null,
+  "size": "3"
+ },
+ {
+  "color": 2.5,
+  "seen": false,
+  "size": 7.5
+ }
+]

@@ -1,0 +1,39 @@
+{
+ "effective_inputs": [
+  {
+   "kind": "numeric",
+   "name": "a"
+  },
+  {
+   "kind": "categorical",
+   "name": "genre"
+  },
+  {
+   "formats": [
+    "%Y-%m-%d"
+   ],
+   "kind": "datetime",
+   "name": "joined",
+   "parts": [
+    "epoch_days",
+    "year",
+    "month",
+    "day",
+    "dayofweek"
+   ]
+  }
+ ],
+ "input_columns": [
+  "a",
+  "genre",
+  "joined"
+ ],
+ "output_kind": "label_set",
+ "target_columns": [
+  "happy",
+  "sad",
+  "calm",
+  "loud"
+ ],
+ "task": "multilabel"
+}

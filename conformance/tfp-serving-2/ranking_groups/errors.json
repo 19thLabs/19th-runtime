@@ -1,0 +1,372 @@
+[
+ {
+  "column": "listed",
+  "error": "DATETIME_TIMEZONE_UNSUPPORTED",
+  "id": "offset:listed:2024-01-15T10:30:00+05:30",
+  "rows": [
+   {
+    "bm25": 3.5,
+    "brand": "acme",
+    "item": "sku0",
+    "listed": "2024-01-15T10:30:00+05:30",
+    "price": 20.0,
+    "query": "q1"
+   }
+  ]
+ },
+ {
+  "column": "listed",
+  "error": "DATETIME_TIMEZONE_UNSUPPORTED",
+  "id": "offset:listed:2024-01-15 10:30:00 -0500",
+  "rows": [
+   {
+    "bm25": 3.5,
+    "brand": "acme",
+    "item": "sku0",
+    "listed": "2024-01-15 10:30:00 -0500",
+    "price": 20.0,
+    "query": "q1"
+   }
+  ]
+ },
+ {
+  "column": "listed",
+  "error": "DATETIME_TIMEZONE_UNSUPPORTED",
+  "id": "offset:listed:2024-01-15T10+05",
+  "rows": [
+   {
+    "bm25": 3.5,
+    "brand": "acme",
+    "item": "sku0",
+    "listed": "2024-01-15T10+05",
+    "price": 20.0,
+    "query": "q1"
+   }
+  ]
+ },
+ {
+  "column": "listed",
+  "error": "DATETIME_TIMEZONE_UNSUPPORTED",
+  "id": "offset:listed:2024-01-15T10:30:00+00:30",
+  "rows": [
+   {
+    "bm25": 3.5,
+    "brand": "acme",
+    "item": "sku0",
+    "listed": "2024-01-15T10:30:00+00:30",
+    "price": 20.0,
+    "query": "q1"
+   }
+  ]
+ },
+ {
+  "column": "bm25",
+  "error": "ABSENT_INPUT",
+  "id": "absent:bm25",
+  "rows": [
+   {
+    "brand": "acme",
+    "item": "sku0",
+    "listed": "2021-12-31",
+    "price": 20.0,
+    "query": "q1"
+   }
+  ]
+ },
+ {
+  "column": "bm25",
+  "error": "NON_SCALAR",
+  "id": "non_scalar:bm25",
+  "rows": [
+   {
+    "bm25": [
+     1
+    ],
+    "brand": "acme",
+    "item": "sku0",
+    "listed": "2021-12-31",
+    "price": 20.0,
+    "query": "q1"
+   }
+  ]
+ },
+ {
+  "column": "brand",
+  "error": "ABSENT_INPUT",
+  "id": "absent:brand",
+  "rows": [
+   {
+    "bm25": 3.5,
+    "item": "sku0",
+    "listed": "2021-12-31",
+    "price": 20.0,
+    "query": "q1"
+   }
+  ]
+ },
+ {
+  "column": "brand",
+  "error": "NON_SCALAR",
+  "id": "non_scalar:brand",
+  "rows": [
+   {
+    "bm25": 3.5,
+    "brand": [
+     1
+    ],
+    "item": "sku0",
+    "listed": "2021-12-31",
+    "price": 20.0,
+    "query": "q1"
+   }
+  ]
+ },
+ {
+  "column": "listed",
+  "error": "ABSENT_INPUT",
+  "id": "absent:listed",
+  "rows": [
+   {
+    "bm25": 3.5,
+    "brand": "acme",
+    "item": "sku0",
+    "price": 20.0,
+    "query": "q1"
+   }
+  ]
+ },
+ {
+  "column": "listed",
+  "error": "NON_SCALAR",
+  "id": "non_scalar:listed",
+  "rows": [
+   {
+    "bm25": 3.5,
+    "brand": "acme",
+    "item": "sku0",
+    "listed": [
+     1
+    ],
+    "price": 20.0,
+    "query": "q1"
+   }
+  ]
+ },
+ {
+  "column": "price",
+  "error": "ABSENT_INPUT",
+  "id": "absent:price",
+  "rows": [
+   {
+    "bm25": 3.5,
+    "brand": "acme",
+    "item": "sku0",
+    "listed": "2021-12-31",
+    "query": "q1"
+   }
+  ]
+ },
+ {
+  "column": "price",
+  "error": "NON_SCALAR",
+  "id": "non_scalar:price",
+  "rows": [
+   {
+    "bm25": 3.5,
+    "brand": "acme",
+    "item": "sku0",
+    "listed": "2021-12-31",
+    "price": [
+     1
+    ],
+    "query": "q1"
+   }
+  ]
+ },
+ {
+  "column": "query",
+  "error": "RANKING_METADATA_MISSING",
+  "id": "ranking_query:null",
+  "rows": [
+   {
+    "bm25": 3.5,
+    "brand": "acme",
+    "item": "sku0",
+    "listed": "2021-12-31",
+    "price": 20.0,
+    "query": null
+   }
+  ]
+ },
+ {
+  "column": "query",
+  "error": "RANKING_METADATA_MISSING",
+  "id": "ranking_query:blank",
+  "rows": [
+   {
+    "bm25": 3.5,
+    "brand": "acme",
+    "item": "sku0",
+    "listed": "2021-12-31",
+    "price": 20.0,
+    "query": ""
+   }
+  ]
+ },
+ {
+  "column": "query",
+  "error": "RANKING_METADATA_MISSING",
+  "id": "ranking_query:blank_spaces",
+  "rows": [
+   {
+    "bm25": 3.5,
+    "brand": "acme",
+    "item": "sku0",
+    "listed": "2021-12-31",
+    "price": 20.0,
+    "query": "  "
+   }
+  ]
+ },
+ {
+  "column": "query",
+  "error": "RANKING_METADATA_MISSING",
+  "id": "ranking_query:non_scalar",
+  "rows": [
+   {
+    "bm25": 3.5,
+    "brand": "acme",
+    "item": "sku0",
+    "listed": "2021-12-31",
+    "price": 20.0,
+    "query": [
+     1
+    ]
+   }
+  ]
+ },
+ {
+  "column": "query",
+  "error": "RANKING_METADATA_MISSING",
+  "id": "ranking_query:object",
+  "rows": [
+   {
+    "bm25": 3.5,
+    "brand": "acme",
+    "item": "sku0",
+    "listed": "2021-12-31",
+    "price": 20.0,
+    "query": {
+     "a": 1
+    }
+   }
+  ]
+ },
+ {
+  "column": "query",
+  "error": "RANKING_METADATA_MISSING",
+  "id": "ranking_query:absent",
+  "rows": [
+   {
+    "bm25": 3.5,
+    "brand": "acme",
+    "item": "sku0",
+    "listed": "2021-12-31",
+    "price": 20.0
+   }
+  ]
+ },
+ {
+  "column": "item",
+  "error": "RANKING_METADATA_MISSING",
+  "id": "ranking_item:null",
+  "rows": [
+   {
+    "bm25": 3.5,
+    "brand": "acme",
+    "item": null,
+    "listed": "2021-12-31",
+    "price": 20.0,
+    "query": "q1"
+   }
+  ]
+ },
+ {
+  "column": "item",
+  "error": "RANKING_METADATA_MISSING",
+  "id": "ranking_item:blank",
+  "rows": [
+   {
+    "bm25": 3.5,
+    "brand": "acme",
+    "item": "",
+    "listed": "2021-12-31",
+    "price": 20.0,
+    "query": "q1"
+   }
+  ]
+ },
+ {
+  "column": "item",
+  "error": "RANKING_METADATA_MISSING",
+  "id": "ranking_item:blank_spaces",
+  "rows": [
+   {
+    "bm25": 3.5,
+    "brand": "acme",
+    "item": "  ",
+    "listed": "2021-12-31",
+    "price": 20.0,
+    "query": "q1"
+   }
+  ]
+ },
+ {
+  "column": "item",
+  "error": "RANKING_METADATA_MISSING",
+  "id": "ranking_item:non_scalar",
+  "rows": [
+   {
+    "bm25": 3.5,
+    "brand": "acme",
+    "item": [
+     1
+    ],
+    "listed": "2021-12-31",
+    "price": 20.0,
+    "query": "q1"
+   }
+  ]
+ },
+ {
+  "column": "item",
+  "error": "RANKING_METADATA_MISSING",
+  "id": "ranking_item:object",
+  "rows": [
+   {
+    "bm25": 3.5,
+    "brand": "acme",
+    "item": {
+     "a": 1
+    },
+    "listed": "2021-12-31",
+    "price": 20.0,
+    "query": "q1"
+   }
+  ]
+ },
+ {
+  "column": "item",
+  "error": "RANKING_METADATA_MISSING",
+  "id": "ranking_item:absent",
+  "rows": [
+   {
+    "bm25": 3.5,
+    "brand": "acme",
+    "listed": "2021-12-31",
+    "price": 20.0,
+    "query": "q1"
+   }
+  ]
+ }
+]

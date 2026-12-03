@@ -1,0 +1,77 @@
+[
+ {
+  "column": "hour",
+  "error": "ABSENT_INPUT",
+  "id": "absent:hour",
+  "rows": [
+   {
+    "season": "w",
+    "temp": 15.0
+   }
+  ]
+ },
+ {
+  "column": "hour",
+  "error": "NON_SCALAR",
+  "id": "non_scalar:hour",
+  "rows": [
+   {
+    "hour": [
+     1
+    ],
+    "season": "w",
+    "temp": 15.0
+   }
+  ]
+ },
+ {
+  "column": "temp",
+  "error": "ABSENT_INPUT",
+  "id": "absent:temp",
+  "rows": [
+   {
+    "hour": 7,
+    "season": "w"
+   }
+  ]
+ },
+ {
+  "column": "temp",
+  "error": "NON_SCALAR",
+  "id": "non_scalar:temp",
+  "rows": [
+   {
+    "hour": 7,
+    "season": "w",
+    "temp": [
+     1
+    ]
+   }
+  ]
+ },
+ {
+  "column": "season",
+  "error": "ABSENT_INPUT",
+  "id": "absent:season",
+  "rows": [
+   {
+    "hour": 7,
+    "temp": 15.0
+   }
+  ]
+ },
+ {
+  "column": "season",
+  "error": "NON_SCALAR",
+  "id": "non_scalar:season",
+  "rows": [
+   {
+    "hour": 7,
+    "season": [
+     1
+    ],
+    "temp": 15.0
+   }
+  ]
+ }
+]

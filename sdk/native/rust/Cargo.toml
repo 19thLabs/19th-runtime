@@ -1,0 +1,8 @@
+[package]
+name = "tfp-native-client"
+version = "0.13.1"
+edition = "2021"
+rust-version = "1.83"
+publish = false
+description = "Small Rust client for the prebuilt table inference C ABI"
+license = "Apache-2.0"

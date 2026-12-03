@@ -1,0 +1,75 @@
+{
+ "cases": [
+  {
+   "covers": "one embedding column (D 8, encoder, fingerprint), every carrier (array, JSON string, base64 with and without prefix, null, empty), 2 networks, 8-bit",
+   "files": {
+    "bundle.json": "b54b1663f81bd8764280e01fcf5772890407f97d0815bcf0cfcd4c898300794e",
+    "errors.json": "9c1d323b3ed510c2676f53b4a8f13472042756c1a7631eb81b06576508081565",
+    "expected.json": "a891a50f3083110b4498c135d8edd40e7768ecfb20089101e11c1280f8847335",
+    "load_errors.json": "8ba3e631546b9b75920847c7ae2bfde4348298e5f356ff020270237bde99b545",
+    "model.tfpb": "b28f45d032bde2b10b965160c5bfd3a9ca52a411e12cf43b97b9181031f9a3ee",
+    "rows.json": "2ed1ae10c094dc3c028f82ab96901c3c0d7f83f1d39cadcfa4cca49cf8d90565"
+   },
+   "int8": true,
+   "load_mutations": 18,
+   "name": "binary_vector_only",
+   "request_errors": 9,
+   "rows": 16,
+   "task": "binary"
+  },
+  {
+   "covers": "numbers and a category beside two embedding columns (D 6) and their pair; a missing side makes the pair missing; 2 networks, float",
+   "files": {
+    "bundle.json": "24a7f1d14aa88e480f76d773544830988b5ac2564978944530def695de15a95e",
+    "errors.json": "4f7dcc4da0d67a07c35023331c569d783a33ad71026c573d0c5ef1b8c3a96a6c",
+    "expected.json": "13b21c646d734e89cf1dfad2c62df255b77f6ef8cbc1bbcee1c8910516ea6395",
+    "load_errors.json": "0004bdb2edf690ecd888a98d0d21b30538feb7a48716e4cadb8be970338a73a7",
+    "model.tfpb": "c6cb357d90655fd25690835f2cc430bca335317f6c9a830bfc4ca95464f1d609",
+    "rows.json": "2476e1974ff779257318efe270c7ce9591b0cbb14c4b883f41a349afc5800b63"
+   },
+   "int8": false,
+   "load_mutations": 22,
+   "name": "multiclass_mixed_pair",
+   "request_errors": 4,
+   "rows": 12,
+   "task": "multiclass"
+  },
+  {
+   "covers": "a number model with trained quantiles, D 16, 1 network, 8-bit",
+   "files": {
+    "bundle.json": "7c2161ecec580c868ce61bf4ade0aa6ec6821e0fb461975c40920d9ed899a1a7",
+    "errors.json": "983e865a5492f1f0b2de39918283df5492a57e13f5fd328b8b2fd81c512b86f7",
+    "expected.json": "899a0b1c59cc26828582e9bdd56b9b1d8636ba3d36424efd1ac407d0441636f0",
+    "load_errors.json": "e3a3684f149fb5813eb2709a3959145ad20f9c9f28cef2f1289c6b0645837adf",
+    "model.tfpb": "590164551e4fd03c920fc754b3e9565a758e616ac14b799d1cd38285be883a86",
+    "rows.json": "c906a9feef0d9670d9c2fbb65a1bdc2250bf101e26441575c8de4073a5bf7852"
+   },
+   "int8": true,
+   "load_mutations": 18,
+   "name": "regression_vector",
+   "request_errors": 2,
+   "rows": 10,
+   "task": "regression"
+  },
+  {
+   "covers": "ordinal grades 1/2/5 with a temperature, D 4, 2 networks, float",
+   "files": {
+    "bundle.json": "621bce3cbec98266467782d8a6d300974d5d128fae0eba4869a1f716ec59737d",
+    "errors.json": "3fb94ed5a39da034e12149e57965f389ed020f6813be7b526652c93a174617c9",
+    "expected.json": "096d5f576a29b9d2689503702b616c9df372f21e15d21bf0ebbf85d08595d04c",
+    "load_errors.json": "8ba3e631546b9b75920847c7ae2bfde4348298e5f356ff020270237bde99b545",
+    "model.tfpb": "2da75f27c6b214f926189dbb2952f5b60f4d57a57540a671b3ba1b788f89dd56",
+    "rows.json": "4a3999a785772439f88e56e7e44fb086c693f5e23f5f2548794c5d50a234507d"
+   },
+   "int8": false,
+   "load_mutations": 18,
+   "name": "ordinal_vector",
+   "request_errors": 1,
+   "rows": 8,
+   "task": "ordinal"
+  }
+ ],
+ "runtime_api": "tfp-runtime-0.8",
+ "schema": "tfp-serving-3-conformance/1",
+ "serving_schema": "tfp-serving/3"
+}

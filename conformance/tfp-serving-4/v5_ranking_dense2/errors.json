@@ -1,0 +1,121 @@
+[
+ {
+  "column": "bm25",
+  "error": "absent",
+  "id": "0:bm25:absent",
+  "rows": [
+   {
+    "brand": "zen",
+    "item": "sku0",
+    "listed": "2021-12-31",
+    "price": null,
+    "query": "q1"
+   }
+  ],
+  "scope": "serving"
+ },
+ {
+  "column": "bm25",
+  "error": "invalid",
+  "id": "1:bm25:invalid",
+  "rows": [
+   {
+    "bm25": {
+     "a": 1
+    },
+    "brand": "zen",
+    "item": "sku0",
+    "listed": "2021-12-31",
+    "price": null,
+    "query": "q1"
+   }
+  ],
+  "scope": "serving"
+ },
+ {
+  "column": "bm25",
+  "error": "invalid",
+  "id": "2:bm25:invalid",
+  "rows": [
+   {
+    "bm25": [
+     1,
+     2
+    ],
+    "brand": "zen",
+    "item": "sku0",
+    "listed": "2021-12-31",
+    "price": null,
+    "query": "q1"
+   }
+  ],
+  "scope": "serving"
+ },
+ {
+  "column": "listed",
+  "error": "DATETIME_TIMEZONE_UNSUPPORTED",
+  "id": "3:listed:DATETIME_TIMEZONE_UNSUPPORTED",
+  "rows": [
+   {
+    "bm25": null,
+    "brand": "zen",
+    "item": "sku0",
+    "listed": "2020-01-02 10:00:00+05:30",
+    "price": null,
+    "query": "q1"
+   }
+  ],
+  "scope": "serving"
+ },
+ {
+  "column": "price",
+  "error": "invalid",
+  "id": "4:price:invalid",
+  "rows": [
+   {
+    "bm25": null,
+    "brand": "zen",
+    "item": "sku0",
+    "listed": "2021-12-31",
+    "price": [
+     1,
+     2
+    ],
+    "query": "q1"
+   }
+  ],
+  "scope": "serving"
+ },
+ {
+  "column": "query",
+  "error": "RANKING_METADATA_MISSING",
+  "id": "5:query:RANKING_METADATA_MISSING",
+  "rows": [
+   {
+    "bm25": null,
+    "brand": "zen",
+    "item": "sku0",
+    "listed": "2021-12-31",
+    "price": null,
+    "query": null
+   }
+  ],
+  "scope": "serving"
+ },
+ {
+  "column": "query",
+  "error": "RANKING_METADATA_MISSING",
+  "id": "6:query:RANKING_METADATA_MISSING",
+  "rows": [
+   {
+    "bm25": null,
+    "brand": "zen",
+    "item": "sku0",
+    "listed": "2021-12-31",
+    "price": null,
+    "query": " "
+   }
+  ],
+  "scope": "serving"
+ }
+]

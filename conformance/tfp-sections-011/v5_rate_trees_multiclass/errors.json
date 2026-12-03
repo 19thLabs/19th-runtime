@@ -1,0 +1,61 @@
+[
+ {
+  "column": "a",
+  "error": "absent",
+  "id": "0:a:absent",
+  "rows": [
+   {
+    "b": "-1.727",
+    "kind": "nope"
+   }
+  ],
+  "scope": "serving"
+ },
+ {
+  "column": "a",
+  "error": "invalid",
+  "id": "1:a:invalid",
+  "rows": [
+   {
+    "a": {
+     "a": 1
+    },
+    "b": "-1.727",
+    "kind": "nope"
+   }
+  ],
+  "scope": "serving"
+ },
+ {
+  "column": "a",
+  "error": "invalid",
+  "id": "2:a:invalid",
+  "rows": [
+   {
+    "a": [
+     1,
+     2
+    ],
+    "b": "-1.727",
+    "kind": "nope"
+   }
+  ],
+  "scope": "serving"
+ },
+ {
+  "column": "b",
+  "error": "invalid",
+  "id": "3:b:invalid",
+  "rows": [
+   {
+    "a": "0.524",
+    "b": [
+     1,
+     2
+    ],
+    "kind": "nope"
+   }
+  ],
+  "scope": "serving"
+ }
+]

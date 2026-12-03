@@ -1,0 +1,27 @@
+[
+ {
+  "column": "plan",
+  "error": "absent",
+  "id": "0:plan:absent",
+  "rows": [
+   {
+    "region": "w"
+   }
+  ],
+  "scope": "serving"
+ },
+ {
+  "column": "plan",
+  "error": "invalid",
+  "id": "1:plan:invalid",
+  "rows": [
+   {
+    "plan": {
+     "a": 1
+    },
+    "region": "w"
+   }
+  ],
+  "scope": "serving"
+ }
+]

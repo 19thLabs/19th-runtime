@@ -1,0 +1,801 @@
+{
+ "constants": {
+  "labels": null,
+  "levels": [
+   0.1,
+   0.2,
+   0.3,
+   0.4,
+   0.5,
+   0.6,
+   0.7,
+   0.8,
+   0.9
+  ],
+  "range80_scale": 1.0,
+  "values": null
+ },
+ "rows": [
+  {
+   "datetime_invalid": {
+    "joined": false
+   },
+   "label_index": 0,
+   "probabilities": [
+    0.6161260008811951,
+    0.3838740289211273
+   ],
+   "unseen": {
+    "plan": false
+   }
+  },
+  {
+   "datetime_invalid": {
+    "joined": false
+   },
+   "label_index": 0,
+   "probabilities": [
+    0.5866186618804932,
+    0.4133813679218292
+   ],
+   "unseen": {
+    "plan": false
+   }
+  },
+  {
+   "datetime_invalid": {
+    "joined": false
+   },
+   "label_index": 0,
+   "probabilities": [
+    0.7629959583282471,
+    0.23700402677059174
+   ],
+   "unseen": {
+    "plan": true
+   }
+  },
+  {
+   "datetime_invalid": {
+    "joined": false
+   },
+   "label_index": 0,
+   "probabilities": [
+    0.6467054486274719,
+    0.35329458117485046
+   ],
+   "unseen": {
+    "plan": false
+   }
+  },
+  {
+   "datetime_invalid": {
+    "joined": false
+   },
+   "label_index": 1,
+   "probabilities": [
+    0.45513221621513367,
+    0.544867753982544
+   ],
+   "unseen": {
+    "plan": true
+   }
+  },
+  {
+   "datetime_invalid": {
+    "joined": false
+   },
+   "label_index": 0,
+   "probabilities": [
+    0.6707068085670471,
+    0.3292931616306305
+   ],
+   "unseen": {
+    "plan": true
+   }
+  },
+  {
+   "datetime_invalid": {
+    "joined": false
+   },
+   "label_index": 0,
+   "probabilities": [
+    0.6335705518722534,
+    0.3664294481277466
+   ],
+   "unseen": {
+    "plan": false
+   }
+  },
+  {
+   "datetime_invalid": {
+    "joined": false
+   },
+   "label_index": 1,
+   "probabilities": [
+    0.4260295629501343,
+    0.5739704370498657
+   ],
+   "unseen": {
+    "plan": false
+   }
+  },
+  {
+   "datetime_invalid": {
+    "joined": false
+   },
+   "label_index": 0,
+   "probabilities": [
+    0.625877320766449,
+    0.37412264943122864
+   ],
+   "unseen": {
+    "plan": false
+   }
+  },
+  {
+   "datetime_invalid": {
+    "joined": false
+   },
+   "label_index": 0,
+   "probabilities": [
+    0.5867152810096741,
+    0.4132847189903259
+   ],
+   "unseen": {
+    "plan": false
+   }
+  },
+  {
+   "datetime_invalid": {
+    "joined": false
+   },
+   "label_index": 0,
+   "probabilities": [
+    0.5547047257423401,
+    0.4452952742576599
+   ],
+   "unseen": {
+    "plan": true
+   }
+  },
+  {
+   "datetime_invalid": {
+    "joined": false
+   },
+   "label_index": 0,
+   "probabilities": [
+    0.6755653619766235,
+    0.32443463802337646
+   ],
+   "unseen": {
+    "plan": true
+   }
+  },
+  {
+   "datetime_invalid": {
+    "joined": false
+   },
+   "label_index": 0,
+   "probabilities": [
+    0.572571873664856,
+    0.42742812633514404
+   ],
+   "unseen": {
+    "plan": false
+   }
+  },
+  {
+   "datetime_invalid": {
+    "joined": false
+   },
+   "label_index": 0,
+   "probabilities": [
+    0.6444692015647888,
+    0.3555307686328888
+   ],
+   "unseen": {
+    "plan": true
+   }
+  },
+  {
+   "datetime_invalid": {
+    "joined": false
+   },
+   "label_index": 0,
+   "probabilities": [
+    0.737339198589325,
+    0.26266080141067505
+   ],
+   "unseen": {
+    "plan": true
+   }
+  },
+  {
+   "datetime_invalid": {
+    "joined": false
+   },
+   "label_index": 1,
+   "probabilities": [
+    0.49592968821525574,
+    0.5040702819824219
+   ],
+   "unseen": {
+    "plan": false
+   }
+  },
+  {
+   "datetime_invalid": {
+    "joined": false
+   },
+   "label_index": 0,
+   "probabilities": [
+    0.5396597981452942,
+    0.4603402018547058
+   ],
+   "unseen": {
+    "plan": false
+   }
+  },
+  {
+   "datetime_invalid": {
+    "joined": false
+   },
+   "label_index": 0,
+   "probabilities": [
+    0.6692147254943848,
+    0.3307853043079376
+   ],
+   "unseen": {
+    "plan": false
+   }
+  },
+  {
+   "datetime_invalid": {
+    "joined": false
+   },
+   "label_index": 0,
+   "probabilities": [
+    0.5598595142364502,
+    0.4401404857635498
+   ],
+   "unseen": {
+    "plan": true
+   }
+  },
+  {
+   "datetime_invalid": {
+    "joined": false
+   },
+   "label_index": 1,
+   "probabilities": [
+    0.43060123920440674,
+    0.5693987607955933
+   ],
+   "unseen": {
+    "plan": false
+   }
+  },
+  {
+   "datetime_invalid": {
+    "joined": false
+   },
+   "label_index": 0,
+   "probabilities": [
+    0.5419909954071045,
+    0.4580089747905731
+   ],
+   "unseen": {
+    "plan": true
+   }
+  },
+  {
+   "datetime_invalid": {
+    "joined": false
+   },
+   "label_index": 0,
+   "probabilities": [
+    0.705284833908081,
+    0.29471516609191895
+   ],
+   "unseen": {
+    "plan": true
+   }
+  },
+  {
+   "datetime_invalid": {
+    "joined": false
+   },
+   "label_index": 0,
+   "probabilities": [
+    0.736634373664856,
+    0.26336565613746643
+   ],
+   "unseen": {
+    "plan": true
+   }
+  },
+  {
+   "datetime_invalid": {
+    "joined": false
+   },
+   "label_index": 0,
+   "probabilities": [
+    0.6140010356903076,
+    0.38599893450737
+   ],
+   "unseen": {
+    "plan": true
+   }
+  },
+  {
+   "datetime_invalid": {
+    "joined": false
+   },
+   "label_index": 0,
+   "probabilities": [
+    0.6118642091751099,
+    0.3881358206272125
+   ],
+   "unseen": {
+    "plan": true
+   }
+  },
+  {
+   "datetime_invalid": {
+    "joined": false
+   },
+   "label_index": 0,
+   "probabilities": [
+    0.7265953421592712,
+    0.27340462803840637
+   ],
+   "unseen": {
+    "plan": true
+   }
+  },
+  {
+   "datetime_invalid": {
+    "joined": false
+   },
+   "label_index": 0,
+   "probabilities": [
+    0.607498824596405,
+    0.39250117540359497
+   ],
+   "unseen": {
+    "plan": true
+   }
+  },
+  {
+   "datetime_invalid": {
+    "joined": false
+   },
+   "label_index": 0,
+   "probabilities": [
+    0.6199051737785339,
+    0.38009482622146606
+   ],
+   "unseen": {
+    "plan": false
+   }
+  },
+  {
+   "datetime_invalid": {
+    "joined": false
+   },
+   "label_index": 0,
+   "probabilities": [
+    0.7744259238243103,
+    0.2255740463733673
+   ],
+   "unseen": {
+    "plan": true
+   }
+  },
+  {
+   "datetime_invalid": {
+    "joined": false
+   },
+   "label_index": 1,
+   "probabilities": [
+    0.4791770577430725,
+    0.5208229422569275
+   ],
+   "unseen": {
+    "plan": true
+   }
+  },
+  {
+   "datetime_invalid": {
+    "joined": false
+   },
+   "label_index": 0,
+   "probabilities": [
+    0.6335705518722534,
+    0.3664294481277466
+   ],
+   "unseen": {
+    "plan": false
+   }
+  },
+  {
+   "datetime_invalid": {
+    "joined": false
+   },
+   "label_index": 0,
+   "probabilities": [
+    0.5040527582168579,
+    0.4959472715854645
+   ],
+   "unseen": {
+    "plan": false
+   }
+  },
+  {
+   "datetime_invalid": {
+    "joined": false
+   },
+   "label_index": 1,
+   "probabilities": [
+    0.3747125566005707,
+    0.6252874135971069
+   ],
+   "unseen": {
+    "plan": false
+   }
+  },
+  {
+   "datetime_invalid": {
+    "joined": false
+   },
+   "label_index": 0,
+   "probabilities": [
+    0.6752714514732361,
+    0.3247285485267639
+   ],
+   "unseen": {
+    "plan": true
+   }
+  },
+  {
+   "datetime_invalid": {
+    "joined": false
+   },
+   "label_index": 0,
+   "probabilities": [
+    0.7023427486419678,
+    0.2976572513580322
+   ],
+   "unseen": {
+    "plan": true
+   }
+  },
+  {
+   "datetime_invalid": {
+    "joined": false
+   },
+   "label_index": 0,
+   "probabilities": [
+    0.7228251099586487,
+    0.2771748900413513
+   ],
+   "unseen": {
+    "plan": true
+   }
+  },
+  {
+   "datetime_invalid": {
+    "joined": false
+   },
+   "label_index": 0,
+   "probabilities": [
+    0.6118642091751099,
+    0.3881358206272125
+   ],
+   "unseen": {
+    "plan": true
+   }
+  },
+  {
+   "datetime_invalid": {
+    "joined": false
+   },
+   "label_index": 0,
+   "probabilities": [
+    0.7129371762275696,
+    0.2870628535747528
+   ],
+   "unseen": {
+    "plan": true
+   }
+  },
+  {
+   "datetime_invalid": {
+    "joined": false
+   },
+   "label_index": 1,
+   "probabilities": [
+    0.47301235795021057,
+    0.5269876718521118
+   ],
+   "unseen": {
+    "plan": false
+   }
+  },
+  {
+   "datetime_invalid": {
+    "joined": false
+   },
+   "label_index": 1,
+   "probabilities": [
+    0.4444660544395447,
+    0.5555339455604553
+   ],
+   "unseen": {
+    "plan": false
+   }
+  },
+  {
+   "datetime_invalid": {
+    "joined": false
+   },
+   "label_index": 0,
+   "probabilities": [
+    0.6809161305427551,
+    0.31908389925956726
+   ],
+   "unseen": {
+    "plan": true
+   }
+  },
+  {
+   "datetime_invalid": {
+    "joined": false
+   },
+   "label_index": 0,
+   "probabilities": [
+    0.7711396813392639,
+    0.2288603037595749
+   ],
+   "unseen": {
+    "plan": true
+   }
+  },
+  {
+   "datetime_invalid": {
+    "joined": false
+   },
+   "label_index": 0,
+   "probabilities": [
+    0.5295172333717346,
+    0.4704827666282654
+   ],
+   "unseen": {
+    "plan": false
+   }
+  },
+  {
+   "datetime_invalid": {
+    "joined": false
+   },
+   "label_index": 0,
+   "probabilities": [
+    0.6929122805595398,
+    0.3070876896381378
+   ],
+   "unseen": {
+    "plan": true
+   }
+  },
+  {
+   "datetime_invalid": {
+    "joined": false
+   },
+   "label_index": 0,
+   "probabilities": [
+    0.694501519203186,
+    0.30549851059913635
+   ],
+   "unseen": {
+    "plan": true
+   }
+  },
+  {
+   "datetime_invalid": {
+    "joined": false
+   },
+   "label_index": 0,
+   "probabilities": [
+    0.5870497226715088,
+    0.4129502475261688
+   ],
+   "unseen": {
+    "plan": false
+   }
+  },
+  {
+   "datetime_invalid": {
+    "joined": false
+   },
+   "label_index": 0,
+   "probabilities": [
+    0.7067797183990479,
+    0.29322031140327454
+   ],
+   "unseen": {
+    "plan": true
+   }
+  },
+  {
+   "datetime_invalid": {
+    "joined": false
+   },
+   "label_index": 0,
+   "probabilities": [
+    0.5667546391487122,
+    0.43324536085128784
+   ],
+   "unseen": {
+    "plan": true
+   }
+  },
+  {
+   "datetime_invalid": {
+    "joined": false
+   },
+   "label_index": 0,
+   "probabilities": [
+    0.6118642091751099,
+    0.3881358206272125
+   ],
+   "unseen": {
+    "plan": true
+   }
+  },
+  {
+   "datetime_invalid": {
+    "joined": false
+   },
+   "label_index": 0,
+   "probabilities": [
+    0.5325345396995544,
+    0.46746546030044556
+   ],
+   "unseen": {
+    "plan": true
+   }
+  },
+  {
+   "datetime_invalid": {
+    "joined": false
+   },
+   "label_index": 0,
+   "probabilities": [
+    0.7331746220588684,
+    0.2668253779411316
+   ],
+   "unseen": {
+    "plan": true
+   }
+  },
+  {
+   "datetime_invalid": {
+    "joined": false
+   },
+   "label_index": 0,
+   "probabilities": [
+    0.6795418858528137,
+    0.3204581141471863
+   ],
+   "unseen": {
+    "plan": true
+   }
+  },
+  {
+   "datetime_invalid": {
+    "joined": false
+   },
+   "label_index": 0,
+   "probabilities": [
+    0.5287753343582153,
+    0.4712246358394623
+   ],
+   "unseen": {
+    "plan": true
+   }
+  },
+  {
+   "datetime_invalid": {
+    "joined": false
+   },
+   "label_index": 0,
+   "probabilities": [
+    0.5697363018989563,
+    0.4302637279033661
+   ],
+   "unseen": {
+    "plan": true
+   }
+  },
+  {
+   "datetime_invalid": {
+    "joined": false
+   },
+   "label_index": 0,
+   "probabilities": [
+    0.6817119717597961,
+    0.31828805804252625
+   ],
+   "unseen": {
+    "plan": false
+   }
+  },
+  {
+   "datetime_invalid": {
+    "joined": false
+   },
+   "label_index": 0,
+   "probabilities": [
+    0.5439671277999878,
+    0.4560328423976898
+   ],
+   "unseen": {
+    "plan": false
+   }
+  },
+  {
+   "datetime_invalid": {
+    "joined": false
+   },
+   "label_index": 0,
+   "probabilities": [
+    0.5667546391487122,
+    0.43324536085128784
+   ],
+   "unseen": {
+    "plan": true
+   }
+  },
+  {
+   "datetime_invalid": {
+    "joined": false
+   },
+   "label_index": 0,
+   "probabilities": [
+    0.654546320438385,
+    0.3454536497592926
+   ],
+   "unseen": {
+    "plan": false
+   }
+  },
+  {
+   "datetime_invalid": {
+    "joined": false
+   },
+   "label_index": 0,
+   "probabilities": [
+    0.7298198342323303,
+    0.2701801657676697
+   ],
+   "unseen": {
+    "plan": true
+   }
+  },
+  {
+   "datetime_invalid": {
+    "joined": false
+   },
+   "label_index": 0,
+   "probabilities": [
+    0.7003611922264099,
+    0.2996388375759125
+   ],
+   "unseen": {
+    "plan": true
+   }
+  }
+ ],
+ "task": "binary"
+}

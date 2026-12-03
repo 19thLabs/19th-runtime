@@ -1,0 +1,399 @@
+[
+ {
+  "id": "spec_name",
+  "ops": [
+   {
+    "op": "set",
+    "path": [
+     "manifest",
+     "vector_fields",
+     0,
+     "spec"
+    ],
+    "value": "tfp-vec-v1-candidate"
+   }
+  ],
+  "source": "vector spec is tfp-vec-v1",
+  "target": "model"
+ },
+ {
+  "id": "dimension_disagrees",
+  "ops": [
+   {
+    "op": "set",
+    "path": [
+     "manifest",
+     "vector_fields",
+     0,
+     "dimension"
+    ],
+    "value": 9
+   }
+  ],
+  "source": "a field's dimension matches its arrays",
+  "target": "model"
+ },
+ {
+  "id": "projection_width",
+  "ops": [
+   {
+    "op": "set",
+    "path": [
+     "manifest",
+     "vector_fields",
+     0,
+     "projection_width"
+    ],
+    "value": 16
+   }
+  ],
+  "source": "projection width 32",
+  "target": "model"
+ },
+ {
+  "id": "missing_indicator_type",
+  "ops": [
+   {
+    "op": "set",
+    "path": [
+     "manifest",
+     "vector_fields",
+     0,
+     "missing_indicator"
+    ],
+    "value": 1
+   }
+  ],
+  "source": "missing_indicator is a boolean",
+  "target": "model"
+ },
+ {
+  "id": "array_prefix",
+  "ops": [
+   {
+    "op": "set",
+    "path": [
+     "manifest",
+     "vector_fields",
+     0,
+     "array_prefix"
+    ],
+    "value": "vec1"
+   }
+  ],
+  "source": "array prefix vec<j>",
+  "target": "model"
+ },
+ {
+  "id": "unknown_field_key",
+  "ops": [
+   {
+    "op": "set",
+    "path": [
+     "manifest",
+     "vector_fields",
+     0,
+     "note"
+    ],
+    "value": "x"
+   }
+  ],
+  "source": "no unknown keys in a field",
+  "target": "model"
+ },
+ {
+  "id": "kind_unknown",
+  "ops": [
+   {
+    "op": "set",
+    "path": [
+     "manifest",
+     "vector_fields",
+     0,
+     "kind"
+    ],
+    "value": "text"
+   }
+  ],
+  "source": "kind vector or pair",
+  "target": "model"
+ },
+ {
+  "id": "format_v3",
+  "ops": [
+   {
+    "op": "set",
+    "path": [
+     "manifest",
+     "format"
+    ],
+    "value": "tfp-model-v3"
+   }
+  ],
+  "source": "vector fields need tfp-model-v4",
+  "target": "model"
+ },
+ {
+  "id": "format_v41",
+  "ops": [
+   {
+    "op": "set",
+    "path": [
+     "manifest",
+     "format"
+    ],
+    "value": "tfp-model-v4.1"
+   }
+  ],
+  "source": "v4 is never folded",
+  "target": "model"
+ },
+ {
+  "id": "schema_v2",
+  "ops": [
+   {
+    "op": "set",
+    "path": [
+     "manifest",
+     "serving",
+     "schema"
+    ],
+    "value": "tfp-serving/2"
+   },
+   {
+    "op": "set",
+    "path": [
+     "manifest",
+     "serving",
+     "runtime_api"
+    ],
+    "value": "tfp-runtime-0.7"
+   }
+  ],
+  "source": "a v4 file needs tfp-serving/3",
+  "target": "serving"
+ },
+ {
+  "id": "runtime_pair",
+  "ops": [
+   {
+    "op": "set",
+    "path": [
+     "manifest",
+     "serving",
+     "runtime_api"
+    ],
+    "value": "tfp-runtime-0.7"
+   }
+  ],
+  "source": "tfp-serving/3 only with tfp-runtime-0.8",
+  "target": "serving"
+ },
+ {
+  "id": "policy_spec",
+  "ops": [
+   {
+    "op": "set",
+    "path": [
+     "manifest",
+     "serving",
+     "preprocessing",
+     "columns",
+     3,
+     "vector_spec"
+    ],
+    "value": "x"
+   }
+  ],
+  "source": "vector policy names tfp-vec-v1",
+  "target": "serving"
+ },
+ {
+  "id": "policy_types",
+  "ops": [
+   {
+    "op": "set",
+    "path": [
+     "manifest",
+     "serving",
+     "preprocessing",
+     "columns",
+     3,
+     "accepted_types"
+    ],
+    "value": [
+     "string"
+    ]
+   }
+  ],
+  "source": "vector policy accepts array and string",
+  "target": "serving"
+ },
+ {
+  "id": "policy_invalid",
+  "ops": [
+   {
+    "op": "set",
+    "path": [
+     "manifest",
+     "serving",
+     "preprocessing",
+     "columns",
+     3,
+     "invalid"
+    ],
+    "value": "as_missing"
+   }
+  ],
+  "source": "invalid vector cells are errors",
+  "target": "serving"
+ },
+ {
+  "id": "inputs_short",
+  "ops": [
+   {
+    "op": "delete",
+    "path": [
+     "manifest",
+     "serving",
+     "input_columns",
+     3
+    ],
+    "value": null
+   },
+   {
+    "op": "delete",
+    "path": [
+     "manifest",
+     "serving",
+     "preprocessing",
+     "columns",
+     3
+    ],
+    "value": null
+   }
+  ],
+  "source": "input_columns list every embedding column",
+  "target": "serving"
+ },
+ {
+  "id": "layout_width",
+  "ops": [
+   {
+    "op": "set",
+    "path": [
+     "manifest",
+     "feature_layout",
+     "width"
+    ],
+    "value": 99
+   }
+  ],
+  "source": "feature_layout.width equals the ordinary width",
+  "target": "model"
+ },
+ {
+  "id": "no_vector_fields",
+  "ops": [
+   {
+    "op": "delete",
+    "path": [
+     "manifest",
+     "vector_fields"
+    ],
+    "value": null
+   }
+  ],
+  "source": "a v4 file has vector_fields",
+  "target": "model"
+ },
+ {
+  "id": "drop_stat_array",
+  "ops": [
+   {
+    "op": "delete",
+    "path": [
+     "arrays",
+     "vec0.sd"
+    ],
+    "value": null
+   }
+  ],
+  "source": "every field array is present",
+  "target": "model"
+ },
+ {
+  "id": "pair_same_sources",
+  "ops": [
+   {
+    "op": "set",
+    "path": [
+     "manifest",
+     "vector_fields",
+     2,
+     "sources"
+    ],
+    "value": [
+     "query",
+     "query"
+    ]
+   }
+  ],
+  "source": "a pair has two different sources",
+  "target": "model"
+ },
+ {
+  "id": "pair_dimension",
+  "ops": [
+   {
+    "op": "set",
+    "path": [
+     "manifest",
+     "vector_fields",
+     2,
+     "dimension"
+    ],
+    "value": 12
+   }
+  ],
+  "source": "a pair is 2D + 1 wide",
+  "target": "model"
+ },
+ {
+  "id": "pair_unknown_source",
+  "ops": [
+   {
+    "op": "set",
+    "path": [
+     "manifest",
+     "vector_fields",
+     2,
+     "sources"
+    ],
+    "value": [
+     "query",
+     "amount"
+    ]
+   }
+  ],
+  "source": "a pair's sources are raw fields",
+  "target": "model"
+ },
+ {
+  "id": "name_collides",
+  "ops": [
+   {
+    "op": "set",
+    "path": [
+     "manifest",
+     "vector_fields",
+     0,
+     "name"
+    ],
+    "value": "amount"
+   }
+  ],
+  "source": "an embedding name differs from ordinary inputs",
+  "target": "model"
+ }
+]

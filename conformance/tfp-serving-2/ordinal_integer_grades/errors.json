@@ -1,0 +1,162 @@
+[
+ {
+  "column": "at",
+  "error": "DATETIME_TIMEZONE_UNSUPPORTED",
+  "id": "offset:at:2024-01-15T10:30:00+05:30",
+  "rows": [
+   {
+    "at": "2024-01-15T10:30:00+05:30",
+    "tier": "t1",
+    "x": 0.3,
+    "z": 1.0
+   }
+  ]
+ },
+ {
+  "column": "at",
+  "error": "DATETIME_TIMEZONE_UNSUPPORTED",
+  "id": "offset:at:2024-01-15 10:30:00 -0500",
+  "rows": [
+   {
+    "at": "2024-01-15 10:30:00 -0500",
+    "tier": "t1",
+    "x": 0.3,
+    "z": 1.0
+   }
+  ]
+ },
+ {
+  "column": "at",
+  "error": "DATETIME_TIMEZONE_UNSUPPORTED",
+  "id": "offset:at:2024-01-15T10+05",
+  "rows": [
+   {
+    "at": "2024-01-15T10+05",
+    "tier": "t1",
+    "x": 0.3,
+    "z": 1.0
+   }
+  ]
+ },
+ {
+  "column": "at",
+  "error": "DATETIME_TIMEZONE_UNSUPPORTED",
+  "id": "offset:at:2024-01-15T10:30:00+00:30",
+  "rows": [
+   {
+    "at": "2024-01-15T10:30:00+00:30",
+    "tier": "t1",
+    "x": 0.3,
+    "z": 1.0
+   }
+  ]
+ },
+ {
+  "column": "x",
+  "error": "ABSENT_INPUT",
+  "id": "absent:x",
+  "rows": [
+   {
+    "at": "2024-01-15 10:30",
+    "tier": "t1",
+    "z": 1.0
+   }
+  ]
+ },
+ {
+  "column": "x",
+  "error": "NON_SCALAR",
+  "id": "non_scalar:x",
+  "rows": [
+   {
+    "at": "2024-01-15 10:30",
+    "tier": "t1",
+    "x": [
+     1
+    ],
+    "z": 1.0
+   }
+  ]
+ },
+ {
+  "column": "tier",
+  "error": "ABSENT_INPUT",
+  "id": "absent:tier",
+  "rows": [
+   {
+    "at": "2024-01-15 10:30",
+    "x": 0.3,
+    "z": 1.0
+   }
+  ]
+ },
+ {
+  "column": "tier",
+  "error": "NON_SCALAR",
+  "id": "non_scalar:tier",
+  "rows": [
+   {
+    "at": "2024-01-15 10:30",
+    "tier": [
+     1
+    ],
+    "x": 0.3,
+    "z": 1.0
+   }
+  ]
+ },
+ {
+  "column": "z",
+  "error": "ABSENT_INPUT",
+  "id": "absent:z",
+  "rows": [
+   {
+    "at": "2024-01-15 10:30",
+    "tier": "t1",
+    "x": 0.3
+   }
+  ]
+ },
+ {
+  "column": "z",
+  "error": "NON_SCALAR",
+  "id": "non_scalar:z",
+  "rows": [
+   {
+    "at": "2024-01-15 10:30",
+    "tier": "t1",
+    "x": 0.3,
+    "z": [
+     1
+    ]
+   }
+  ]
+ },
+ {
+  "column": "at",
+  "error": "ABSENT_INPUT",
+  "id": "absent:at",
+  "rows": [
+   {
+    "tier": "t1",
+    "x": 0.3,
+    "z": 1.0
+   }
+  ]
+ },
+ {
+  "column": "at",
+  "error": "NON_SCALAR",
+  "id": "non_scalar:at",
+  "rows": [
+   {
+    "at": [
+     1
+    ],
+    "tier": "t1",
+    "x": 0.3,
+    "z": 1.0
+   }
+  ]
+ }
+]

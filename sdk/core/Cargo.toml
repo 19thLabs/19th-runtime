@@ -1,0 +1,29 @@
+[package]
+name = "tfp-sdk"
+version = "0.13.1"
+edition = "2021"
+publish = false
+
+[lib]
+crate-type = ["rlib", "cdylib", "staticlib"]
+
+[features]
+default = []
+wasm = ["dep:wasm-bindgen"]
+
+[dependencies]
+serde = { version = "=1.0.229", features = ["derive"] }
+tfp-rt = { path = "../../source/runtimes/rust", version = "=0.10.0", default-features = false }
+serde_json = { version = "=1.0.151", features = ["float_roundtrip", "raw_value"] }
+sha2 = "=0.10.9"
+wasm-bindgen = { version = "=0.2.126", optional = true }
+
+[profile.release]
+opt-level = 3
+lto = "thin"
+codegen-units = 1
+# Shipped libraries keep only their exported C ABI (tfp_*) and JNI/WASM entry points, not internal symbol names.
+strip = "symbols"
+
+[dev-dependencies]
+tfp-embedded-kernels = { path = "../embedded" }

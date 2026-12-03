@@ -1,0 +1,231 @@
+[
+ {
+  "column": "x",
+  "error": "absent",
+  "id": "0:x:absent",
+  "rows": [
+   {
+    "joined": "2017-03-01",
+    "plan": null,
+    "query": [
+     -0.055937,
+     1.343606,
+     1.105871,
+     0.221671,
+     -0.334654,
+     -0.211009
+    ],
+    "title": ""
+   }
+  ],
+  "scope": "serving"
+ },
+ {
+  "column": "x",
+  "error": "invalid",
+  "id": "1:x:invalid",
+  "rows": [
+   {
+    "joined": "2017-03-01",
+    "plan": null,
+    "query": [
+     -0.055937,
+     1.343606,
+     1.105871,
+     0.221671,
+     -0.334654,
+     -0.211009
+    ],
+    "title": "",
+    "x": {
+     "a": 1
+    }
+   }
+  ],
+  "scope": "serving"
+ },
+ {
+  "column": "x",
+  "error": "invalid",
+  "id": "2:x:invalid",
+  "rows": [
+   {
+    "joined": "2017-03-01",
+    "plan": null,
+    "query": [
+     -0.055937,
+     1.343606,
+     1.105871,
+     0.221671,
+     -0.334654,
+     -0.211009
+    ],
+    "title": "",
+    "x": [
+     1,
+     2
+    ]
+   }
+  ],
+  "scope": "serving"
+ },
+ {
+  "column": "joined",
+  "error": "DATETIME_TIMEZONE_UNSUPPORTED",
+  "id": "3:joined:DATETIME_TIMEZONE_UNSUPPORTED",
+  "rows": [
+   {
+    "joined": "2020-01-02 10:00:00+05:30",
+    "plan": null,
+    "query": [
+     -0.055937,
+     1.343606,
+     1.105871,
+     0.221671,
+     -0.334654,
+     -0.211009
+    ],
+    "title": "",
+    "x": null
+   }
+  ],
+  "scope": "serving"
+ },
+ {
+  "column": "query",
+  "error": "VECTOR_LENGTH",
+  "id": "4:query:VECTOR_LENGTH",
+  "rows": [
+   {
+    "joined": "2017-03-01",
+    "plan": null,
+    "query": [
+     0.5,
+     0.5,
+     0.5,
+     0.5,
+     0.5
+    ],
+    "title": "",
+    "x": null
+   }
+  ],
+  "scope": "vector"
+ },
+ {
+  "column": "query",
+  "error": "VECTOR_NOT_NUMERIC",
+  "id": "5:query:VECTOR_NOT_NUMERIC",
+  "rows": [
+   {
+    "joined": "2017-03-01",
+    "plan": null,
+    "query": [
+     true,
+     0.5,
+     0.5,
+     0.5,
+     0.5,
+     0.5
+    ],
+    "title": "",
+    "x": null
+   }
+  ],
+  "scope": "vector"
+ },
+ {
+  "column": "query",
+  "error": "VECTOR_ENCODING",
+  "id": "6:query:VECTOR_ENCODING",
+  "rows": [
+   {
+    "joined": "2017-03-01",
+    "plan": null,
+    "query": " ",
+    "title": "",
+    "x": null
+   }
+  ],
+  "scope": "vector"
+ },
+ {
+  "column": "title",
+  "error": "VECTOR_LENGTH",
+  "id": "7:title:VECTOR_LENGTH",
+  "rows": [
+   {
+    "joined": "2017-03-01",
+    "plan": null,
+    "query": [
+     -0.055937,
+     1.343606,
+     1.105871,
+     0.221671,
+     -0.334654,
+     -0.211009
+    ],
+    "title": [
+     0.5,
+     0.5,
+     0.5,
+     0.5,
+     0.5
+    ],
+    "x": null
+   }
+  ],
+  "scope": "vector"
+ },
+ {
+  "column": "title",
+  "error": "VECTOR_NOT_NUMERIC",
+  "id": "8:title:VECTOR_NOT_NUMERIC",
+  "rows": [
+   {
+    "joined": "2017-03-01",
+    "plan": null,
+    "query": [
+     -0.055937,
+     1.343606,
+     1.105871,
+     0.221671,
+     -0.334654,
+     -0.211009
+    ],
+    "title": [
+     true,
+     0.5,
+     0.5,
+     0.5,
+     0.5,
+     0.5
+    ],
+    "x": null
+   }
+  ],
+  "scope": "vector"
+ },
+ {
+  "column": "title",
+  "error": "VECTOR_ENCODING",
+  "id": "9:title:VECTOR_ENCODING",
+  "rows": [
+   {
+    "joined": "2017-03-01",
+    "plan": null,
+    "query": [
+     -0.055937,
+     1.343606,
+     1.105871,
+     0.221671,
+     -0.334654,
+     -0.211009
+    ],
+    "title": " ",
+    "x": null
+   }
+  ],
+  "scope": "vector"
+ }
+]

@@ -1,0 +1,17 @@
+a,genre,joined
+1.5,rock,2021-03-04
+,jazz,
+x,pop,garbage
+9.0,folk,2019-12-31
+-1.0,Rock,2024-02-29
+3,metal,today
+1.5,,2021-03-04
+,,
+x,rock,garbage
+9.0,jazz,2019-12-31
+-1.0,pop,2024-02-29
+3,folk,today
+1.5,Rock,2021-03-04
+,metal,
+x,,garbage
+9.0,,2019-12-31

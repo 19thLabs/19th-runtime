@@ -1,0 +1,61 @@
+[
+ {
+  "column": "hour",
+  "error": "absent",
+  "id": "0:hour:absent",
+  "rows": [
+   {
+    "season": "s",
+    "temp": null
+   }
+  ],
+  "scope": "serving"
+ },
+ {
+  "column": "hour",
+  "error": "invalid",
+  "id": "1:hour:invalid",
+  "rows": [
+   {
+    "hour": {
+     "a": 1
+    },
+    "season": "s",
+    "temp": null
+   }
+  ],
+  "scope": "serving"
+ },
+ {
+  "column": "hour",
+  "error": "invalid",
+  "id": "2:hour:invalid",
+  "rows": [
+   {
+    "hour": [
+     1,
+     2
+    ],
+    "season": "s",
+    "temp": null
+   }
+  ],
+  "scope": "serving"
+ },
+ {
+  "column": "temp",
+  "error": "invalid",
+  "id": "3:temp:invalid",
+  "rows": [
+   {
+    "hour": "15",
+    "season": "s",
+    "temp": [
+     1,
+     2
+    ]
+   }
+  ],
+  "scope": "serving"
+ }
+]

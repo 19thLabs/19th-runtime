@@ -1,0 +1,122 @@
+[
+ {
+  "plan": "basic",
+  "reading": 0.5,
+  "signup": "2024-01-15"
+ },
+ {
+  "plan": "Pro",
+  "reading": "2.5",
+  "signup": "2024-01-15 10:30:00"
+ },
+ {
+  "plan": "team",
+  "reading": null,
+  "signup": "2024-01-15T10:30:00Z"
+ },
+ {
+  "plan": "PRO",
+  "reading": "true",
+  "signup": "2024-01-15T10:30:00+00:00"
+ },
+ {
+  "plan": " basic ",
+  "reading": "FALSE",
+  "signup": " 2024-01-15\u3000"
+ },
+ {
+  "plan": "pro ",
+  "reading": "x",
+  "signup": "2024-1-5"
+ },
+ {
+  "plan": "enterprise",
+  "reading": -1.0,
+  "signup": "today"
+ },
+ {
+  "plan": "",
+  "reading": 4,
+  "signup": "NOW"
+ },
+ {
+  "plan": null,
+  "reading": " 1e0 ",
+  "signup": "0000-01-01"
+ },
+ {
+  "plan": true,
+  "reading": "nan",
+  "signup": "0001-01-01"
+ },
+ {
+  "plan": 3,
+  "reading": 0.5,
+  "signup": "20240115"
+ },
+ {
+  "plan": "basic",
+  "reading": "2.5",
+  "signup": "1969-12-31 23:59:59.5"
+ },
+ {
+  "plan": "Pro",
+  "reading": null,
+  "signup": "NaT"
+ },
+ {
+  "plan": "team",
+  "reading": "true",
+  "signup": " null "
+ },
+ {
+  "plan": "PRO",
+  "reading": "FALSE",
+  "signup": ""
+ },
+ {
+  "plan": " basic ",
+  "reading": "x",
+  "signup": null
+ },
+ {
+  "plan": "pro ",
+  "reading": -1.0,
+  "signup": 1705312800
+ },
+ {
+  "plan": "enterprise",
+  "reading": 4,
+  "signup": true
+ },
+ {
+  "plan": "",
+  "reading": " 1e0 ",
+  "signup": "2024-02-30"
+ },
+ {
+  "plan": null,
+  "reading": "nan",
+  "signup": "9999-12-31T23:59:59.999999"
+ },
+ {
+  "plan": true,
+  "reading": 0.5,
+  "signup": "9999-12-31 23:59:59"
+ },
+ {
+  "plan": 3,
+  "reading": "2.5",
+  "signup": "2024"
+ },
+ {
+  "plan": "basic",
+  "reading": null,
+  "signup": "2024-01"
+ },
+ {
+  "plan": "Pro",
+  "reading": "true",
+  "signup": "2024-01-15T10"
+ }
+]

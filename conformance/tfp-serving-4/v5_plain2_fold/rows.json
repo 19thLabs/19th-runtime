@@ -1,0 +1,252 @@
+[
+ {
+  "joined": "2017-03-01",
+  "plan": "basic",
+  "x": "1e400"
+ },
+ {
+  "joined": "2024-02-29",
+  "plan": "free",
+  "x": "1.658"
+ },
+ {
+  "joined": "2020-11-30",
+  "plan": "free",
+  "x": "6.814"
+ },
+ {
+  "joined": "2017-03-01",
+  "plan": "max",
+  "x": "-4.238"
+ },
+ {
+  "joined": "garbage",
+  "plan": "max",
+  "x": "-0.217"
+ },
+ {
+  "joined": null,
+  "plan": "basic",
+  "x": "1.128"
+ },
+ {
+  "joined": "2024-02-29",
+  "plan": "basic",
+  "x": null
+ },
+ {
+  "joined": "2024-02-29",
+  "plan": "pro",
+  "x": "1.842"
+ },
+ {
+  "joined": "2017-03-01",
+  "plan": "basic",
+  "x": "5.508"
+ },
+ {
+  "joined": "2024-02-29",
+  "plan": "pro",
+  "x": "4.045"
+ },
+ {
+  "joined": "2017-03-01",
+  "plan": "max",
+  "x": "1.204"
+ },
+ {
+  "joined": "2024-02-29",
+  "plan": "basic",
+  "x": "-2.715"
+ },
+ {
+  "joined": "2020-11-30",
+  "plan": "free",
+  "x": null
+ },
+ {
+  "joined": "2020-11-30",
+  "plan": "max",
+  "x": "-1.150"
+ },
+ {
+  "joined": "2024-02-29",
+  "plan": "free",
+  "x": "0.406"
+ },
+ {
+  "joined": null,
+  "plan": "pro",
+  "x": "3.227"
+ },
+ {
+  "joined": "2017-03-01",
+  "plan": "basic",
+  "x": "6.804"
+ },
+ {
+  "joined": "2024-02-29",
+  "plan": null,
+  "x": "-4.851"
+ },
+ {
+  "joined": "2024-02-29",
+  "plan": null,
+  "x": "1e400"
+ },
+ {
+  "joined": "2017-03-01",
+  "plan": "free",
+  "x": "-4.021"
+ },
+ {
+  "joined": "garbage",
+  "plan": "free",
+  "x": "-3.311"
+ },
+ {
+  "joined": "2024-02-29",
+  "plan": null,
+  "x": "6.957"
+ },
+ {
+  "joined": null,
+  "plan": "free",
+  "x": "4.227"
+ },
+ {
+  "joined": "2017-03-01",
+  "plan": "max",
+  "x": "-3.150"
+ },
+ {
+  "joined": "garbage",
+  "plan": "max",
+  "x": null
+ },
+ {
+  "joined": null,
+  "plan": "pro",
+  "x": "1.977"
+ },
+ {
+  "joined": null,
+  "plan": null,
+  "x": "-2.563"
+ },
+ {
+  "joined": null,
+  "plan": "pro",
+  "x": "-0.298"
+ },
+ {
+  "joined": "2017-03-01",
+  "plan": "free",
+  "x": "0.898"
+ },
+ {
+  "joined": "2017-03-01",
+  "plan": "basic",
+  "x": "5.748"
+ },
+ {
+  "joined": "2024-02-29",
+  "plan": "free",
+  "x": "1e400"
+ },
+ {
+  "joined": "2024-02-29",
+  "plan": "pro",
+  "x": "3.304"
+ },
+ {
+  "joined": "2020-11-30",
+  "plan": "free",
+  "x": "-0.453"
+ },
+ {
+  "joined": null,
+  "plan": null,
+  "x": "-2.029"
+ },
+ {
+  "joined": null,
+  "plan": null,
+  "x": "4.159"
+ },
+ {
+  "joined": "garbage",
+  "plan": "basic",
+  "x": "-0.751"
+ },
+ {
+  "joined": "garbage",
+  "plan": "basic",
+  "x": "nan"
+ },
+ {
+  "joined": "2024-02-29",
+  "plan": "max",
+  "x": "1.510"
+ },
+ {
+  "joined": null,
+  "plan": null,
+  "x": "-1.446"
+ },
+ {
+  "joined": "garbage",
+  "plan": "pro",
+  "x": "-0.071"
+ },
+ {
+  "joined": null,
+  "plan": "free",
+  "x": "-1.365"
+ },
+ {
+  "joined": "2020-11-30",
+  "plan": null,
+  "x": "5.221"
+ },
+ {
+  "joined": "2017-03-01",
+  "plan": "basic",
+  "x": "1e400"
+ },
+ {
+  "joined": null,
+  "plan": "free",
+  "x": "3.336"
+ },
+ {
+  "joined": "2017-03-01",
+  "plan": "pro",
+  "x": "-4.682"
+ },
+ {
+  "joined": "garbage",
+  "plan": "free",
+  "x": "3.463"
+ },
+ {
+  "joined": "2017-03-01",
+  "plan": "max",
+  "x": "0.516"
+ },
+ {
+  "joined": "2020-11-30",
+  "plan": null,
+  "x": "-2.584"
+ },
+ {
+  "joined": "2017-03-01",
+  "plan": null,
+  "x": "1e400"
+ },
+ {
+  "joined": "2024-02-29",
+  "plan": "basic",
+  "x": "4.924"
+ }
+]

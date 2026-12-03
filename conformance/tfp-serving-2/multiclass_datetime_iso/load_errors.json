@@ -1,0 +1,456 @@
+[
+ {
+  "exporter": "rederives",
+  "id": "pair_serving2_runtime06",
+  "ops": [
+   {
+    "op": "set",
+    "path": [
+     "manifest",
+     "serving",
+     "runtime_api"
+    ],
+    "value": "tfp-runtime-0.6"
+   }
+  ],
+  "source": "reader pair: tfp-serving/2 only with tfp-runtime-0.7",
+  "target": "serving"
+ },
+ {
+  "exporter": "rederives",
+  "id": "pair_serving1_runtime06",
+  "ops": [
+   {
+    "op": "set",
+    "path": [
+     "manifest",
+     "serving",
+     "schema"
+    ],
+    "value": "tfp-serving/1"
+   },
+   {
+    "op": "set",
+    "path": [
+     "manifest",
+     "serving",
+     "runtime_api"
+    ],
+    "value": "tfp-runtime-0.6"
+   }
+  ],
+  "source": "reader pair; G2 datetime_under_serving_1",
+  "target": "serving"
+ },
+ {
+  "exporter": "rederives",
+  "id": "pair_serving1_runtime07",
+  "ops": [
+   {
+    "op": "set",
+    "path": [
+     "manifest",
+     "serving",
+     "schema"
+    ],
+    "value": "tfp-serving/1"
+   }
+  ],
+  "source": "reader pair: tfp-serving/2 only with tfp-runtime-0.7",
+  "target": "serving"
+ },
+ {
+  "exporter": "rederives",
+  "id": "serving_schema_3",
+  "ops": [
+   {
+    "op": "set",
+    "path": [
+     "manifest",
+     "serving",
+     "schema"
+    ],
+    "value": "tfp-serving/3"
+   }
+  ],
+  "source": "reader pair: tfp-serving/2 only with tfp-runtime-0.7",
+  "target": "serving"
+ },
+ {
+  "exporter": "rederives",
+  "id": "serving_unknown_key",
+  "ops": [
+   {
+    "op": "set",
+    "path": [
+     "manifest",
+     "serving",
+     "thresholds"
+    ],
+    "value": [
+     0.5
+    ]
+   }
+  ],
+  "source": "serving allowlist",
+  "target": "serving"
+ },
+ {
+  "exporter": "rederives",
+  "id": "preprocess_schema_2",
+  "ops": [
+   {
+    "op": "set",
+    "path": [
+     "manifest",
+     "serving",
+     "preprocessing",
+     "schema"
+    ],
+    "value": "tfp-preprocess/2"
+   }
+  ],
+  "source": "preprocessing policy",
+  "target": "serving"
+ },
+ {
+  "exporter": "rederives",
+  "id": "manifest_unknown_key",
+  "ops": [
+   {
+    "op": "set",
+    "path": [
+     "manifest",
+     "future_block"
+    ],
+    "value": {}
+   }
+  ],
+  "source": "manifest allowlist",
+  "target": "manifest"
+ },
+ {
+  "exporter": "rederives",
+  "id": "categorical_unseen_absent:color",
+  "ops": [
+   {
+    "op": "delete",
+    "path": [
+     "manifest",
+     "serving",
+     "preprocessing",
+     "columns",
+     1,
+     "unseen"
+    ]
+   }
+  ],
+  "source": "preprocessing policy",
+  "target": "serving"
+ },
+ {
+  "exporter": "rederives",
+  "id": "numeric_policy_unseen:size",
+  "ops": [
+   {
+    "op": "set",
+    "path": [
+     "manifest",
+     "serving",
+     "preprocessing",
+     "columns",
+     0,
+     "unseen"
+    ],
+    "value": "as_unseen"
+   }
+  ],
+  "source": "preprocessing policy",
+  "target": "serving"
+ },
+ {
+  "exporter": "rederives",
+  "id": "accepted_types_number",
+  "ops": [
+   {
+    "op": "set",
+    "path": [
+     "manifest",
+     "serving",
+     "preprocessing",
+     "columns",
+     2,
+     "accepted_types"
+    ],
+    "value": [
+     "string",
+     "number"
+    ]
+   }
+  ],
+  "source": "G2 accepted_types_number",
+  "target": "serving"
+ },
+ {
+  "exporter": "rederives",
+  "id": "numeric_offset_as_missing",
+  "ops": [
+   {
+    "op": "set",
+    "path": [
+     "manifest",
+     "serving",
+     "preprocessing",
+     "columns",
+     2,
+     "numeric_offset"
+    ],
+    "value": "as_missing"
+   }
+  ],
+  "source": "G2 numeric_offset_as_missing",
+  "target": "serving"
+ },
+ {
+  "exporter": "rederives",
+  "id": "datetime_parser_absent",
+  "ops": [
+   {
+    "op": "delete",
+    "path": [
+     "manifest",
+     "serving",
+     "preprocessing",
+     "columns",
+     2,
+     "datetime_parser"
+    ]
+   }
+  ],
+  "source": "G2 datetime_parser_absent",
+  "target": "serving"
+ },
+ {
+  "exporter": "rederives",
+  "id": "datetime_parser_v2",
+  "ops": [
+   {
+    "op": "set",
+    "path": [
+     "manifest",
+     "serving",
+     "preprocessing",
+     "columns",
+     2,
+     "datetime_parser"
+    ],
+    "value": "tfp-datetime/2"
+   }
+  ],
+  "source": "G2 datetime_parser_v2",
+  "target": "serving"
+ },
+ {
+  "exporter": "rederives",
+  "id": "datetime_unseen_key",
+  "ops": [
+   {
+    "op": "set",
+    "path": [
+     "manifest",
+     "serving",
+     "preprocessing",
+     "columns",
+     2,
+     "unseen"
+    ],
+    "value": "as_unseen"
+   }
+  ],
+  "source": "G2 datetime_unseen_key",
+  "target": "serving"
+ },
+ {
+  "exporter": "refuses",
+  "id": "format_day_of_year",
+  "ops": [
+   {
+    "op": "set",
+    "path": [
+     "manifest",
+     "columns",
+     2,
+     "formats"
+    ],
+    "value": [
+     "%Y-%j"
+    ]
+   }
+  ],
+  "source": "G2 format_day_of_year",
+  "target": "manifest"
+ },
+ {
+  "exporter": "refuses",
+  "id": "two_formats",
+  "ops": [
+   {
+    "op": "set",
+    "path": [
+     "manifest",
+     "columns",
+     2,
+     "formats"
+    ],
+    "value": [
+     "%Y-%m-%d",
+     "%d/%m/%Y"
+    ]
+   }
+  ],
+  "source": "G2 two_formats",
+  "target": "manifest"
+ },
+ {
+  "exporter": "refuses",
+  "id": "part_day_of_year",
+  "ops": [
+   {
+    "op": "set",
+    "path": [
+     "manifest",
+     "columns",
+     2,
+     "parts"
+    ],
+    "value": [
+     "epoch_days",
+     "year",
+     "month",
+     "day",
+     "dayofweek",
+     "dayofyear"
+    ]
+   }
+  ],
+  "source": "G2 part_day_of_year",
+  "target": "manifest"
+ },
+ {
+  "exporter": "refuses",
+  "id": "column_extra_key",
+  "ops": [
+   {
+    "op": "set",
+    "path": [
+     "manifest",
+     "columns",
+     2,
+     "tz"
+    ],
+    "value": "UTC"
+   }
+  ],
+  "source": "G2 column_extra_key",
+  "target": "manifest"
+ },
+ {
+  "exporter": "refuses",
+  "id": "impute_index_equals_features",
+  "ops": [
+   {
+    "op": "set",
+    "path": [
+     "manifest",
+     "impute",
+     "numeric"
+    ],
+    "value": [
+     0,
+     2,
+     3,
+     4,
+     5,
+     6,
+     8
+    ]
+   }
+  ],
+  "source": "G2 impute_index_equals_features",
+  "target": "manifest"
+ },
+ {
+  "exporter": "refuses",
+  "id": "date_part_coded",
+  "ops": [
+   {
+    "op": "set",
+    "path": [
+     "manifest",
+     "student",
+     "continuous"
+    ],
+    "value": [
+     0,
+     2,
+     4,
+     5,
+     6,
+     7,
+     8
+    ]
+   },
+   {
+    "op": "set",
+    "path": [
+     "manifest",
+     "student",
+     "coded"
+    ],
+    "value": [
+     1,
+     3
+    ]
+   }
+  ],
+  "source": "G2 date_part_coded",
+  "target": "manifest"
+ },
+ {
+  "exporter": "rederives",
+  "id": "foreign_block_labels",
+  "ops": [
+   {
+    "op": "set",
+    "path": [
+     "manifest",
+     "labels"
+    ],
+    "value": [
+     "a",
+     "b",
+     "c"
+    ]
+   }
+  ],
+  "source": "task blocks (hosted verifier tasks.go)",
+  "target": "manifest"
+ },
+ {
+  "exporter": "rederives",
+  "id": "multiclass_positive_class_index",
+  "ops": [
+   {
+    "op": "set",
+    "path": [
+     "manifest",
+     "serving",
+     "positive_class_index"
+    ],
+    "value": 0
+   }
+  ],
+  "source": "serving contract",
+  "target": "serving"
+ }
+]

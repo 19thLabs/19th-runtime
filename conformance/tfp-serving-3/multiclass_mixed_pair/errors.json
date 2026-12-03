@@ -1,0 +1,118 @@
+[
+ {
+  "column": "amount",
+  "error": "invalid",
+  "id": "0:amount:invalid",
+  "rows": [
+   {
+    "amount": [
+     1,
+     2
+    ],
+    "kind": "a",
+    "query": [
+     0.1,
+     0.1,
+     0.1,
+     0.1,
+     0.1,
+     0.1
+    ],
+    "title": [
+     0.2,
+     0.2,
+     0.2,
+     0.2,
+     0.2,
+     0.2
+    ]
+   }
+  ],
+  "scope": "serving"
+ },
+ {
+  "column": "kind",
+  "error": "invalid",
+  "id": "1:kind:invalid",
+  "rows": [
+   {
+    "amount": 0.5,
+    "kind": [
+     "a"
+    ],
+    "query": [
+     0.1,
+     0.1,
+     0.1,
+     0.1,
+     0.1,
+     0.1
+    ],
+    "title": [
+     0.2,
+     0.2,
+     0.2,
+     0.2,
+     0.2,
+     0.2
+    ]
+   }
+  ],
+  "scope": "serving"
+ },
+ {
+  "column": "query",
+  "error": "VECTOR_LENGTH",
+  "id": "2:query:VECTOR_LENGTH",
+  "rows": [
+   {
+    "amount": 0.5,
+    "kind": "a",
+    "query": [
+     0.1,
+     0.1,
+     0.1,
+     0.1,
+     0.1
+    ],
+    "title": [
+     0.2,
+     0.2,
+     0.2,
+     0.2,
+     0.2,
+     0.2
+    ]
+   }
+  ],
+  "scope": "vector"
+ },
+ {
+  "column": "title",
+  "error": "VECTOR_NOT_NUMERIC",
+  "id": "3:title:VECTOR_NOT_NUMERIC",
+  "rows": [
+   {
+    "amount": 0.5,
+    "kind": "a",
+    "query": [
+     0.1,
+     0.1,
+     0.1,
+     0.1,
+     0.1,
+     0.1
+    ],
+    "title": [
+     0.1,
+     0.2,
+     1e+39,
+     0,
+     0,
+     0
+    ]
+   }
+  ],
+  "scope": "vector"
+ }
+]

@@ -1,0 +1,290 @@
+[
+ {
+  "exporter": "rederives",
+  "id": "pair_serving2_runtime06",
+  "ops": [
+   {
+    "op": "set",
+    "path": [
+     "manifest",
+     "serving",
+     "runtime_api"
+    ],
+    "value": "tfp-runtime-0.6"
+   }
+  ],
+  "source": "reader pair: tfp-serving/2 only with tfp-runtime-0.7",
+  "target": "serving"
+ },
+ {
+  "exporter": "rederives",
+  "id": "pair_serving1_runtime06",
+  "ops": [
+   {
+    "op": "set",
+    "path": [
+     "manifest",
+     "serving",
+     "schema"
+    ],
+    "value": "tfp-serving/1"
+   },
+   {
+    "op": "set",
+    "path": [
+     "manifest",
+     "serving",
+     "runtime_api"
+    ],
+    "value": "tfp-runtime-0.6"
+   }
+  ],
+  "source": "reader pair; G2 datetime_under_serving_1",
+  "target": "serving"
+ },
+ {
+  "exporter": "rederives",
+  "id": "pair_serving1_runtime07",
+  "ops": [
+   {
+    "op": "set",
+    "path": [
+     "manifest",
+     "serving",
+     "schema"
+    ],
+    "value": "tfp-serving/1"
+   }
+  ],
+  "source": "reader pair: tfp-serving/2 only with tfp-runtime-0.7",
+  "target": "serving"
+ },
+ {
+  "exporter": "rederives",
+  "id": "serving_schema_3",
+  "ops": [
+   {
+    "op": "set",
+    "path": [
+     "manifest",
+     "serving",
+     "schema"
+    ],
+    "value": "tfp-serving/3"
+   }
+  ],
+  "source": "reader pair: tfp-serving/2 only with tfp-runtime-0.7",
+  "target": "serving"
+ },
+ {
+  "exporter": "rederives",
+  "id": "serving_unknown_key",
+  "ops": [
+   {
+    "op": "set",
+    "path": [
+     "manifest",
+     "serving",
+     "thresholds"
+    ],
+    "value": [
+     0.5
+    ]
+   }
+  ],
+  "source": "serving allowlist",
+  "target": "serving"
+ },
+ {
+  "exporter": "rederives",
+  "id": "preprocess_schema_2",
+  "ops": [
+   {
+    "op": "set",
+    "path": [
+     "manifest",
+     "serving",
+     "preprocessing",
+     "schema"
+    ],
+    "value": "tfp-preprocess/2"
+   }
+  ],
+  "source": "preprocessing policy",
+  "target": "serving"
+ },
+ {
+  "exporter": "rederives",
+  "id": "manifest_unknown_key",
+  "ops": [
+   {
+    "op": "set",
+    "path": [
+     "manifest",
+     "future_block"
+    ],
+    "value": {}
+   }
+  ],
+  "source": "manifest allowlist",
+  "target": "manifest"
+ },
+ {
+  "exporter": "rederives",
+  "id": "categorical_unseen_absent:season",
+  "ops": [
+   {
+    "op": "delete",
+    "path": [
+     "manifest",
+     "serving",
+     "preprocessing",
+     "columns",
+     2,
+     "unseen"
+    ]
+   }
+  ],
+  "source": "preprocessing policy",
+  "target": "serving"
+ },
+ {
+  "exporter": "rederives",
+  "id": "numeric_policy_unseen:hour",
+  "ops": [
+   {
+    "op": "set",
+    "path": [
+     "manifest",
+     "serving",
+     "preprocessing",
+     "columns",
+     0,
+     "unseen"
+    ],
+    "value": "as_unseen"
+   }
+  ],
+  "source": "preprocessing policy",
+  "target": "serving"
+ },
+ {
+  "exporter": "rederives",
+  "id": "foreign_block_temperatures",
+  "ops": [
+   {
+    "op": "set",
+    "path": [
+     "manifest",
+     "temperatures"
+    ],
+    "value": [
+     1.0
+    ]
+   }
+  ],
+  "source": "task blocks (hosted verifier tasks.go)",
+  "target": "manifest"
+ },
+ {
+  "exporter": "passes",
+  "id": "count_target_transform_mismatch",
+  "ops": [
+   {
+    "op": "set",
+    "path": [
+     "manifest",
+     "target_transform"
+    ],
+    "value": "none"
+   }
+  ],
+  "source": "count combinations (tasks.go, stricter than reference exporter)",
+  "target": "manifest"
+ },
+ {
+  "exporter": "passes",
+  "id": "count_mean_from_mismatch",
+  "ops": [
+   {
+    "op": "set",
+    "path": [
+     "manifest",
+     "count",
+     "mean_from"
+    ],
+    "value": "mean"
+   }
+  ],
+  "source": "count combinations (tasks.go, stricter than reference exporter)",
+  "target": "manifest"
+ },
+ {
+  "exporter": "refuses",
+  "id": "count_target_unknown",
+  "ops": [
+   {
+    "op": "set",
+    "path": [
+     "manifest",
+     "count",
+     "target"
+    ],
+    "value": "sqrt"
+   }
+  ],
+  "source": "reference exporter _fitted_fields; tasks.go",
+  "target": "manifest"
+ },
+ {
+  "exporter": "rederives",
+  "id": "count_extra_key",
+  "ops": [
+   {
+    "op": "set",
+    "path": [
+     "manifest",
+     "count",
+     "clip"
+    ],
+    "value": true
+   }
+  ],
+  "source": "count keys (tasks.go)",
+  "target": "manifest"
+ },
+ {
+  "exporter": "rederives",
+  "id": "count_with_classes",
+  "ops": [
+   {
+    "op": "set",
+    "path": [
+     "manifest",
+     "serving",
+     "classes"
+    ],
+    "value": [
+     {
+      "canonical": "a",
+      "index": 0,
+      "label": {
+       "type": "string",
+       "value": "a"
+      }
+     },
+     {
+      "canonical": "b",
+      "index": 1,
+      "label": {
+       "type": "string",
+       "value": "b"
+      }
+     }
+    ]
+   }
+  ],
+  "source": "serving contract",
+  "target": "serving"
+ }
+]

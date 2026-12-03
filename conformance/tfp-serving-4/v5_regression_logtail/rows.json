@@ -1,0 +1,202 @@
+[
+ {
+  "area": null,
+  "city": "kyiv",
+  "rooms": "5"
+ },
+ {
+  "area": "205.2",
+  "city": "oslo",
+  "rooms": "0"
+ },
+ {
+  "area": "176.8",
+  "city": null,
+  "rooms": "0"
+ },
+ {
+  "area": "333.7",
+  "city": "kyiv",
+  "rooms": "6"
+ },
+ {
+  "area": null,
+  "city": "lima",
+  "rooms": "2"
+ },
+ {
+  "area": "40.5",
+  "city": "kyiv",
+  "rooms": "6"
+ },
+ {
+  "area": "324.4",
+  "city": "kyiv",
+  "rooms": "10"
+ },
+ {
+  "area": "299.6",
+  "city": "oslo",
+  "rooms": "2"
+ },
+ {
+  "area": null,
+  "city": "oslo",
+  "rooms": "8"
+ },
+ {
+  "area": "248.9",
+  "city": "kyiv",
+  "rooms": "2"
+ },
+ {
+  "area": "316.7",
+  "city": "lima",
+  "rooms": "5"
+ },
+ {
+  "area": "377.9",
+  "city": "lima",
+  "rooms": "9"
+ },
+ {
+  "area": null,
+  "city": null,
+  "rooms": "8"
+ },
+ {
+  "area": "26.0",
+  "city": null,
+  "rooms": "7"
+ },
+ {
+  "area": "256.3",
+  "city": "oslo",
+  "rooms": "0"
+ },
+ {
+  "area": "311.2",
+  "city": null,
+  "rooms": "5"
+ },
+ {
+  "area": null,
+  "city": null,
+  "rooms": "4"
+ },
+ {
+  "area": "183.8",
+  "city": null,
+  "rooms": "9"
+ },
+ {
+  "area": "156.5",
+  "city": "rome",
+  "rooms": "2"
+ },
+ {
+  "area": "218.1",
+  "city": null,
+  "rooms": "5"
+ },
+ {
+  "area": null,
+  "city": "lima",
+  "rooms": "10"
+ },
+ {
+  "area": "196.2",
+  "city": "oslo",
+  "rooms": "5"
+ },
+ {
+  "area": "170.4",
+  "city": null,
+  "rooms": "6"
+ },
+ {
+  "area": "13.7",
+  "city": "lima",
+  "rooms": "9"
+ },
+ {
+  "area": null,
+  "city": "lima",
+  "rooms": "2"
+ },
+ {
+  "area": "190.9",
+  "city": "rome",
+  "rooms": "6"
+ },
+ {
+  "area": "35.6",
+  "city": "lima",
+  "rooms": "2"
+ },
+ {
+  "area": "12.1",
+  "city": "oslo",
+  "rooms": "4"
+ },
+ {
+  "area": null,
+  "city": "kyiv",
+  "rooms": "3"
+ },
+ {
+  "area": "200.8",
+  "city": "kyiv",
+  "rooms": "9"
+ },
+ {
+  "area": "387.9",
+  "city": null,
+  "rooms": "6"
+ },
+ {
+  "area": "89.5",
+  "city": "rome",
+  "rooms": "6"
+ },
+ {
+  "area": null,
+  "city": "lima",
+  "rooms": "4"
+ },
+ {
+  "area": "368.7",
+  "city": "lima",
+  "rooms": "10"
+ },
+ {
+  "area": "285.9",
+  "city": "oslo",
+  "rooms": "7"
+ },
+ {
+  "area": "246.9",
+  "city": "lima",
+  "rooms": "4"
+ },
+ {
+  "area": null,
+  "city": "kyiv",
+  "rooms": "10"
+ },
+ {
+  "area": "422.3",
+  "city": "kyiv",
+  "rooms": "6"
+ },
+ {
+  "area": "182.8",
+  "city": "oslo",
+  "rooms": "0"
+ },
+ {
+  "area": "251.3",
+  "city": null,
+  "rooms": "1"
+ }
+]

@@ -1,0 +1,296 @@
+{
+ "constants": {
+  "labels": null,
+  "levels": [
+   0.1,
+   0.2,
+   0.3,
+   0.4,
+   0.5,
+   0.6,
+   0.7,
+   0.8,
+   0.9
+  ],
+  "range80_scale": 1.0,
+  "values": [
+   1.0,
+   2.0,
+   4.0,
+   7.0
+  ]
+ },
+ "rows": [
+  {
+   "datetime_status": {
+    "at": "valid"
+   },
+   "expected_grade": 3.1255438923835754,
+   "grade_index": 2,
+   "input_rule_columns": [],
+   "label_index": 1,
+   "needs_input_rule": false,
+   "probabilities": [
+    0.2883983850479126,
+    0.29631876945495605,
+    0.22082391381263733,
+    0.19445890188217163
+   ],
+   "unseen": {
+    "tier": false
+   }
+  },
+  {
+   "datetime_status": {
+    "at": "valid"
+   },
+   "expected_grade": 3.148333728313446,
+   "grade_index": 2,
+   "input_rule_columns": [],
+   "label_index": 2,
+   "needs_input_rule": false,
+   "probabilities": [
+    0.216071218252182,
+    0.3137775957584381,
+    0.32878366112709045,
+    0.14136752486228943
+   ],
+   "unseen": {
+    "tier": false
+   }
+  },
+  {
+   "datetime_status": {
+    "at": "valid"
+   },
+   "expected_grade": 3.751516357064247,
+   "grade_index": 2,
+   "input_rule_columns": [],
+   "label_index": 3,
+   "needs_input_rule": false,
+   "probabilities": [
+    0.21950466930866241,
+    0.23410548269748688,
+    0.253642737865448,
+    0.2927471101284027
+   ],
+   "unseen": {
+    "tier": false
+   }
+  },
+  {
+   "datetime_status": {
+    "at": "missing"
+   },
+   "expected_grade": 3.987703040242195,
+   "grade_index": 2,
+   "input_rule_columns": [
+    "tier"
+   ],
+   "label_index": 3,
+   "needs_input_rule": true,
+   "probabilities": [
+    0.18425531685352325,
+    0.24567195773124695,
+    0.22613508999347687,
+    0.34393763542175293
+   ],
+   "unseen": {
+    "tier": false
+   }
+  },
+  {
+   "datetime_status": {
+    "at": "invalid"
+   },
+   "expected_grade": 3.8814058005809784,
+   "grade_index": 2,
+   "input_rule_columns": [],
+   "label_index": 3,
+   "needs_input_rule": false,
+   "probabilities": [
+    0.20739993453025818,
+    0.22738465666770935,
+    0.24575720727443695,
+    0.3194582462310791
+   ],
+   "unseen": {
+    "tier": false
+   }
+  },
+  {
+   "datetime_status": {
+    "at": "valid"
+   },
+   "expected_grade": 3.060331627726555,
+   "grade_index": 2,
+   "input_rule_columns": [],
+   "label_index": 0,
+   "needs_input_rule": false,
+   "probabilities": [
+    0.3254508078098297,
+    0.27459225058555603,
+    0.20466718077659607,
+    0.19528965651988983
+   ],
+   "unseen": {
+    "tier": true
+   }
+  },
+  {
+   "datetime_status": {
+    "at": "valid"
+   },
+   "expected_grade": 3.119370937347412,
+   "grade_index": 2,
+   "input_rule_columns": [],
+   "label_index": 0,
+   "needs_input_rule": false,
+   "probabilities": [
+    0.3417922556400299,
+    0.21264776587486267,
+    0.2555457055568695,
+    0.1900143325328827
+   ],
+   "unseen": {
+    "tier": false
+   }
+  },
+  {
+   "datetime_status": {
+    "at": "valid"
+   },
+   "expected_grade": 3.7742388397455215,
+   "grade_index": 2,
+   "input_rule_columns": [],
+   "label_index": 3,
+   "needs_input_rule": false,
+   "probabilities": [
+    0.21223415434360504,
+    0.23211555182933807,
+    0.26392608880996704,
+    0.29172417521476746
+   ],
+   "unseen": {
+    "tier": false
+   }
+  },
+  {
+   "datetime_status": {
+    "at": "missing"
+   },
+   "expected_grade": 4.09409886598587,
+   "grade_index": 2,
+   "input_rule_columns": [],
+   "label_index": 3,
+   "needs_input_rule": false,
+   "probabilities": [
+    0.15089628100395203,
+    0.2561764717102051,
+    0.23988039791584015,
+    0.35304686427116394
+   ],
+   "unseen": {
+    "tier": false
+   }
+  },
+  {
+   "datetime_status": {
+    "at": "invalid"
+   },
+   "expected_grade": 3.6712738275527954,
+   "grade_index": 2,
+   "input_rule_columns": [],
+   "label_index": 3,
+   "needs_input_rule": false,
+   "probabilities": [
+    0.2084324061870575,
+    0.26456111669540405,
+    0.2517753839492798,
+    0.27523109316825867
+   ],
+   "unseen": {
+    "tier": false
+   }
+  },
+  {
+   "datetime_status": {
+    "at": "valid"
+   },
+   "expected_grade": 3.2449485659599304,
+   "grade_index": 2,
+   "input_rule_columns": [
+    "tier"
+   ],
+   "label_index": 0,
+   "needs_input_rule": true,
+   "probabilities": [
+    0.29346558451652527,
+    0.27008146047592163,
+    0.21461670100688934,
+    0.2218361794948578
+   ],
+   "unseen": {
+    "tier": false
+   }
+  },
+  {
+   "datetime_status": {
+    "at": "valid"
+   },
+   "expected_grade": 3.110604852437973,
+   "grade_index": 2,
+   "input_rule_columns": [],
+   "label_index": 0,
+   "needs_input_rule": false,
+   "probabilities": [
+    0.32920295000076294,
+    0.1953510195016861,
+    0.31247422099113464,
+    0.1629718542098999
+   ],
+   "unseen": {
+    "tier": false
+   }
+  },
+  {
+   "datetime_status": {
+    "at": "valid"
+   },
+   "expected_grade": 4.127813324332237,
+   "grade_index": 2,
+   "input_rule_columns": [],
+   "label_index": 3,
+   "needs_input_rule": false,
+   "probabilities": [
+    0.20640681684017181,
+    0.18470939993858337,
+    0.2367328554391861,
+    0.37215089797973633
+   ],
+   "unseen": {
+    "tier": true
+   }
+  },
+  {
+   "datetime_status": {
+    "at": "missing"
+   },
+   "expected_grade": 3.7555813044309616,
+   "grade_index": 2,
+   "input_rule_columns": [],
+   "label_index": 3,
+   "needs_input_rule": false,
+   "probabilities": [
+    0.21712873876094818,
+    0.25413116812705994,
+    0.22366350889205933,
+    0.30507659912109375
+   ],
+   "unseen": {
+    "tier": false
+   }
+  }
+ ],
+ "task": "ordinal"
+}

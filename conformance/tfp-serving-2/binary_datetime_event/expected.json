@@ -1,0 +1,397 @@
+{
+ "constants": {
+  "labels": null,
+  "levels": [
+   0.1,
+   0.2,
+   0.3,
+   0.4,
+   0.5,
+   0.6,
+   0.7,
+   0.8,
+   0.9
+  ],
+  "range80_scale": 1.0,
+  "values": null
+ },
+ "rows": [
+  {
+   "datetime_status": {
+    "signup": "valid"
+   },
+   "input_rule_columns": [],
+   "label_index": 1,
+   "needs_input_rule": false,
+   "probabilities": [
+    0.3801106810569763,
+    0.6198893785476685
+   ],
+   "unseen": {
+    "plan": false
+   }
+  },
+  {
+   "datetime_status": {
+    "signup": "valid"
+   },
+   "input_rule_columns": [],
+   "label_index": 1,
+   "needs_input_rule": false,
+   "probabilities": [
+    0.3407553434371948,
+    0.6592446565628052
+   ],
+   "unseen": {
+    "plan": false
+   }
+  },
+  {
+   "datetime_status": {
+    "signup": "valid"
+   },
+   "input_rule_columns": [],
+   "label_index": 1,
+   "needs_input_rule": false,
+   "probabilities": [
+    0.349538117647171,
+    0.6504618525505066
+   ],
+   "unseen": {
+    "plan": false
+   }
+  },
+  {
+   "datetime_status": {
+    "signup": "valid"
+   },
+   "input_rule_columns": [
+    "reading",
+    "plan"
+   ],
+   "label_index": 1,
+   "needs_input_rule": true,
+   "probabilities": [
+    0.4808454215526581,
+    0.5191545486450195
+   ],
+   "unseen": {
+    "plan": false
+   }
+  },
+  {
+   "datetime_status": {
+    "signup": "valid"
+   },
+   "input_rule_columns": [
+    "reading"
+   ],
+   "label_index": 1,
+   "needs_input_rule": true,
+   "probabilities": [
+    0.46773388981819153,
+    0.5322661399841309
+   ],
+   "unseen": {
+    "plan": false
+   }
+  },
+  {
+   "datetime_status": {
+    "signup": "valid"
+   },
+   "input_rule_columns": [
+    "plan"
+   ],
+   "label_index": 0,
+   "needs_input_rule": true,
+   "probabilities": [
+    0.8589094877243042,
+    0.14109055697917938
+   ],
+   "unseen": {
+    "plan": false
+   }
+  },
+  {
+   "datetime_status": {
+    "signup": "invalid"
+   },
+   "input_rule_columns": [],
+   "label_index": 0,
+   "needs_input_rule": false,
+   "probabilities": [
+    0.5483968257904053,
+    0.45160314440727234
+   ],
+   "unseen": {
+    "plan": true
+   }
+  },
+  {
+   "datetime_status": {
+    "signup": "invalid"
+   },
+   "input_rule_columns": [],
+   "label_index": 0,
+   "needs_input_rule": false,
+   "probabilities": [
+    0.5319753289222717,
+    0.46802467107772827
+   ],
+   "unseen": {
+    "plan": false
+   }
+  },
+  {
+   "datetime_status": {
+    "signup": "invalid"
+   },
+   "input_rule_columns": [],
+   "label_index": 0,
+   "needs_input_rule": false,
+   "probabilities": [
+    0.5803231596946716,
+    0.41967684030532837
+   ],
+   "unseen": {
+    "plan": false
+   }
+  },
+  {
+   "datetime_status": {
+    "signup": "valid"
+   },
+   "input_rule_columns": [],
+   "label_index": 0,
+   "needs_input_rule": false,
+   "probabilities": [
+    0.5529455542564392,
+    0.4470544159412384
+   ],
+   "unseen": {
+    "plan": true
+   }
+  },
+  {
+   "datetime_status": {
+    "signup": "invalid"
+   },
+   "input_rule_columns": [],
+   "label_index": 0,
+   "needs_input_rule": false,
+   "probabilities": [
+    0.5235101580619812,
+    0.4764898419380188
+   ],
+   "unseen": {
+    "plan": true
+   }
+  },
+  {
+   "datetime_status": {
+    "signup": "valid"
+   },
+   "input_rule_columns": [],
+   "label_index": 1,
+   "needs_input_rule": false,
+   "probabilities": [
+    0.2558616101741791,
+    0.7441383600234985
+   ],
+   "unseen": {
+    "plan": false
+   }
+  },
+  {
+   "datetime_status": {
+    "signup": "missing"
+   },
+   "input_rule_columns": [],
+   "label_index": 0,
+   "needs_input_rule": false,
+   "probabilities": [
+    0.7750231027603149,
+    0.22497689723968506
+   ],
+   "unseen": {
+    "plan": false
+   }
+  },
+  {
+   "datetime_status": {
+    "signup": "missing"
+   },
+   "input_rule_columns": [
+    "reading"
+   ],
+   "label_index": 0,
+   "needs_input_rule": true,
+   "probabilities": [
+    0.6758980751037598,
+    0.3241019546985626
+   ],
+   "unseen": {
+    "plan": false
+   }
+  },
+  {
+   "datetime_status": {
+    "signup": "missing"
+   },
+   "input_rule_columns": [
+    "reading",
+    "plan"
+   ],
+   "label_index": 0,
+   "needs_input_rule": true,
+   "probabilities": [
+    0.8066219687461853,
+    0.1933780312538147
+   ],
+   "unseen": {
+    "plan": false
+   }
+  },
+  {
+   "datetime_status": {
+    "signup": "missing"
+   },
+   "input_rule_columns": [],
+   "label_index": 1,
+   "needs_input_rule": false,
+   "probabilities": [
+    0.4733152985572815,
+    0.5266847610473633
+   ],
+   "unseen": {
+    "plan": false
+   }
+  },
+  {
+   "datetime_status": {
+    "signup": "invalid"
+   },
+   "input_rule_columns": [
+    "plan"
+   ],
+   "label_index": 0,
+   "needs_input_rule": true,
+   "probabilities": [
+    0.7083132863044739,
+    0.2916867733001709
+   ],
+   "unseen": {
+    "plan": false
+   }
+  },
+  {
+   "datetime_status": {
+    "signup": "invalid"
+   },
+   "input_rule_columns": [],
+   "label_index": 0,
+   "needs_input_rule": false,
+   "probabilities": [
+    0.5319753289222717,
+    0.46802467107772827
+   ],
+   "unseen": {
+    "plan": true
+   }
+  },
+  {
+   "datetime_status": {
+    "signup": "invalid"
+   },
+   "input_rule_columns": [],
+   "label_index": 0,
+   "needs_input_rule": false,
+   "probabilities": [
+    0.5803231596946716,
+    0.41967684030532837
+   ],
+   "unseen": {
+    "plan": false
+   }
+  },
+  {
+   "datetime_status": {
+    "signup": "invalid"
+   },
+   "input_rule_columns": [],
+   "label_index": 0,
+   "needs_input_rule": false,
+   "probabilities": [
+    0.6167168617248535,
+    0.3832831382751465
+   ],
+   "unseen": {
+    "plan": false
+   }
+  },
+  {
+   "datetime_status": {
+    "signup": "valid"
+   },
+   "input_rule_columns": [],
+   "label_index": 1,
+   "needs_input_rule": false,
+   "probabilities": [
+    0.3567288815975189,
+    0.6432711482048035
+   ],
+   "unseen": {
+    "plan": true
+   }
+  },
+  {
+   "datetime_status": {
+    "signup": "valid"
+   },
+   "input_rule_columns": [],
+   "label_index": 0,
+   "needs_input_rule": false,
+   "probabilities": [
+    0.5718279480934143,
+    0.4281720519065857
+   ],
+   "unseen": {
+    "plan": true
+   }
+  },
+  {
+   "datetime_status": {
+    "signup": "valid"
+   },
+   "input_rule_columns": [],
+   "label_index": 1,
+   "needs_input_rule": false,
+   "probabilities": [
+    0.43903088569641113,
+    0.5609690546989441
+   ],
+   "unseen": {
+    "plan": false
+   }
+  },
+  {
+   "datetime_status": {
+    "signup": "valid"
+   },
+   "input_rule_columns": [
+    "reading"
+   ],
+   "label_index": 1,
+   "needs_input_rule": true,
+   "probabilities": [
+    0.4165477752685547,
+    0.5834522247314453
+   ],
+   "unseen": {
+    "plan": false
+   }
+  }
+ ],
+ "task": "binary"
+}

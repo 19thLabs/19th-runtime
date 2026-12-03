@@ -1,0 +1,44 @@
+[
+ {
+  "column": "photo",
+  "error": "VECTOR_LENGTH",
+  "id": "0:photo:VECTOR_LENGTH",
+  "rows": [
+   {
+    "photo": [
+     0.0,
+     0.0,
+     0.0,
+     0.0,
+     0.0,
+     0.0,
+     0.0,
+     0.0,
+     0.0,
+     0.0,
+     0.0,
+     0.0,
+     0.0,
+     0.0,
+     0.0,
+     0.0,
+     0.0
+    ],
+    "x": 1.0
+   }
+  ],
+  "scope": "vector"
+ },
+ {
+  "column": "photo",
+  "error": "VECTOR_ENCODING",
+  "id": "1:photo:VECTOR_ENCODING",
+  "rows": [
+   {
+    "photo": "base64:",
+    "x": 1.0
+   }
+  ],
+  "scope": "vector"
+ }
+]

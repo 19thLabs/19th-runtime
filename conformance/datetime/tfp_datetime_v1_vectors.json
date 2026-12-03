@@ -1,0 +1,4748 @@
+{
+ "cases": [
+  {
+   "formats": [],
+   "parts": {
+    "day": 15.0,
+    "dayofweek": 0.0,
+    "epoch_days": 19737.0,
+    "hour": 0.0,
+    "month": 1.0,
+    "year": 2024.0
+   },
+   "seconds": 1705276800.0,
+   "status": "valid",
+   "value": "2024-01-15"
+  },
+  {
+   "formats": [],
+   "parts": null,
+   "seconds": null,
+   "status": "invalid",
+   "value": "2024-1-5"
+  },
+  {
+   "formats": [],
+   "parts": {
+    "day": 15.0,
+    "dayofweek": 0.0,
+    "epoch_days": 19737.4375,
+    "hour": 10.5,
+    "month": 1.0,
+    "year": 2024.0
+   },
+   "seconds": 1705314600.0,
+   "status": "valid",
+   "value": "2024-01-15 10:30:00"
+  },
+  {
+   "formats": [],
+   "parts": {
+    "day": 15.0,
+    "dayofweek": 0.0,
+    "epoch_days": 19737.4375,
+    "hour": 10.5,
+    "month": 1.0,
+    "year": 2024.0
+   },
+   "seconds": 1705314600.0,
+   "status": "valid",
+   "value": "2024-01-15T10:30:00"
+  },
+  {
+   "formats": [],
+   "parts": {
+    "day": 15.0,
+    "dayofweek": 0.0,
+    "epoch_days": 19737.4375,
+    "hour": 10.5,
+    "month": 1.0,
+    "year": 2024.0
+   },
+   "seconds": 1705314600.0,
+   "status": "valid",
+   "value": "2024-01-15 10:30"
+  },
+  {
+   "formats": [],
+   "parts": {
+    "day": 15.0,
+    "dayofweek": 0.0,
+    "epoch_days": 19737.4375,
+    "hour": 10.5,
+    "month": 1.0,
+    "year": 2024.0
+   },
+   "seconds": 1705314600.0,
+   "status": "valid",
+   "value": "2024-01-15T10:30"
+  },
+  {
+   "formats": [],
+   "parts": null,
+   "seconds": null,
+   "status": "invalid",
+   "value": "2024/01/15"
+  },
+  {
+   "formats": [],
+   "parts": null,
+   "seconds": null,
+   "status": "invalid",
+   "value": "2024/1/5 7:05:09"
+  },
+  {
+   "formats": [],
+   "parts": null,
+   "seconds": null,
+   "status": "invalid",
+   "value": "01/15/2024"
+  },
+  {
+   "formats": [],
+   "parts": null,
+   "seconds": null,
+   "status": "invalid",
+   "value": "1/5/2024 7:05"
+  },
+  {
+   "formats": [],
+   "parts": null,
+   "seconds": null,
+   "status": "invalid",
+   "value": "01/15/2024 10:30:00"
+  },
+  {
+   "formats": [],
+   "parts": null,
+   "seconds": null,
+   "status": "invalid",
+   "value": "15/01/2024"
+  },
+  {
+   "formats": [],
+   "parts": null,
+   "seconds": null,
+   "status": "invalid",
+   "value": "15/01/2024 10:30"
+  },
+  {
+   "formats": [],
+   "parts": null,
+   "seconds": null,
+   "status": "invalid",
+   "value": "15.01.2024"
+  },
+  {
+   "formats": [],
+   "parts": null,
+   "seconds": null,
+   "status": "invalid",
+   "value": "15-01-2024"
+  },
+  {
+   "formats": [],
+   "parts": null,
+   "seconds": null,
+   "status": "invalid",
+   "value": "01-15-2024"
+  },
+  {
+   "formats": [],
+   "parts": {
+    "day": 15.0,
+    "dayofweek": 0.0,
+    "epoch_days": 19737.43750578704,
+    "hour": 10.50013888888889,
+    "month": 1.0,
+    "year": 2024.0
+   },
+   "seconds": 1705314600.5,
+   "status": "valid",
+   "value": "2024-01-15 10:30:00.5"
+  },
+  {
+   "formats": [],
+   "parts": {
+    "day": 15.0,
+    "dayofweek": 0.0,
+    "epoch_days": 19737.43750142889,
+    "hour": 10.50003429333369,
+    "month": 1.0,
+    "year": 2024.0
+   },
+   "seconds": 1705314600.123456,
+   "status": "valid",
+   "value": "2024-01-15T10:30:00.123456"
+  },
+  {
+   "formats": [],
+   "parts": {
+    "day": 15.0,
+    "dayofweek": 0.0,
+    "epoch_days": 19737.43750142889,
+    "hour": 10.50003429333369,
+    "month": 1.0,
+    "year": 2024.0
+   },
+   "seconds": 1705314600.123456,
+   "status": "valid",
+   "value": "2024-01-15 10:30:00.1234567"
+  },
+  {
+   "formats": [],
+   "parts": null,
+   "seconds": null,
+   "status": "invalid",
+   "value": "2024-01-15t10:30:00"
+  },
+  {
+   "formats": [],
+   "parts": null,
+   "seconds": null,
+   "status": "invalid",
+   "value": "2024-01-15  10:30:00"
+  },
+  {
+   "formats": [],
+   "parts": null,
+   "seconds": null,
+   "status": "invalid",
+   "value": "2024-01-15\t10:30:00"
+  },
+  {
+   "formats": [],
+   "parts": {
+    "day": 15.0,
+    "dayofweek": 0.0,
+    "epoch_days": 19737.0,
+    "hour": 0.0,
+    "month": 1.0,
+    "year": 2024.0
+   },
+   "seconds": 1705276800.0,
+   "status": "valid",
+   "value": " 2024-01-15 "
+  },
+  {
+   "formats": [],
+   "parts": {
+    "day": 15.0,
+    "dayofweek": 0.0,
+    "epoch_days": 19737.0,
+    "hour": 0.0,
+    "month": 1.0,
+    "year": 2024.0
+   },
+   "seconds": 1705276800.0,
+   "status": "valid",
+   "value": "\u00a02024-01-15\u3000"
+  },
+  {
+   "formats": [],
+   "parts": {
+    "day": 15.0,
+    "dayofweek": 0.0,
+    "epoch_days": 19737.4375,
+    "hour": 10.5,
+    "month": 1.0,
+    "year": 2024.0
+   },
+   "seconds": 1705314600.0,
+   "status": "valid",
+   "value": "\u20282024-01-15 10:30\u0085"
+  },
+  {
+   "formats": [],
+   "parts": null,
+   "seconds": null,
+   "status": "invalid",
+   "value": "2024-01-15\u200310:30:00"
+  },
+  {
+   "formats": [],
+   "parts": {
+    "day": 1.0,
+    "dayofweek": 0.0,
+    "epoch_days": 19723.0,
+    "hour": 0.0,
+    "month": 1.0,
+    "year": 2024.0
+   },
+   "seconds": 1704067200.0,
+   "status": "valid",
+   "value": "2024"
+  },
+  {
+   "formats": [],
+   "parts": {
+    "day": 1.0,
+    "dayofweek": 0.0,
+    "epoch_days": 19723.0,
+    "hour": 0.0,
+    "month": 1.0,
+    "year": 2024.0
+   },
+   "seconds": 1704067200.0,
+   "status": "valid",
+   "value": "2024-01"
+  },
+  {
+   "formats": [],
+   "parts": {
+    "day": 15.0,
+    "dayofweek": 0.0,
+    "epoch_days": 19737.416666666668,
+    "hour": 10.0,
+    "month": 1.0,
+    "year": 2024.0
+   },
+   "seconds": 1705312800.0,
+   "status": "valid",
+   "value": "2024-01-15T10"
+  },
+  {
+   "formats": [],
+   "parts": {
+    "day": 15.0,
+    "dayofweek": 0.0,
+    "epoch_days": 19737.437502893517,
+    "hour": 10.500069444444444,
+    "month": 1.0,
+    "year": 2024.0
+   },
+   "seconds": 1705314600.25,
+   "status": "valid",
+   "value": "2024-01-15T10:30:00.25"
+  },
+  {
+   "formats": [],
+   "parts": {
+    "day": 15.0,
+    "dayofweek": 0.0,
+    "epoch_days": 19737.4375,
+    "hour": 10.5,
+    "month": 1.0,
+    "year": 2024.0
+   },
+   "seconds": 1705314600.0,
+   "status": "valid",
+   "value": "2024-01-15T10:30:00Z"
+  },
+  {
+   "formats": [],
+   "parts": {
+    "day": 15.0,
+    "dayofweek": 0.0,
+    "epoch_days": 19737.4375,
+    "hour": 10.5,
+    "month": 1.0,
+    "year": 2024.0
+   },
+   "seconds": 1705314600.0,
+   "status": "valid",
+   "value": "2024-01-15 10:30Z"
+  },
+  {
+   "formats": [],
+   "parts": {
+    "day": 15.0,
+    "dayofweek": 0.0,
+    "epoch_days": 19737.4375,
+    "hour": 10.5,
+    "month": 1.0,
+    "year": 2024.0
+   },
+   "seconds": 1705314600.0,
+   "status": "valid",
+   "value": "2024-01-15T10:30:00+00:00"
+  },
+  {
+   "formats": [],
+   "parts": {
+    "day": 15.0,
+    "dayofweek": 0.0,
+    "epoch_days": 19737.4375,
+    "hour": 10.5,
+    "month": 1.0,
+    "year": 2024.0
+   },
+   "seconds": 1705314600.0,
+   "status": "valid",
+   "value": "2024-01-15T10:30:00+0000"
+  },
+  {
+   "formats": [],
+   "parts": {
+    "day": 15.0,
+    "dayofweek": 0.0,
+    "epoch_days": 19737.4375,
+    "hour": 10.5,
+    "month": 1.0,
+    "year": 2024.0
+   },
+   "seconds": 1705314600.0,
+   "status": "valid",
+   "value": "2024-01-15 10:30:00+00"
+  },
+  {
+   "formats": [],
+   "parts": {
+    "day": 15.0,
+    "dayofweek": 0.0,
+    "epoch_days": 19737.4375,
+    "hour": 10.5,
+    "month": 1.0,
+    "year": 2024.0
+   },
+   "seconds": 1705314600.0,
+   "status": "valid",
+   "value": "2024-01-15T10:30:00-00:00"
+  },
+  {
+   "formats": [],
+   "parts": {
+    "day": 15.0,
+    "dayofweek": 0.0,
+    "epoch_days": 19737.416666666668,
+    "hour": 10.0,
+    "month": 1.0,
+    "year": 2024.0
+   },
+   "seconds": 1705312800.0,
+   "status": "valid",
+   "value": "2024-01-15T10+00"
+  },
+  {
+   "formats": [],
+   "parts": null,
+   "seconds": null,
+   "status": "invalid",
+   "value": "2024-01-15T10:30:00 +00:00"
+  },
+  {
+   "formats": [],
+   "parts": null,
+   "seconds": null,
+   "status": "offset",
+   "value": "2024-01-15T10:30:00+05:30"
+  },
+  {
+   "formats": [],
+   "parts": null,
+   "seconds": null,
+   "status": "offset",
+   "value": "2024-01-15T10:30:00+0530"
+  },
+  {
+   "formats": [],
+   "parts": null,
+   "seconds": null,
+   "status": "offset",
+   "value": "2024-01-15 10:30:00 +05:30"
+  },
+  {
+   "formats": [],
+   "parts": null,
+   "seconds": null,
+   "status": "offset",
+   "value": "2024-01-15T10+05:00"
+  },
+  {
+   "formats": [],
+   "parts": null,
+   "seconds": null,
+   "status": "offset",
+   "value": "2024-01-15T10+05"
+  },
+  {
+   "formats": [],
+   "parts": null,
+   "seconds": null,
+   "status": "offset",
+   "value": "2024-01-15 10:30:00-08"
+  },
+  {
+   "formats": [],
+   "parts": null,
+   "seconds": null,
+   "status": "offset",
+   "value": "2024-01-15 10:30:00 -0500"
+  },
+  {
+   "formats": [],
+   "parts": null,
+   "seconds": null,
+   "status": "offset",
+   "value": "2024-01-15T10:30:00.5-03:00"
+  },
+  {
+   "formats": [],
+   "parts": null,
+   "seconds": null,
+   "status": "offset",
+   "value": "2024-01-15T10:30:00+00:30"
+  },
+  {
+   "formats": [],
+   "parts": null,
+   "seconds": null,
+   "status": "offset",
+   "value": "2024-01-15T10:30:00\t+01:00"
+  },
+  {
+   "formats": [],
+   "parts": null,
+   "seconds": null,
+   "status": "missing",
+   "value": ""
+  },
+  {
+   "formats": [],
+   "parts": null,
+   "seconds": null,
+   "status": "missing",
+   "value": "   "
+  },
+  {
+   "formats": [],
+   "parts": null,
+   "seconds": null,
+   "status": "missing",
+   "value": "NaT"
+  },
+  {
+   "formats": [],
+   "parts": null,
+   "seconds": null,
+   "status": "missing",
+   "value": "nan"
+  },
+  {
+   "formats": [],
+   "parts": null,
+   "seconds": null,
+   "status": "missing",
+   "value": "None"
+  },
+  {
+   "formats": [],
+   "parts": null,
+   "seconds": null,
+   "status": "missing",
+   "value": "NULL"
+  },
+  {
+   "formats": [],
+   "parts": null,
+   "seconds": null,
+   "status": "missing",
+   "value": " null "
+  },
+  {
+   "formats": [],
+   "parts": null,
+   "seconds": null,
+   "status": "missing",
+   "value": "\u00a0NaN\u2003"
+  },
+  {
+   "formats": [],
+   "parts": null,
+   "seconds": null,
+   "status": "invalid",
+   "value": "\uff12\uff10\uff12\uff14-\uff10\uff11-\uff11\uff15"
+  },
+  {
+   "formats": [],
+   "parts": null,
+   "seconds": null,
+   "status": "invalid",
+   "value": "\u0662\u0660\u0662\u0664-\u0660\u0661-\u0661\u0665"
+  },
+  {
+   "formats": [],
+   "parts": null,
+   "seconds": null,
+   "status": "invalid",
+   "value": "now"
+  },
+  {
+   "formats": [],
+   "parts": null,
+   "seconds": null,
+   "status": "invalid",
+   "value": "Today"
+  },
+  {
+   "formats": [],
+   "parts": null,
+   "seconds": null,
+   "status": "invalid",
+   "value": " NOW "
+  },
+  {
+   "formats": [],
+   "parts": null,
+   "seconds": null,
+   "status": "invalid",
+   "value": "20240115"
+  },
+  {
+   "formats": [],
+   "parts": null,
+   "seconds": null,
+   "status": "invalid",
+   "value": "12020-01-05"
+  },
+  {
+   "formats": [],
+   "parts": null,
+   "seconds": null,
+   "status": "invalid",
+   "value": "-0001-01-01"
+  },
+  {
+   "formats": [],
+   "parts": null,
+   "seconds": null,
+   "status": "invalid",
+   "value": "0000-01-01"
+  },
+  {
+   "formats": [],
+   "parts": {
+    "day": 1.0,
+    "dayofweek": 0.0,
+    "epoch_days": -719162.0,
+    "hour": 0.0,
+    "month": 1.0,
+    "year": 1.0
+   },
+   "seconds": -62135596800.0,
+   "status": "valid",
+   "value": "0001-01-01"
+  },
+  {
+   "formats": [],
+   "parts": {
+    "day": 31.0,
+    "dayofweek": 4.0,
+    "epoch_days": 2932896.999988426,
+    "hour": 23.99972222222222,
+    "month": 12.0,
+    "year": 9999.0
+   },
+   "seconds": 253402300799.0,
+   "status": "valid",
+   "value": "9999-12-31 23:59:59"
+  },
+  {
+   "formats": [],
+   "parts": null,
+   "seconds": null,
+   "status": "invalid",
+   "value": "9999-12-31T23:59:59.999999"
+  },
+  {
+   "formats": [],
+   "parts": null,
+   "seconds": null,
+   "status": "invalid",
+   "value": "2024-02-30"
+  },
+  {
+   "formats": [],
+   "parts": null,
+   "seconds": null,
+   "status": "invalid",
+   "value": "1900-02-29"
+  },
+  {
+   "formats": [],
+   "parts": null,
+   "seconds": null,
+   "status": "invalid",
+   "value": "2024-13-01"
+  },
+  {
+   "formats": [],
+   "parts": null,
+   "seconds": null,
+   "status": "invalid",
+   "value": "2024-01-15T24:00"
+  },
+  {
+   "formats": [],
+   "parts": null,
+   "seconds": null,
+   "status": "invalid",
+   "value": "2024-01-15 10:60"
+  },
+  {
+   "formats": [],
+   "parts": null,
+   "seconds": null,
+   "status": "invalid",
+   "value": "2024-01-15 10:30:60"
+  },
+  {
+   "formats": [],
+   "parts": null,
+   "seconds": null,
+   "status": "invalid",
+   "value": "N/A"
+  },
+  {
+   "formats": [],
+   "parts": null,
+   "seconds": null,
+   "status": "invalid",
+   "value": "unknown"
+  },
+  {
+   "formats": [],
+   "parts": null,
+   "seconds": null,
+   "status": "invalid",
+   "value": "15.01.24"
+  },
+  {
+   "formats": [],
+   "parts": null,
+   "seconds": null,
+   "status": "invalid",
+   "value": "Jan 15 2024"
+  },
+  {
+   "formats": [],
+   "parts": {
+    "day": 31.0,
+    "dayofweek": 2.0,
+    "epoch_days": -5.787037037037037e-06,
+    "hour": 23.999861111111112,
+    "month": 12.0,
+    "year": 1969.0
+   },
+   "seconds": -0.5,
+   "status": "valid",
+   "value": "1969-12-31 23:59:59.5"
+  },
+  {
+   "formats": [],
+   "parts": {
+    "day": 31.0,
+    "dayofweek": 2.0,
+    "epoch_days": -1.1574074074074074e-11,
+    "hour": 23.999999999722224,
+    "month": 12.0,
+    "year": 1969.0
+   },
+   "seconds": -1e-06,
+   "status": "valid",
+   "value": "1969-12-31T23:59:59.999999"
+  },
+  {
+   "formats": [],
+   "parts": {
+    "day": 1.0,
+    "dayofweek": 0.0,
+    "epoch_days": -25566.99999999999,
+    "hour": 2.6490953233506944e-10,
+    "month": 1.0,
+    "year": 1900.0
+   },
+   "seconds": -2208988799.999999,
+   "status": "valid",
+   "value": "1900-01-01 00:00:00.000001"
+  },
+  {
+   "formats": [],
+   "parts": null,
+   "seconds": null,
+   "status": "invalid",
+   "value": 1705312800
+  },
+  {
+   "formats": [],
+   "parts": null,
+   "seconds": null,
+   "status": "invalid",
+   "value": 1.5
+  },
+  {
+   "formats": [],
+   "parts": null,
+   "seconds": null,
+   "status": "invalid",
+   "value": true
+  },
+  {
+   "formats": [],
+   "parts": null,
+   "seconds": null,
+   "status": "invalid",
+   "value": false
+  },
+  {
+   "formats": [],
+   "parts": null,
+   "seconds": null,
+   "status": "missing",
+   "value": null
+  },
+  {
+   "absent": true,
+   "formats": [],
+   "parts": null,
+   "seconds": null,
+   "status": "absent"
+  },
+  {
+   "formats": [
+    "%Y-%m-%d"
+   ],
+   "parts": {
+    "day": 15.0,
+    "dayofweek": 0.0,
+    "epoch_days": 19737.0,
+    "hour": 0.0,
+    "month": 1.0,
+    "year": 2024.0
+   },
+   "seconds": 1705276800.0,
+   "status": "valid",
+   "value": "2024-01-15"
+  },
+  {
+   "formats": [
+    "%Y-%m-%d"
+   ],
+   "parts": {
+    "day": 5.0,
+    "dayofweek": 4.0,
+    "epoch_days": 19727.0,
+    "hour": 0.0,
+    "month": 1.0,
+    "year": 2024.0
+   },
+   "seconds": 1704412800.0,
+   "status": "valid",
+   "value": "2024-1-5"
+  },
+  {
+   "formats": [
+    "%Y-%m-%d"
+   ],
+   "parts": {
+    "day": 15.0,
+    "dayofweek": 0.0,
+    "epoch_days": 19737.4375,
+    "hour": 10.5,
+    "month": 1.0,
+    "year": 2024.0
+   },
+   "seconds": 1705314600.0,
+   "status": "valid",
+   "value": "2024-01-15 10:30:00"
+  },
+  {
+   "formats": [
+    "%Y-%m-%d"
+   ],
+   "parts": {
+    "day": 15.0,
+    "dayofweek": 0.0,
+    "epoch_days": 19737.4375,
+    "hour": 10.5,
+    "month": 1.0,
+    "year": 2024.0
+   },
+   "seconds": 1705314600.0,
+   "status": "valid",
+   "value": "2024-01-15T10:30:00"
+  },
+  {
+   "formats": [
+    "%Y-%m-%d"
+   ],
+   "parts": {
+    "day": 15.0,
+    "dayofweek": 0.0,
+    "epoch_days": 19737.4375,
+    "hour": 10.5,
+    "month": 1.0,
+    "year": 2024.0
+   },
+   "seconds": 1705314600.0,
+   "status": "valid",
+   "value": "2024-01-15 10:30"
+  },
+  {
+   "formats": [
+    "%Y-%m-%d"
+   ],
+   "parts": {
+    "day": 15.0,
+    "dayofweek": 0.0,
+    "epoch_days": 19737.4375,
+    "hour": 10.5,
+    "month": 1.0,
+    "year": 2024.0
+   },
+   "seconds": 1705314600.0,
+   "status": "valid",
+   "value": "2024-01-15T10:30"
+  },
+  {
+   "formats": [
+    "%Y-%m-%d"
+   ],
+   "parts": null,
+   "seconds": null,
+   "status": "invalid",
+   "value": "2024/01/15"
+  },
+  {
+   "formats": [
+    "%Y-%m-%d"
+   ],
+   "parts": null,
+   "seconds": null,
+   "status": "invalid",
+   "value": "2024/1/5 7:05:09"
+  },
+  {
+   "formats": [
+    "%Y-%m-%d"
+   ],
+   "parts": null,
+   "seconds": null,
+   "status": "invalid",
+   "value": "01/15/2024"
+  },
+  {
+   "formats": [
+    "%Y-%m-%d"
+   ],
+   "parts": null,
+   "seconds": null,
+   "status": "invalid",
+   "value": "1/5/2024 7:05"
+  },
+  {
+   "formats": [
+    "%Y-%m-%d"
+   ],
+   "parts": null,
+   "seconds": null,
+   "status": "invalid",
+   "value": "01/15/2024 10:30:00"
+  },
+  {
+   "formats": [
+    "%Y-%m-%d"
+   ],
+   "parts": null,
+   "seconds": null,
+   "status": "invalid",
+   "value": "15/01/2024"
+  },
+  {
+   "formats": [
+    "%Y-%m-%d"
+   ],
+   "parts": null,
+   "seconds": null,
+   "status": "invalid",
+   "value": "15/01/2024 10:30"
+  },
+  {
+   "formats": [
+    "%Y-%m-%d"
+   ],
+   "parts": null,
+   "seconds": null,
+   "status": "invalid",
+   "value": "15.01.2024"
+  },
+  {
+   "formats": [
+    "%Y-%m-%d"
+   ],
+   "parts": null,
+   "seconds": null,
+   "status": "invalid",
+   "value": "15-01-2024"
+  },
+  {
+   "formats": [
+    "%Y-%m-%d"
+   ],
+   "parts": null,
+   "seconds": null,
+   "status": "invalid",
+   "value": "01-15-2024"
+  },
+  {
+   "formats": [
+    "%Y-%m-%d"
+   ],
+   "parts": {
+    "day": 15.0,
+    "dayofweek": 0.0,
+    "epoch_days": 19737.43750578704,
+    "hour": 10.50013888888889,
+    "month": 1.0,
+    "year": 2024.0
+   },
+   "seconds": 1705314600.5,
+   "status": "valid",
+   "value": "2024-01-15 10:30:00.5"
+  },
+  {
+   "formats": [
+    "%Y-%m-%d"
+   ],
+   "parts": {
+    "day": 15.0,
+    "dayofweek": 0.0,
+    "epoch_days": 19737.43750142889,
+    "hour": 10.50003429333369,
+    "month": 1.0,
+    "year": 2024.0
+   },
+   "seconds": 1705314600.123456,
+   "status": "valid",
+   "value": "2024-01-15T10:30:00.123456"
+  },
+  {
+   "formats": [
+    "%Y-%m-%d"
+   ],
+   "parts": {
+    "day": 15.0,
+    "dayofweek": 0.0,
+    "epoch_days": 19737.43750142889,
+    "hour": 10.50003429333369,
+    "month": 1.0,
+    "year": 2024.0
+   },
+   "seconds": 1705314600.123456,
+   "status": "valid",
+   "value": "2024-01-15 10:30:00.1234567"
+  },
+  {
+   "formats": [
+    "%Y-%m-%d"
+   ],
+   "parts": null,
+   "seconds": null,
+   "status": "invalid",
+   "value": "2024-01-15t10:30:00"
+  },
+  {
+   "formats": [
+    "%Y-%m-%d"
+   ],
+   "parts": null,
+   "seconds": null,
+   "status": "invalid",
+   "value": "2024-01-15  10:30:00"
+  },
+  {
+   "formats": [
+    "%Y-%m-%d"
+   ],
+   "parts": null,
+   "seconds": null,
+   "status": "invalid",
+   "value": "2024-01-15\t10:30:00"
+  },
+  {
+   "formats": [
+    "%Y-%m-%d"
+   ],
+   "parts": {
+    "day": 15.0,
+    "dayofweek": 0.0,
+    "epoch_days": 19737.0,
+    "hour": 0.0,
+    "month": 1.0,
+    "year": 2024.0
+   },
+   "seconds": 1705276800.0,
+   "status": "valid",
+   "value": " 2024-01-15 "
+  },
+  {
+   "formats": [
+    "%Y-%m-%d"
+   ],
+   "parts": {
+    "day": 15.0,
+    "dayofweek": 0.0,
+    "epoch_days": 19737.0,
+    "hour": 0.0,
+    "month": 1.0,
+    "year": 2024.0
+   },
+   "seconds": 1705276800.0,
+   "status": "valid",
+   "value": "\u00a02024-01-15\u3000"
+  },
+  {
+   "formats": [
+    "%Y-%m-%d"
+   ],
+   "parts": {
+    "day": 15.0,
+    "dayofweek": 0.0,
+    "epoch_days": 19737.4375,
+    "hour": 10.5,
+    "month": 1.0,
+    "year": 2024.0
+   },
+   "seconds": 1705314600.0,
+   "status": "valid",
+   "value": "\u20282024-01-15 10:30\u0085"
+  },
+  {
+   "formats": [
+    "%Y-%m-%d"
+   ],
+   "parts": null,
+   "seconds": null,
+   "status": "invalid",
+   "value": "2024-01-15\u200310:30:00"
+  },
+  {
+   "formats": [
+    "%Y-%m-%d"
+   ],
+   "parts": {
+    "day": 1.0,
+    "dayofweek": 0.0,
+    "epoch_days": 19723.0,
+    "hour": 0.0,
+    "month": 1.0,
+    "year": 2024.0
+   },
+   "seconds": 1704067200.0,
+   "status": "valid",
+   "value": "2024"
+  },
+  {
+   "formats": [
+    "%Y-%m-%d"
+   ],
+   "parts": {
+    "day": 1.0,
+    "dayofweek": 0.0,
+    "epoch_days": 19723.0,
+    "hour": 0.0,
+    "month": 1.0,
+    "year": 2024.0
+   },
+   "seconds": 1704067200.0,
+   "status": "valid",
+   "value": "2024-01"
+  },
+  {
+   "formats": [
+    "%Y-%m-%d"
+   ],
+   "parts": {
+    "day": 15.0,
+    "dayofweek": 0.0,
+    "epoch_days": 19737.416666666668,
+    "hour": 10.0,
+    "month": 1.0,
+    "year": 2024.0
+   },
+   "seconds": 1705312800.0,
+   "status": "valid",
+   "value": "2024-01-15T10"
+  },
+  {
+   "formats": [
+    "%Y-%m-%d"
+   ],
+   "parts": {
+    "day": 15.0,
+    "dayofweek": 0.0,
+    "epoch_days": 19737.437502893517,
+    "hour": 10.500069444444444,
+    "month": 1.0,
+    "year": 2024.0
+   },
+   "seconds": 1705314600.25,
+   "status": "valid",
+   "value": "2024-01-15T10:30:00.25"
+  },
+  {
+   "formats": [
+    "%Y-%m-%d"
+   ],
+   "parts": {
+    "day": 15.0,
+    "dayofweek": 0.0,
+    "epoch_days": 19737.4375,
+    "hour": 10.5,
+    "month": 1.0,
+    "year": 2024.0
+   },
+   "seconds": 1705314600.0,
+   "status": "valid",
+   "value": "2024-01-15T10:30:00Z"
+  },
+  {
+   "formats": [
+    "%Y-%m-%d"
+   ],
+   "parts": {
+    "day": 15.0,
+    "dayofweek": 0.0,
+    "epoch_days": 19737.4375,
+    "hour": 10.5,
+    "month": 1.0,
+    "year": 2024.0
+   },
+   "seconds": 1705314600.0,
+   "status": "valid",
+   "value": "2024-01-15 10:30Z"
+  },
+  {
+   "formats": [
+    "%Y-%m-%d"
+   ],
+   "parts": {
+    "day": 15.0,
+    "dayofweek": 0.0,
+    "epoch_days": 19737.4375,
+    "hour": 10.5,
+    "month": 1.0,
+    "year": 2024.0
+   },
+   "seconds": 1705314600.0,
+   "status": "valid",
+   "value": "2024-01-15T10:30:00+00:00"
+  },
+  {
+   "formats": [
+    "%Y-%m-%d"
+   ],
+   "parts": {
+    "day": 15.0,
+    "dayofweek": 0.0,
+    "epoch_days": 19737.4375,
+    "hour": 10.5,
+    "month": 1.0,
+    "year": 2024.0
+   },
+   "seconds": 1705314600.0,
+   "status": "valid",
+   "value": "2024-01-15T10:30:00+0000"
+  },
+  {
+   "formats": [
+    "%Y-%m-%d"
+   ],
+   "parts": {
+    "day": 15.0,
+    "dayofweek": 0.0,
+    "epoch_days": 19737.4375,
+    "hour": 10.5,
+    "month": 1.0,
+    "year": 2024.0
+   },
+   "seconds": 1705314600.0,
+   "status": "valid",
+   "value": "2024-01-15 10:30:00+00"
+  },
+  {
+   "formats": [
+    "%Y-%m-%d"
+   ],
+   "parts": {
+    "day": 15.0,
+    "dayofweek": 0.0,
+    "epoch_days": 19737.4375,
+    "hour": 10.5,
+    "month": 1.0,
+    "year": 2024.0
+   },
+   "seconds": 1705314600.0,
+   "status": "valid",
+   "value": "2024-01-15T10:30:00-00:00"
+  },
+  {
+   "formats": [
+    "%Y-%m-%d"
+   ],
+   "parts": {
+    "day": 15.0,
+    "dayofweek": 0.0,
+    "epoch_days": 19737.416666666668,
+    "hour": 10.0,
+    "month": 1.0,
+    "year": 2024.0
+   },
+   "seconds": 1705312800.0,
+   "status": "valid",
+   "value": "2024-01-15T10+00"
+  },
+  {
+   "formats": [
+    "%Y-%m-%d"
+   ],
+   "parts": null,
+   "seconds": null,
+   "status": "invalid",
+   "value": "2024-01-15T10:30:00 +00:00"
+  },
+  {
+   "formats": [
+    "%Y-%m-%d"
+   ],
+   "parts": null,
+   "seconds": null,
+   "status": "offset",
+   "value": "2024-01-15T10:30:00+05:30"
+  },
+  {
+   "formats": [
+    "%Y-%m-%d"
+   ],
+   "parts": null,
+   "seconds": null,
+   "status": "offset",
+   "value": "2024-01-15T10:30:00+0530"
+  },
+  {
+   "formats": [
+    "%Y-%m-%d"
+   ],
+   "parts": null,
+   "seconds": null,
+   "status": "offset",
+   "value": "2024-01-15 10:30:00 +05:30"
+  },
+  {
+   "formats": [
+    "%Y-%m-%d"
+   ],
+   "parts": null,
+   "seconds": null,
+   "status": "offset",
+   "value": "2024-01-15T10+05:00"
+  },
+  {
+   "formats": [
+    "%Y-%m-%d"
+   ],
+   "parts": null,
+   "seconds": null,
+   "status": "offset",
+   "value": "2024-01-15T10+05"
+  },
+  {
+   "formats": [
+    "%Y-%m-%d"
+   ],
+   "parts": null,
+   "seconds": null,
+   "status": "offset",
+   "value": "2024-01-15 10:30:00-08"
+  },
+  {
+   "formats": [
+    "%Y-%m-%d"
+   ],
+   "parts": null,
+   "seconds": null,
+   "status": "offset",
+   "value": "2024-01-15 10:30:00 -0500"
+  },
+  {
+   "formats": [
+    "%Y-%m-%d"
+   ],
+   "parts": null,
+   "seconds": null,
+   "status": "offset",
+   "value": "2024-01-15T10:30:00.5-03:00"
+  },
+  {
+   "formats": [
+    "%Y-%m-%d"
+   ],
+   "parts": null,
+   "seconds": null,
+   "status": "offset",
+   "value": "2024-01-15T10:30:00+00:30"
+  },
+  {
+   "formats": [
+    "%Y-%m-%d"
+   ],
+   "parts": null,
+   "seconds": null,
+   "status": "offset",
+   "value": "2024-01-15T10:30:00\t+01:00"
+  },
+  {
+   "formats": [
+    "%Y-%m-%d"
+   ],
+   "parts": null,
+   "seconds": null,
+   "status": "missing",
+   "value": ""
+  },
+  {
+   "formats": [
+    "%Y-%m-%d"
+   ],
+   "parts": null,
+   "seconds": null,
+   "status": "missing",
+   "value": "   "
+  },
+  {
+   "formats": [
+    "%Y-%m-%d"
+   ],
+   "parts": null,
+   "seconds": null,
+   "status": "missing",
+   "value": "NaT"
+  },
+  {
+   "formats": [
+    "%Y-%m-%d"
+   ],
+   "parts": null,
+   "seconds": null,
+   "status": "missing",
+   "value": "nan"
+  },
+  {
+   "formats": [
+    "%Y-%m-%d"
+   ],
+   "parts": null,
+   "seconds": null,
+   "status": "missing",
+   "value": "None"
+  },
+  {
+   "formats": [
+    "%Y-%m-%d"
+   ],
+   "parts": null,
+   "seconds": null,
+   "status": "missing",
+   "value": "NULL"
+  },
+  {
+   "formats": [
+    "%Y-%m-%d"
+   ],
+   "parts": null,
+   "seconds": null,
+   "status": "missing",
+   "value": " null "
+  },
+  {
+   "formats": [
+    "%Y-%m-%d"
+   ],
+   "parts": null,
+   "seconds": null,
+   "status": "missing",
+   "value": "\u00a0NaN\u2003"
+  },
+  {
+   "formats": [
+    "%Y-%m-%d"
+   ],
+   "parts": null,
+   "seconds": null,
+   "status": "invalid",
+   "value": "\uff12\uff10\uff12\uff14-\uff10\uff11-\uff11\uff15"
+  },
+  {
+   "formats": [
+    "%Y-%m-%d"
+   ],
+   "parts": null,
+   "seconds": null,
+   "status": "invalid",
+   "value": "\u0662\u0660\u0662\u0664-\u0660\u0661-\u0661\u0665"
+  },
+  {
+   "formats": [
+    "%Y-%m-%d"
+   ],
+   "parts": null,
+   "seconds": null,
+   "status": "invalid",
+   "value": "now"
+  },
+  {
+   "formats": [
+    "%Y-%m-%d"
+   ],
+   "parts": null,
+   "seconds": null,
+   "status": "invalid",
+   "value": "Today"
+  },
+  {
+   "formats": [
+    "%Y-%m-%d"
+   ],
+   "parts": null,
+   "seconds": null,
+   "status": "invalid",
+   "value": " NOW "
+  },
+  {
+   "formats": [
+    "%Y-%m-%d"
+   ],
+   "parts": null,
+   "seconds": null,
+   "status": "invalid",
+   "value": "20240115"
+  },
+  {
+   "formats": [
+    "%Y-%m-%d"
+   ],
+   "parts": null,
+   "seconds": null,
+   "status": "invalid",
+   "value": "12020-01-05"
+  },
+  {
+   "formats": [
+    "%Y-%m-%d"
+   ],
+   "parts": null,
+   "seconds": null,
+   "status": "invalid",
+   "value": "-0001-01-01"
+  },
+  {
+   "formats": [
+    "%Y-%m-%d"
+   ],
+   "parts": null,
+   "seconds": null,
+   "status": "invalid",
+   "value": "0000-01-01"
+  },
+  {
+   "formats": [
+    "%Y-%m-%d"
+   ],
+   "parts": {
+    "day": 1.0,
+    "dayofweek": 0.0,
+    "epoch_days": -719162.0,
+    "hour": 0.0,
+    "month": 1.0,
+    "year": 1.0
+   },
+   "seconds": -62135596800.0,
+   "status": "valid",
+   "value": "0001-01-01"
+  },
+  {
+   "formats": [
+    "%Y-%m-%d"
+   ],
+   "parts": {
+    "day": 31.0,
+    "dayofweek": 4.0,
+    "epoch_days": 2932896.999988426,
+    "hour": 23.99972222222222,
+    "month": 12.0,
+    "year": 9999.0
+   },
+   "seconds": 253402300799.0,
+   "status": "valid",
+   "value": "9999-12-31 23:59:59"
+  },
+  {
+   "formats": [
+    "%Y-%m-%d"
+   ],
+   "parts": null,
+   "seconds": null,
+   "status": "invalid",
+   "value": "9999-12-31T23:59:59.999999"
+  },
+  {
+   "formats": [
+    "%Y-%m-%d"
+   ],
+   "parts": null,
+   "seconds": null,
+   "status": "invalid",
+   "value": "2024-02-30"
+  },
+  {
+   "formats": [
+    "%Y-%m-%d"
+   ],
+   "parts": null,
+   "seconds": null,
+   "status": "invalid",
+   "value": "1900-02-29"
+  },
+  {
+   "formats": [
+    "%Y-%m-%d"
+   ],
+   "parts": null,
+   "seconds": null,
+   "status": "invalid",
+   "value": "2024-13-01"
+  },
+  {
+   "formats": [
+    "%Y-%m-%d"
+   ],
+   "parts": null,
+   "seconds": null,
+   "status": "invalid",
+   "value": "2024-01-15T24:00"
+  },
+  {
+   "formats": [
+    "%Y-%m-%d"
+   ],
+   "parts": null,
+   "seconds": null,
+   "status": "invalid",
+   "value": "2024-01-15 10:60"
+  },
+  {
+   "formats": [
+    "%Y-%m-%d"
+   ],
+   "parts": null,
+   "seconds": null,
+   "status": "invalid",
+   "value": "2024-01-15 10:30:60"
+  },
+  {
+   "formats": [
+    "%Y-%m-%d"
+   ],
+   "parts": null,
+   "seconds": null,
+   "status": "invalid",
+   "value": "N/A"
+  },
+  {
+   "formats": [
+    "%Y-%m-%d"
+   ],
+   "parts": null,
+   "seconds": null,
+   "status": "invalid",
+   "value": "unknown"
+  },
+  {
+   "formats": [
+    "%Y-%m-%d"
+   ],
+   "parts": null,
+   "seconds": null,
+   "status": "invalid",
+   "value": "15.01.24"
+  },
+  {
+   "formats": [
+    "%Y-%m-%d"
+   ],
+   "parts": null,
+   "seconds": null,
+   "status": "invalid",
+   "value": "Jan 15 2024"
+  },
+  {
+   "formats": [
+    "%Y-%m-%d"
+   ],
+   "parts": {
+    "day": 31.0,
+    "dayofweek": 2.0,
+    "epoch_days": -5.787037037037037e-06,
+    "hour": 23.999861111111112,
+    "month": 12.0,
+    "year": 1969.0
+   },
+   "seconds": -0.5,
+   "status": "valid",
+   "value": "1969-12-31 23:59:59.5"
+  },
+  {
+   "formats": [
+    "%Y-%m-%d"
+   ],
+   "parts": {
+    "day": 31.0,
+    "dayofweek": 2.0,
+    "epoch_days": -1.1574074074074074e-11,
+    "hour": 23.999999999722224,
+    "month": 12.0,
+    "year": 1969.0
+   },
+   "seconds": -1e-06,
+   "status": "valid",
+   "value": "1969-12-31T23:59:59.999999"
+  },
+  {
+   "formats": [
+    "%Y-%m-%d"
+   ],
+   "parts": {
+    "day": 1.0,
+    "dayofweek": 0.0,
+    "epoch_days": -25566.99999999999,
+    "hour": 2.6490953233506944e-10,
+    "month": 1.0,
+    "year": 1900.0
+   },
+   "seconds": -2208988799.999999,
+   "status": "valid",
+   "value": "1900-01-01 00:00:00.000001"
+  },
+  {
+   "formats": [
+    "%Y-%m-%d"
+   ],
+   "parts": null,
+   "seconds": null,
+   "status": "invalid",
+   "value": 1705312800
+  },
+  {
+   "formats": [
+    "%Y-%m-%d"
+   ],
+   "parts": null,
+   "seconds": null,
+   "status": "invalid",
+   "value": 1.5
+  },
+  {
+   "formats": [
+    "%Y-%m-%d"
+   ],
+   "parts": null,
+   "seconds": null,
+   "status": "invalid",
+   "value": true
+  },
+  {
+   "formats": [
+    "%Y-%m-%d"
+   ],
+   "parts": null,
+   "seconds": null,
+   "status": "invalid",
+   "value": false
+  },
+  {
+   "formats": [
+    "%Y-%m-%d"
+   ],
+   "parts": null,
+   "seconds": null,
+   "status": "missing",
+   "value": null
+  },
+  {
+   "absent": true,
+   "formats": [
+    "%Y-%m-%d"
+   ],
+   "parts": null,
+   "seconds": null,
+   "status": "absent"
+  },
+  {
+   "formats": [
+    "%m/%d/%Y"
+   ],
+   "parts": {
+    "day": 15.0,
+    "dayofweek": 0.0,
+    "epoch_days": 19737.0,
+    "hour": 0.0,
+    "month": 1.0,
+    "year": 2024.0
+   },
+   "seconds": 1705276800.0,
+   "status": "valid",
+   "value": "2024-01-15"
+  },
+  {
+   "formats": [
+    "%m/%d/%Y"
+   ],
+   "parts": null,
+   "seconds": null,
+   "status": "invalid",
+   "value": "2024-1-5"
+  },
+  {
+   "formats": [
+    "%m/%d/%Y"
+   ],
+   "parts": {
+    "day": 15.0,
+    "dayofweek": 0.0,
+    "epoch_days": 19737.4375,
+    "hour": 10.5,
+    "month": 1.0,
+    "year": 2024.0
+   },
+   "seconds": 1705314600.0,
+   "status": "valid",
+   "value": "2024-01-15 10:30:00"
+  },
+  {
+   "formats": [
+    "%m/%d/%Y"
+   ],
+   "parts": {
+    "day": 15.0,
+    "dayofweek": 0.0,
+    "epoch_days": 19737.4375,
+    "hour": 10.5,
+    "month": 1.0,
+    "year": 2024.0
+   },
+   "seconds": 1705314600.0,
+   "status": "valid",
+   "value": "2024-01-15T10:30:00"
+  },
+  {
+   "formats": [
+    "%m/%d/%Y"
+   ],
+   "parts": {
+    "day": 15.0,
+    "dayofweek": 0.0,
+    "epoch_days": 19737.4375,
+    "hour": 10.5,
+    "month": 1.0,
+    "year": 2024.0
+   },
+   "seconds": 1705314600.0,
+   "status": "valid",
+   "value": "2024-01-15 10:30"
+  },
+  {
+   "formats": [
+    "%m/%d/%Y"
+   ],
+   "parts": {
+    "day": 15.0,
+    "dayofweek": 0.0,
+    "epoch_days": 19737.4375,
+    "hour": 10.5,
+    "month": 1.0,
+    "year": 2024.0
+   },
+   "seconds": 1705314600.0,
+   "status": "valid",
+   "value": "2024-01-15T10:30"
+  },
+  {
+   "formats": [
+    "%m/%d/%Y"
+   ],
+   "parts": null,
+   "seconds": null,
+   "status": "invalid",
+   "value": "2024/01/15"
+  },
+  {
+   "formats": [
+    "%m/%d/%Y"
+   ],
+   "parts": null,
+   "seconds": null,
+   "status": "invalid",
+   "value": "2024/1/5 7:05:09"
+  },
+  {
+   "formats": [
+    "%m/%d/%Y"
+   ],
+   "parts": {
+    "day": 15.0,
+    "dayofweek": 0.0,
+    "epoch_days": 19737.0,
+    "hour": 0.0,
+    "month": 1.0,
+    "year": 2024.0
+   },
+   "seconds": 1705276800.0,
+   "status": "valid",
+   "value": "01/15/2024"
+  },
+  {
+   "formats": [
+    "%m/%d/%Y"
+   ],
+   "parts": null,
+   "seconds": null,
+   "status": "invalid",
+   "value": "1/5/2024 7:05"
+  },
+  {
+   "formats": [
+    "%m/%d/%Y"
+   ],
+   "parts": null,
+   "seconds": null,
+   "status": "invalid",
+   "value": "01/15/2024 10:30:00"
+  },
+  {
+   "formats": [
+    "%m/%d/%Y"
+   ],
+   "parts": null,
+   "seconds": null,
+   "status": "invalid",
+   "value": "15/01/2024"
+  },
+  {
+   "formats": [
+    "%m/%d/%Y"
+   ],
+   "parts": null,
+   "seconds": null,
+   "status": "invalid",
+   "value": "15/01/2024 10:30"
+  },
+  {
+   "formats": [
+    "%m/%d/%Y"
+   ],
+   "parts": null,
+   "seconds": null,
+   "status": "invalid",
+   "value": "15.01.2024"
+  },
+  {
+   "formats": [
+    "%m/%d/%Y"
+   ],
+   "parts": null,
+   "seconds": null,
+   "status": "invalid",
+   "value": "15-01-2024"
+  },
+  {
+   "formats": [
+    "%m/%d/%Y"
+   ],
+   "parts": null,
+   "seconds": null,
+   "status": "invalid",
+   "value": "01-15-2024"
+  },
+  {
+   "formats": [
+    "%m/%d/%Y"
+   ],
+   "parts": {
+    "day": 15.0,
+    "dayofweek": 0.0,
+    "epoch_days": 19737.43750578704,
+    "hour": 10.50013888888889,
+    "month": 1.0,
+    "year": 2024.0
+   },
+   "seconds": 1705314600.5,
+   "status": "valid",
+   "value": "2024-01-15 10:30:00.5"
+  },
+  {
+   "formats": [
+    "%m/%d/%Y"
+   ],
+   "parts": {
+    "day": 15.0,
+    "dayofweek": 0.0,
+    "epoch_days": 19737.43750142889,
+    "hour": 10.50003429333369,
+    "month": 1.0,
+    "year": 2024.0
+   },
+   "seconds": 1705314600.123456,
+   "status": "valid",
+   "value": "2024-01-15T10:30:00.123456"
+  },
+  {
+   "formats": [
+    "%m/%d/%Y"
+   ],
+   "parts": {
+    "day": 15.0,
+    "dayofweek": 0.0,
+    "epoch_days": 19737.43750142889,
+    "hour": 10.50003429333369,
+    "month": 1.0,
+    "year": 2024.0
+   },
+   "seconds": 1705314600.123456,
+   "status": "valid",
+   "value": "2024-01-15 10:30:00.1234567"
+  },
+  {
+   "formats": [
+    "%m/%d/%Y"
+   ],
+   "parts": null,
+   "seconds": null,
+   "status": "invalid",
+   "value": "2024-01-15t10:30:00"
+  },
+  {
+   "formats": [
+    "%m/%d/%Y"
+   ],
+   "parts": null,
+   "seconds": null,
+   "status": "invalid",
+   "value": "2024-01-15  10:30:00"
+  },
+  {
+   "formats": [
+    "%m/%d/%Y"
+   ],
+   "parts": null,
+   "seconds": null,
+   "status": "invalid",
+   "value": "2024-01-15\t10:30:00"
+  },
+  {
+   "formats": [
+    "%m/%d/%Y"
+   ],
+   "parts": {
+    "day": 15.0,
+    "dayofweek": 0.0,
+    "epoch_days": 19737.0,
+    "hour": 0.0,
+    "month": 1.0,
+    "year": 2024.0
+   },
+   "seconds": 1705276800.0,
+   "status": "valid",
+   "value": " 2024-01-15 "
+  },
+  {
+   "formats": [
+    "%m/%d/%Y"
+   ],
+   "parts": {
+    "day": 15.0,
+    "dayofweek": 0.0,
+    "epoch_days": 19737.0,
+    "hour": 0.0,
+    "month": 1.0,
+    "year": 2024.0
+   },
+   "seconds": 1705276800.0,
+   "status": "valid",
+   "value": "\u00a02024-01-15\u3000"
+  },
+  {
+   "formats": [
+    "%m/%d/%Y"
+   ],
+   "parts": {
+    "day": 15.0,
+    "dayofweek": 0.0,
+    "epoch_days": 19737.4375,
+    "hour": 10.5,
+    "month": 1.0,
+    "year": 2024.0
+   },
+   "seconds": 1705314600.0,
+   "status": "valid",
+   "value": "\u20282024-01-15 10:30\u0085"
+  },
+  {
+   "formats": [
+    "%m/%d/%Y"
+   ],
+   "parts": null,
+   "seconds": null,
+   "status": "invalid",
+   "value": "2024-01-15\u200310:30:00"
+  },
+  {
+   "formats": [
+    "%m/%d/%Y"
+   ],
+   "parts": {
+    "day": 1.0,
+    "dayofweek": 0.0,
+    "epoch_days": 19723.0,
+    "hour": 0.0,
+    "month": 1.0,
+    "year": 2024.0
+   },
+   "seconds": 1704067200.0,
+   "status": "valid",
+   "value": "2024"
+  },
+  {
+   "formats": [
+    "%m/%d/%Y"
+   ],
+   "parts": {
+    "day": 1.0,
+    "dayofweek": 0.0,
+    "epoch_days": 19723.0,
+    "hour": 0.0,
+    "month": 1.0,
+    "year": 2024.0
+   },
+   "seconds": 1704067200.0,
+   "status": "valid",
+   "value": "2024-01"
+  },
+  {
+   "formats": [
+    "%m/%d/%Y"
+   ],
+   "parts": {
+    "day": 15.0,
+    "dayofweek": 0.0,
+    "epoch_days": 19737.416666666668,
+    "hour": 10.0,
+    "month": 1.0,
+    "year": 2024.0
+   },
+   "seconds": 1705312800.0,
+   "status": "valid",
+   "value": "2024-01-15T10"
+  },
+  {
+   "formats": [
+    "%m/%d/%Y"
+   ],
+   "parts": {
+    "day": 15.0,
+    "dayofweek": 0.0,
+    "epoch_days": 19737.437502893517,
+    "hour": 10.500069444444444,
+    "month": 1.0,
+    "year": 2024.0
+   },
+   "seconds": 1705314600.25,
+   "status": "valid",
+   "value": "2024-01-15T10:30:00.25"
+  },
+  {
+   "formats": [
+    "%m/%d/%Y"
+   ],
+   "parts": {
+    "day": 15.0,
+    "dayofweek": 0.0,
+    "epoch_days": 19737.4375,
+    "hour": 10.5,
+    "month": 1.0,
+    "year": 2024.0
+   },
+   "seconds": 1705314600.0,
+   "status": "valid",
+   "value": "2024-01-15T10:30:00Z"
+  },
+  {
+   "formats": [
+    "%m/%d/%Y"
+   ],
+   "parts": {
+    "day": 15.0,
+    "dayofweek": 0.0,
+    "epoch_days": 19737.4375,
+    "hour": 10.5,
+    "month": 1.0,
+    "year": 2024.0
+   },
+   "seconds": 1705314600.0,
+   "status": "valid",
+   "value": "2024-01-15 10:30Z"
+  },
+  {
+   "formats": [
+    "%m/%d/%Y"
+   ],
+   "parts": {
+    "day": 15.0,
+    "dayofweek": 0.0,
+    "epoch_days": 19737.4375,
+    "hour": 10.5,
+    "month": 1.0,
+    "year": 2024.0
+   },
+   "seconds": 1705314600.0,
+   "status": "valid",
+   "value": "2024-01-15T10:30:00+00:00"
+  },
+  {
+   "formats": [
+    "%m/%d/%Y"
+   ],
+   "parts": {
+    "day": 15.0,
+    "dayofweek": 0.0,
+    "epoch_days": 19737.4375,
+    "hour": 10.5,
+    "month": 1.0,
+    "year": 2024.0
+   },
+   "seconds": 1705314600.0,
+   "status": "valid",
+   "value": "2024-01-15T10:30:00+0000"
+  },
+  {
+   "formats": [
+    "%m/%d/%Y"
+   ],
+   "parts": {
+    "day": 15.0,
+    "dayofweek": 0.0,
+    "epoch_days": 19737.4375,
+    "hour": 10.5,
+    "month": 1.0,
+    "year": 2024.0
+   },
+   "seconds": 1705314600.0,
+   "status": "valid",
+   "value": "2024-01-15 10:30:00+00"
+  },
+  {
+   "formats": [
+    "%m/%d/%Y"
+   ],
+   "parts": {
+    "day": 15.0,
+    "dayofweek": 0.0,
+    "epoch_days": 19737.4375,
+    "hour": 10.5,
+    "month": 1.0,
+    "year": 2024.0
+   },
+   "seconds": 1705314600.0,
+   "status": "valid",
+   "value": "2024-01-15T10:30:00-00:00"
+  },
+  {
+   "formats": [
+    "%m/%d/%Y"
+   ],
+   "parts": {
+    "day": 15.0,
+    "dayofweek": 0.0,
+    "epoch_days": 19737.416666666668,
+    "hour": 10.0,
+    "month": 1.0,
+    "year": 2024.0
+   },
+   "seconds": 1705312800.0,
+   "status": "valid",
+   "value": "2024-01-15T10+00"
+  },
+  {
+   "formats": [
+    "%m/%d/%Y"
+   ],
+   "parts": null,
+   "seconds": null,
+   "status": "invalid",
+   "value": "2024-01-15T10:30:00 +00:00"
+  },
+  {
+   "formats": [
+    "%m/%d/%Y"
+   ],
+   "parts": null,
+   "seconds": null,
+   "status": "offset",
+   "value": "2024-01-15T10:30:00+05:30"
+  },
+  {
+   "formats": [
+    "%m/%d/%Y"
+   ],
+   "parts": null,
+   "seconds": null,
+   "status": "offset",
+   "value": "2024-01-15T10:30:00+0530"
+  },
+  {
+   "formats": [
+    "%m/%d/%Y"
+   ],
+   "parts": null,
+   "seconds": null,
+   "status": "offset",
+   "value": "2024-01-15 10:30:00 +05:30"
+  },
+  {
+   "formats": [
+    "%m/%d/%Y"
+   ],
+   "parts": null,
+   "seconds": null,
+   "status": "offset",
+   "value": "2024-01-15T10+05:00"
+  },
+  {
+   "formats": [
+    "%m/%d/%Y"
+   ],
+   "parts": null,
+   "seconds": null,
+   "status": "offset",
+   "value": "2024-01-15T10+05"
+  },
+  {
+   "formats": [
+    "%m/%d/%Y"
+   ],
+   "parts": null,
+   "seconds": null,
+   "status": "offset",
+   "value": "2024-01-15 10:30:00-08"
+  },
+  {
+   "formats": [
+    "%m/%d/%Y"
+   ],
+   "parts": null,
+   "seconds": null,
+   "status": "offset",
+   "value": "2024-01-15 10:30:00 -0500"
+  },
+  {
+   "formats": [
+    "%m/%d/%Y"
+   ],
+   "parts": null,
+   "seconds": null,
+   "status": "offset",
+   "value": "2024-01-15T10:30:00.5-03:00"
+  },
+  {
+   "formats": [
+    "%m/%d/%Y"
+   ],
+   "parts": null,
+   "seconds": null,
+   "status": "offset",
+   "value": "2024-01-15T10:30:00+00:30"
+  },
+  {
+   "formats": [
+    "%m/%d/%Y"
+   ],
+   "parts": null,
+   "seconds": null,
+   "status": "offset",
+   "value": "2024-01-15T10:30:00\t+01:00"
+  },
+  {
+   "formats": [
+    "%m/%d/%Y"
+   ],
+   "parts": null,
+   "seconds": null,
+   "status": "missing",
+   "value": ""
+  },
+  {
+   "formats": [
+    "%m/%d/%Y"
+   ],
+   "parts": null,
+   "seconds": null,
+   "status": "missing",
+   "value": "   "
+  },
+  {
+   "formats": [
+    "%m/%d/%Y"
+   ],
+   "parts": null,
+   "seconds": null,
+   "status": "missing",
+   "value": "NaT"
+  },
+  {
+   "formats": [
+    "%m/%d/%Y"
+   ],
+   "parts": null,
+   "seconds": null,
+   "status": "missing",
+   "value": "nan"
+  },
+  {
+   "formats": [
+    "%m/%d/%Y"
+   ],
+   "parts": null,
+   "seconds": null,
+   "status": "missing",
+   "value": "None"
+  },
+  {
+   "formats": [
+    "%m/%d/%Y"
+   ],
+   "parts": null,
+   "seconds": null,
+   "status": "missing",
+   "value": "NULL"
+  },
+  {
+   "formats": [
+    "%m/%d/%Y"
+   ],
+   "parts": null,
+   "seconds": null,
+   "status": "missing",
+   "value": " null "
+  },
+  {
+   "formats": [
+    "%m/%d/%Y"
+   ],
+   "parts": null,
+   "seconds": null,
+   "status": "missing",
+   "value": "\u00a0NaN\u2003"
+  },
+  {
+   "formats": [
+    "%m/%d/%Y"
+   ],
+   "parts": null,
+   "seconds": null,
+   "status": "invalid",
+   "value": "\uff12\uff10\uff12\uff14-\uff10\uff11-\uff11\uff15"
+  },
+  {
+   "formats": [
+    "%m/%d/%Y"
+   ],
+   "parts": null,
+   "seconds": null,
+   "status": "invalid",
+   "value": "\u0662\u0660\u0662\u0664-\u0660\u0661-\u0661\u0665"
+  },
+  {
+   "formats": [
+    "%m/%d/%Y"
+   ],
+   "parts": null,
+   "seconds": null,
+   "status": "invalid",
+   "value": "now"
+  },
+  {
+   "formats": [
+    "%m/%d/%Y"
+   ],
+   "parts": null,
+   "seconds": null,
+   "status": "invalid",
+   "value": "Today"
+  },
+  {
+   "formats": [
+    "%m/%d/%Y"
+   ],
+   "parts": null,
+   "seconds": null,
+   "status": "invalid",
+   "value": " NOW "
+  },
+  {
+   "formats": [
+    "%m/%d/%Y"
+   ],
+   "parts": null,
+   "seconds": null,
+   "status": "invalid",
+   "value": "20240115"
+  },
+  {
+   "formats": [
+    "%m/%d/%Y"
+   ],
+   "parts": null,
+   "seconds": null,
+   "status": "invalid",
+   "value": "12020-01-05"
+  },
+  {
+   "formats": [
+    "%m/%d/%Y"
+   ],
+   "parts": null,
+   "seconds": null,
+   "status": "invalid",
+   "value": "-0001-01-01"
+  },
+  {
+   "formats": [
+    "%m/%d/%Y"
+   ],
+   "parts": null,
+   "seconds": null,
+   "status": "invalid",
+   "value": "0000-01-01"
+  },
+  {
+   "formats": [
+    "%m/%d/%Y"
+   ],
+   "parts": {
+    "day": 1.0,
+    "dayofweek": 0.0,
+    "epoch_days": -719162.0,
+    "hour": 0.0,
+    "month": 1.0,
+    "year": 1.0
+   },
+   "seconds": -62135596800.0,
+   "status": "valid",
+   "value": "0001-01-01"
+  },
+  {
+   "formats": [
+    "%m/%d/%Y"
+   ],
+   "parts": {
+    "day": 31.0,
+    "dayofweek": 4.0,
+    "epoch_days": 2932896.999988426,
+    "hour": 23.99972222222222,
+    "month": 12.0,
+    "year": 9999.0
+   },
+   "seconds": 253402300799.0,
+   "status": "valid",
+   "value": "9999-12-31 23:59:59"
+  },
+  {
+   "formats": [
+    "%m/%d/%Y"
+   ],
+   "parts": null,
+   "seconds": null,
+   "status": "invalid",
+   "value": "9999-12-31T23:59:59.999999"
+  },
+  {
+   "formats": [
+    "%m/%d/%Y"
+   ],
+   "parts": null,
+   "seconds": null,
+   "status": "invalid",
+   "value": "2024-02-30"
+  },
+  {
+   "formats": [
+    "%m/%d/%Y"
+   ],
+   "parts": null,
+   "seconds": null,
+   "status": "invalid",
+   "value": "1900-02-29"
+  },
+  {
+   "formats": [
+    "%m/%d/%Y"
+   ],
+   "parts": null,
+   "seconds": null,
+   "status": "invalid",
+   "value": "2024-13-01"
+  },
+  {
+   "formats": [
+    "%m/%d/%Y"
+   ],
+   "parts": null,
+   "seconds": null,
+   "status": "invalid",
+   "value": "2024-01-15T24:00"
+  },
+  {
+   "formats": [
+    "%m/%d/%Y"
+   ],
+   "parts": null,
+   "seconds": null,
+   "status": "invalid",
+   "value": "2024-01-15 10:60"
+  },
+  {
+   "formats": [
+    "%m/%d/%Y"
+   ],
+   "parts": null,
+   "seconds": null,
+   "status": "invalid",
+   "value": "2024-01-15 10:30:60"
+  },
+  {
+   "formats": [
+    "%m/%d/%Y"
+   ],
+   "parts": null,
+   "seconds": null,
+   "status": "invalid",
+   "value": "N/A"
+  },
+  {
+   "formats": [
+    "%m/%d/%Y"
+   ],
+   "parts": null,
+   "seconds": null,
+   "status": "invalid",
+   "value": "unknown"
+  },
+  {
+   "formats": [
+    "%m/%d/%Y"
+   ],
+   "parts": null,
+   "seconds": null,
+   "status": "invalid",
+   "value": "15.01.24"
+  },
+  {
+   "formats": [
+    "%m/%d/%Y"
+   ],
+   "parts": null,
+   "seconds": null,
+   "status": "invalid",
+   "value": "Jan 15 2024"
+  },
+  {
+   "formats": [
+    "%m/%d/%Y"
+   ],
+   "parts": {
+    "day": 31.0,
+    "dayofweek": 2.0,
+    "epoch_days": -5.787037037037037e-06,
+    "hour": 23.999861111111112,
+    "month": 12.0,
+    "year": 1969.0
+   },
+   "seconds": -0.5,
+   "status": "valid",
+   "value": "1969-12-31 23:59:59.5"
+  },
+  {
+   "formats": [
+    "%m/%d/%Y"
+   ],
+   "parts": {
+    "day": 31.0,
+    "dayofweek": 2.0,
+    "epoch_days": -1.1574074074074074e-11,
+    "hour": 23.999999999722224,
+    "month": 12.0,
+    "year": 1969.0
+   },
+   "seconds": -1e-06,
+   "status": "valid",
+   "value": "1969-12-31T23:59:59.999999"
+  },
+  {
+   "formats": [
+    "%m/%d/%Y"
+   ],
+   "parts": {
+    "day": 1.0,
+    "dayofweek": 0.0,
+    "epoch_days": -25566.99999999999,
+    "hour": 2.6490953233506944e-10,
+    "month": 1.0,
+    "year": 1900.0
+   },
+   "seconds": -2208988799.999999,
+   "status": "valid",
+   "value": "1900-01-01 00:00:00.000001"
+  },
+  {
+   "formats": [
+    "%m/%d/%Y"
+   ],
+   "parts": null,
+   "seconds": null,
+   "status": "invalid",
+   "value": 1705312800
+  },
+  {
+   "formats": [
+    "%m/%d/%Y"
+   ],
+   "parts": null,
+   "seconds": null,
+   "status": "invalid",
+   "value": 1.5
+  },
+  {
+   "formats": [
+    "%m/%d/%Y"
+   ],
+   "parts": null,
+   "seconds": null,
+   "status": "invalid",
+   "value": true
+  },
+  {
+   "formats": [
+    "%m/%d/%Y"
+   ],
+   "parts": null,
+   "seconds": null,
+   "status": "invalid",
+   "value": false
+  },
+  {
+   "formats": [
+    "%m/%d/%Y"
+   ],
+   "parts": null,
+   "seconds": null,
+   "status": "missing",
+   "value": null
+  },
+  {
+   "absent": true,
+   "formats": [
+    "%m/%d/%Y"
+   ],
+   "parts": null,
+   "seconds": null,
+   "status": "absent"
+  },
+  {
+   "formats": [
+    "%d/%m/%Y"
+   ],
+   "parts": {
+    "day": 15.0,
+    "dayofweek": 0.0,
+    "epoch_days": 19737.0,
+    "hour": 0.0,
+    "month": 1.0,
+    "year": 2024.0
+   },
+   "seconds": 1705276800.0,
+   "status": "valid",
+   "value": "2024-01-15"
+  },
+  {
+   "formats": [
+    "%d/%m/%Y"
+   ],
+   "parts": null,
+   "seconds": null,
+   "status": "invalid",
+   "value": "2024-1-5"
+  },
+  {
+   "formats": [
+    "%d/%m/%Y"
+   ],
+   "parts": {
+    "day": 15.0,
+    "dayofweek": 0.0,
+    "epoch_days": 19737.4375,
+    "hour": 10.5,
+    "month": 1.0,
+    "year": 2024.0
+   },
+   "seconds": 1705314600.0,
+   "status": "valid",
+   "value": "2024-01-15 10:30:00"
+  },
+  {
+   "formats": [
+    "%d/%m/%Y"
+   ],
+   "parts": {
+    "day": 15.0,
+    "dayofweek": 0.0,
+    "epoch_days": 19737.4375,
+    "hour": 10.5,
+    "month": 1.0,
+    "year": 2024.0
+   },
+   "seconds": 1705314600.0,
+   "status": "valid",
+   "value": "2024-01-15T10:30:00"
+  },
+  {
+   "formats": [
+    "%d/%m/%Y"
+   ],
+   "parts": {
+    "day": 15.0,
+    "dayofweek": 0.0,
+    "epoch_days": 19737.4375,
+    "hour": 10.5,
+    "month": 1.0,
+    "year": 2024.0
+   },
+   "seconds": 1705314600.0,
+   "status": "valid",
+   "value": "2024-01-15 10:30"
+  },
+  {
+   "formats": [
+    "%d/%m/%Y"
+   ],
+   "parts": {
+    "day": 15.0,
+    "dayofweek": 0.0,
+    "epoch_days": 19737.4375,
+    "hour": 10.5,
+    "month": 1.0,
+    "year": 2024.0
+   },
+   "seconds": 1705314600.0,
+   "status": "valid",
+   "value": "2024-01-15T10:30"
+  },
+  {
+   "formats": [
+    "%d/%m/%Y"
+   ],
+   "parts": null,
+   "seconds": null,
+   "status": "invalid",
+   "value": "2024/01/15"
+  },
+  {
+   "formats": [
+    "%d/%m/%Y"
+   ],
+   "parts": null,
+   "seconds": null,
+   "status": "invalid",
+   "value": "2024/1/5 7:05:09"
+  },
+  {
+   "formats": [
+    "%d/%m/%Y"
+   ],
+   "parts": null,
+   "seconds": null,
+   "status": "invalid",
+   "value": "01/15/2024"
+  },
+  {
+   "formats": [
+    "%d/%m/%Y"
+   ],
+   "parts": null,
+   "seconds": null,
+   "status": "invalid",
+   "value": "1/5/2024 7:05"
+  },
+  {
+   "formats": [
+    "%d/%m/%Y"
+   ],
+   "parts": null,
+   "seconds": null,
+   "status": "invalid",
+   "value": "01/15/2024 10:30:00"
+  },
+  {
+   "formats": [
+    "%d/%m/%Y"
+   ],
+   "parts": {
+    "day": 15.0,
+    "dayofweek": 0.0,
+    "epoch_days": 19737.0,
+    "hour": 0.0,
+    "month": 1.0,
+    "year": 2024.0
+   },
+   "seconds": 1705276800.0,
+   "status": "valid",
+   "value": "15/01/2024"
+  },
+  {
+   "formats": [
+    "%d/%m/%Y"
+   ],
+   "parts": null,
+   "seconds": null,
+   "status": "invalid",
+   "value": "15/01/2024 10:30"
+  },
+  {
+   "formats": [
+    "%d/%m/%Y"
+   ],
+   "parts": null,
+   "seconds": null,
+   "status": "invalid",
+   "value": "15.01.2024"
+  },
+  {
+   "formats": [
+    "%d/%m/%Y"
+   ],
+   "parts": null,
+   "seconds": null,
+   "status": "invalid",
+   "value": "15-01-2024"
+  },
+  {
+   "formats": [
+    "%d/%m/%Y"
+   ],
+   "parts": null,
+   "seconds": null,
+   "status": "invalid",
+   "value": "01-15-2024"
+  },
+  {
+   "formats": [
+    "%d/%m/%Y"
+   ],
+   "parts": {
+    "day": 15.0,
+    "dayofweek": 0.0,
+    "epoch_days": 19737.43750578704,
+    "hour": 10.50013888888889,
+    "month": 1.0,
+    "year": 2024.0
+   },
+   "seconds": 1705314600.5,
+   "status": "valid",
+   "value": "2024-01-15 10:30:00.5"
+  },
+  {
+   "formats": [
+    "%d/%m/%Y"
+   ],
+   "parts": {
+    "day": 15.0,
+    "dayofweek": 0.0,
+    "epoch_days": 19737.43750142889,
+    "hour": 10.50003429333369,
+    "month": 1.0,
+    "year": 2024.0
+   },
+   "seconds": 1705314600.123456,
+   "status": "valid",
+   "value": "2024-01-15T10:30:00.123456"
+  },
+  {
+   "formats": [
+    "%d/%m/%Y"
+   ],
+   "parts": {
+    "day": 15.0,
+    "dayofweek": 0.0,
+    "epoch_days": 19737.43750142889,
+    "hour": 10.50003429333369,
+    "month": 1.0,
+    "year": 2024.0
+   },
+   "seconds": 1705314600.123456,
+   "status": "valid",
+   "value": "2024-01-15 10:30:00.1234567"
+  },
+  {
+   "formats": [
+    "%d/%m/%Y"
+   ],
+   "parts": null,
+   "seconds": null,
+   "status": "invalid",
+   "value": "2024-01-15t10:30:00"
+  },
+  {
+   "formats": [
+    "%d/%m/%Y"
+   ],
+   "parts": null,
+   "seconds": null,
+   "status": "invalid",
+   "value": "2024-01-15  10:30:00"
+  },
+  {
+   "formats": [
+    "%d/%m/%Y"
+   ],
+   "parts": null,
+   "seconds": null,
+   "status": "invalid",
+   "value": "2024-01-15\t10:30:00"
+  },
+  {
+   "formats": [
+    "%d/%m/%Y"
+   ],
+   "parts": {
+    "day": 15.0,
+    "dayofweek": 0.0,
+    "epoch_days": 19737.0,
+    "hour": 0.0,
+    "month": 1.0,
+    "year": 2024.0
+   },
+   "seconds": 1705276800.0,
+   "status": "valid",
+   "value": " 2024-01-15 "
+  },
+  {
+   "formats": [
+    "%d/%m/%Y"
+   ],
+   "parts": {
+    "day": 15.0,
+    "dayofweek": 0.0,
+    "epoch_days": 19737.0,
+    "hour": 0.0,
+    "month": 1.0,
+    "year": 2024.0
+   },
+   "seconds": 1705276800.0,
+   "status": "valid",
+   "value": "\u00a02024-01-15\u3000"
+  },
+  {
+   "formats": [
+    "%d/%m/%Y"
+   ],
+   "parts": {
+    "day": 15.0,
+    "dayofweek": 0.0,
+    "epoch_days": 19737.4375,
+    "hour": 10.5,
+    "month": 1.0,
+    "year": 2024.0
+   },
+   "seconds": 1705314600.0,
+   "status": "valid",
+   "value": "\u20282024-01-15 10:30\u0085"
+  },
+  {
+   "formats": [
+    "%d/%m/%Y"
+   ],
+   "parts": null,
+   "seconds": null,
+   "status": "invalid",
+   "value": "2024-01-15\u200310:30:00"
+  },
+  {
+   "formats": [
+    "%d/%m/%Y"
+   ],
+   "parts": {
+    "day": 1.0,
+    "dayofweek": 0.0,
+    "epoch_days": 19723.0,
+    "hour": 0.0,
+    "month": 1.0,
+    "year": 2024.0
+   },
+   "seconds": 1704067200.0,
+   "status": "valid",
+   "value": "2024"
+  },
+  {
+   "formats": [
+    "%d/%m/%Y"
+   ],
+   "parts": {
+    "day": 1.0,
+    "dayofweek": 0.0,
+    "epoch_days": 19723.0,
+    "hour": 0.0,
+    "month": 1.0,
+    "year": 2024.0
+   },
+   "seconds": 1704067200.0,
+   "status": "valid",
+   "value": "2024-01"
+  },
+  {
+   "formats": [
+    "%d/%m/%Y"
+   ],
+   "parts": {
+    "day": 15.0,
+    "dayofweek": 0.0,
+    "epoch_days": 19737.416666666668,
+    "hour": 10.0,
+    "month": 1.0,
+    "year": 2024.0
+   },
+   "seconds": 1705312800.0,
+   "status": "valid",
+   "value": "2024-01-15T10"
+  },
+  {
+   "formats": [
+    "%d/%m/%Y"
+   ],
+   "parts": {
+    "day": 15.0,
+    "dayofweek": 0.0,
+    "epoch_days": 19737.437502893517,
+    "hour": 10.500069444444444,
+    "month": 1.0,
+    "year": 2024.0
+   },
+   "seconds": 1705314600.25,
+   "status": "valid",
+   "value": "2024-01-15T10:30:00.25"
+  },
+  {
+   "formats": [
+    "%d/%m/%Y"
+   ],
+   "parts": {
+    "day": 15.0,
+    "dayofweek": 0.0,
+    "epoch_days": 19737.4375,
+    "hour": 10.5,
+    "month": 1.0,
+    "year": 2024.0
+   },
+   "seconds": 1705314600.0,
+   "status": "valid",
+   "value": "2024-01-15T10:30:00Z"
+  },
+  {
+   "formats": [
+    "%d/%m/%Y"
+   ],
+   "parts": {
+    "day": 15.0,
+    "dayofweek": 0.0,
+    "epoch_days": 19737.4375,
+    "hour": 10.5,
+    "month": 1.0,
+    "year": 2024.0
+   },
+   "seconds": 1705314600.0,
+   "status": "valid",
+   "value": "2024-01-15 10:30Z"
+  },
+  {
+   "formats": [
+    "%d/%m/%Y"
+   ],
+   "parts": {
+    "day": 15.0,
+    "dayofweek": 0.0,
+    "epoch_days": 19737.4375,
+    "hour": 10.5,
+    "month": 1.0,
+    "year": 2024.0
+   },
+   "seconds": 1705314600.0,
+   "status": "valid",
+   "value": "2024-01-15T10:30:00+00:00"
+  },
+  {
+   "formats": [
+    "%d/%m/%Y"
+   ],
+   "parts": {
+    "day": 15.0,
+    "dayofweek": 0.0,
+    "epoch_days": 19737.4375,
+    "hour": 10.5,
+    "month": 1.0,
+    "year": 2024.0
+   },
+   "seconds": 1705314600.0,
+   "status": "valid",
+   "value": "2024-01-15T10:30:00+0000"
+  },
+  {
+   "formats": [
+    "%d/%m/%Y"
+   ],
+   "parts": {
+    "day": 15.0,
+    "dayofweek": 0.0,
+    "epoch_days": 19737.4375,
+    "hour": 10.5,
+    "month": 1.0,
+    "year": 2024.0
+   },
+   "seconds": 1705314600.0,
+   "status": "valid",
+   "value": "2024-01-15 10:30:00+00"
+  },
+  {
+   "formats": [
+    "%d/%m/%Y"
+   ],
+   "parts": {
+    "day": 15.0,
+    "dayofweek": 0.0,
+    "epoch_days": 19737.4375,
+    "hour": 10.5,
+    "month": 1.0,
+    "year": 2024.0
+   },
+   "seconds": 1705314600.0,
+   "status": "valid",
+   "value": "2024-01-15T10:30:00-00:00"
+  },
+  {
+   "formats": [
+    "%d/%m/%Y"
+   ],
+   "parts": {
+    "day": 15.0,
+    "dayofweek": 0.0,
+    "epoch_days": 19737.416666666668,
+    "hour": 10.0,
+    "month": 1.0,
+    "year": 2024.0
+   },
+   "seconds": 1705312800.0,
+   "status": "valid",
+   "value": "2024-01-15T10+00"
+  },
+  {
+   "formats": [
+    "%d/%m/%Y"
+   ],
+   "parts": null,
+   "seconds": null,
+   "status": "invalid",
+   "value": "2024-01-15T10:30:00 +00:00"
+  },
+  {
+   "formats": [
+    "%d/%m/%Y"
+   ],
+   "parts": null,
+   "seconds": null,
+   "status": "offset",
+   "value": "2024-01-15T10:30:00+05:30"
+  },
+  {
+   "formats": [
+    "%d/%m/%Y"
+   ],
+   "parts": null,
+   "seconds": null,
+   "status": "offset",
+   "value": "2024-01-15T10:30:00+0530"
+  },
+  {
+   "formats": [
+    "%d/%m/%Y"
+   ],
+   "parts": null,
+   "seconds": null,
+   "status": "offset",
+   "value": "2024-01-15 10:30:00 +05:30"
+  },
+  {
+   "formats": [
+    "%d/%m/%Y"
+   ],
+   "parts": null,
+   "seconds": null,
+   "status": "offset",
+   "value": "2024-01-15T10+05:00"
+  },
+  {
+   "formats": [
+    "%d/%m/%Y"
+   ],
+   "parts": null,
+   "seconds": null,
+   "status": "offset",
+   "value": "2024-01-15T10+05"
+  },
+  {
+   "formats": [
+    "%d/%m/%Y"
+   ],
+   "parts": null,
+   "seconds": null,
+   "status": "offset",
+   "value": "2024-01-15 10:30:00-08"
+  },
+  {
+   "formats": [
+    "%d/%m/%Y"
+   ],
+   "parts": null,
+   "seconds": null,
+   "status": "offset",
+   "value": "2024-01-15 10:30:00 -0500"
+  },
+  {
+   "formats": [
+    "%d/%m/%Y"
+   ],
+   "parts": null,
+   "seconds": null,
+   "status": "offset",
+   "value": "2024-01-15T10:30:00.5-03:00"
+  },
+  {
+   "formats": [
+    "%d/%m/%Y"
+   ],
+   "parts": null,
+   "seconds": null,
+   "status": "offset",
+   "value": "2024-01-15T10:30:00+00:30"
+  },
+  {
+   "formats": [
+    "%d/%m/%Y"
+   ],
+   "parts": null,
+   "seconds": null,
+   "status": "offset",
+   "value": "2024-01-15T10:30:00\t+01:00"
+  },
+  {
+   "formats": [
+    "%d/%m/%Y"
+   ],
+   "parts": null,
+   "seconds": null,
+   "status": "missing",
+   "value": ""
+  },
+  {
+   "formats": [
+    "%d/%m/%Y"
+   ],
+   "parts": null,
+   "seconds": null,
+   "status": "missing",
+   "value": "   "
+  },
+  {
+   "formats": [
+    "%d/%m/%Y"
+   ],
+   "parts": null,
+   "seconds": null,
+   "status": "missing",
+   "value": "NaT"
+  },
+  {
+   "formats": [
+    "%d/%m/%Y"
+   ],
+   "parts": null,
+   "seconds": null,
+   "status": "missing",
+   "value": "nan"
+  },
+  {
+   "formats": [
+    "%d/%m/%Y"
+   ],
+   "parts": null,
+   "seconds": null,
+   "status": "missing",
+   "value": "None"
+  },
+  {
+   "formats": [
+    "%d/%m/%Y"
+   ],
+   "parts": null,
+   "seconds": null,
+   "status": "missing",
+   "value": "NULL"
+  },
+  {
+   "formats": [
+    "%d/%m/%Y"
+   ],
+   "parts": null,
+   "seconds": null,
+   "status": "missing",
+   "value": " null "
+  },
+  {
+   "formats": [
+    "%d/%m/%Y"
+   ],
+   "parts": null,
+   "seconds": null,
+   "status": "missing",
+   "value": "\u00a0NaN\u2003"
+  },
+  {
+   "formats": [
+    "%d/%m/%Y"
+   ],
+   "parts": null,
+   "seconds": null,
+   "status": "invalid",
+   "value": "\uff12\uff10\uff12\uff14-\uff10\uff11-\uff11\uff15"
+  },
+  {
+   "formats": [
+    "%d/%m/%Y"
+   ],
+   "parts": null,
+   "seconds": null,
+   "status": "invalid",
+   "value": "\u0662\u0660\u0662\u0664-\u0660\u0661-\u0661\u0665"
+  },
+  {
+   "formats": [
+    "%d/%m/%Y"
+   ],
+   "parts": null,
+   "seconds": null,
+   "status": "invalid",
+   "value": "now"
+  },
+  {
+   "formats": [
+    "%d/%m/%Y"
+   ],
+   "parts": null,
+   "seconds": null,
+   "status": "invalid",
+   "value": "Today"
+  },
+  {
+   "formats": [
+    "%d/%m/%Y"
+   ],
+   "parts": null,
+   "seconds": null,
+   "status": "invalid",
+   "value": " NOW "
+  },
+  {
+   "formats": [
+    "%d/%m/%Y"
+   ],
+   "parts": null,
+   "seconds": null,
+   "status": "invalid",
+   "value": "20240115"
+  },
+  {
+   "formats": [
+    "%d/%m/%Y"
+   ],
+   "parts": null,
+   "seconds": null,
+   "status": "invalid",
+   "value": "12020-01-05"
+  },
+  {
+   "formats": [
+    "%d/%m/%Y"
+   ],
+   "parts": null,
+   "seconds": null,
+   "status": "invalid",
+   "value": "-0001-01-01"
+  },
+  {
+   "formats": [
+    "%d/%m/%Y"
+   ],
+   "parts": null,
+   "seconds": null,
+   "status": "invalid",
+   "value": "0000-01-01"
+  },
+  {
+   "formats": [
+    "%d/%m/%Y"
+   ],
+   "parts": {
+    "day": 1.0,
+    "dayofweek": 0.0,
+    "epoch_days": -719162.0,
+    "hour": 0.0,
+    "month": 1.0,
+    "year": 1.0
+   },
+   "seconds": -62135596800.0,
+   "status": "valid",
+   "value": "0001-01-01"
+  },
+  {
+   "formats": [
+    "%d/%m/%Y"
+   ],
+   "parts": {
+    "day": 31.0,
+    "dayofweek": 4.0,
+    "epoch_days": 2932896.999988426,
+    "hour": 23.99972222222222,
+    "month": 12.0,
+    "year": 9999.0
+   },
+   "seconds": 253402300799.0,
+   "status": "valid",
+   "value": "9999-12-31 23:59:59"
+  },
+  {
+   "formats": [
+    "%d/%m/%Y"
+   ],
+   "parts": null,
+   "seconds": null,
+   "status": "invalid",
+   "value": "9999-12-31T23:59:59.999999"
+  },
+  {
+   "formats": [
+    "%d/%m/%Y"
+   ],
+   "parts": null,
+   "seconds": null,
+   "status": "invalid",
+   "value": "2024-02-30"
+  },
+  {
+   "formats": [
+    "%d/%m/%Y"
+   ],
+   "parts": null,
+   "seconds": null,
+   "status": "invalid",
+   "value": "1900-02-29"
+  },
+  {
+   "formats": [
+    "%d/%m/%Y"
+   ],
+   "parts": null,
+   "seconds": null,
+   "status": "invalid",
+   "value": "2024-13-01"
+  },
+  {
+   "formats": [
+    "%d/%m/%Y"
+   ],
+   "parts": null,
+   "seconds": null,
+   "status": "invalid",
+   "value": "2024-01-15T24:00"
+  },
+  {
+   "formats": [
+    "%d/%m/%Y"
+   ],
+   "parts": null,
+   "seconds": null,
+   "status": "invalid",
+   "value": "2024-01-15 10:60"
+  },
+  {
+   "formats": [
+    "%d/%m/%Y"
+   ],
+   "parts": null,
+   "seconds": null,
+   "status": "invalid",
+   "value": "2024-01-15 10:30:60"
+  },
+  {
+   "formats": [
+    "%d/%m/%Y"
+   ],
+   "parts": null,
+   "seconds": null,
+   "status": "invalid",
+   "value": "N/A"
+  },
+  {
+   "formats": [
+    "%d/%m/%Y"
+   ],
+   "parts": null,
+   "seconds": null,
+   "status": "invalid",
+   "value": "unknown"
+  },
+  {
+   "formats": [
+    "%d/%m/%Y"
+   ],
+   "parts": null,
+   "seconds": null,
+   "status": "invalid",
+   "value": "15.01.24"
+  },
+  {
+   "formats": [
+    "%d/%m/%Y"
+   ],
+   "parts": null,
+   "seconds": null,
+   "status": "invalid",
+   "value": "Jan 15 2024"
+  },
+  {
+   "formats": [
+    "%d/%m/%Y"
+   ],
+   "parts": {
+    "day": 31.0,
+    "dayofweek": 2.0,
+    "epoch_days": -5.787037037037037e-06,
+    "hour": 23.999861111111112,
+    "month": 12.0,
+    "year": 1969.0
+   },
+   "seconds": -0.5,
+   "status": "valid",
+   "value": "1969-12-31 23:59:59.5"
+  },
+  {
+   "formats": [
+    "%d/%m/%Y"
+   ],
+   "parts": {
+    "day": 31.0,
+    "dayofweek": 2.0,
+    "epoch_days": -1.1574074074074074e-11,
+    "hour": 23.999999999722224,
+    "month": 12.0,
+    "year": 1969.0
+   },
+   "seconds": -1e-06,
+   "status": "valid",
+   "value": "1969-12-31T23:59:59.999999"
+  },
+  {
+   "formats": [
+    "%d/%m/%Y"
+   ],
+   "parts": {
+    "day": 1.0,
+    "dayofweek": 0.0,
+    "epoch_days": -25566.99999999999,
+    "hour": 2.6490953233506944e-10,
+    "month": 1.0,
+    "year": 1900.0
+   },
+   "seconds": -2208988799.999999,
+   "status": "valid",
+   "value": "1900-01-01 00:00:00.000001"
+  },
+  {
+   "formats": [
+    "%d/%m/%Y"
+   ],
+   "parts": null,
+   "seconds": null,
+   "status": "invalid",
+   "value": 1705312800
+  },
+  {
+   "formats": [
+    "%d/%m/%Y"
+   ],
+   "parts": null,
+   "seconds": null,
+   "status": "invalid",
+   "value": 1.5
+  },
+  {
+   "formats": [
+    "%d/%m/%Y"
+   ],
+   "parts": null,
+   "seconds": null,
+   "status": "invalid",
+   "value": true
+  },
+  {
+   "formats": [
+    "%d/%m/%Y"
+   ],
+   "parts": null,
+   "seconds": null,
+   "status": "invalid",
+   "value": false
+  },
+  {
+   "formats": [
+    "%d/%m/%Y"
+   ],
+   "parts": null,
+   "seconds": null,
+   "status": "missing",
+   "value": null
+  },
+  {
+   "absent": true,
+   "formats": [
+    "%d/%m/%Y"
+   ],
+   "parts": null,
+   "seconds": null,
+   "status": "absent"
+  },
+  {
+   "formats": [
+    "%Y-%m-%d %H:%M"
+   ],
+   "parts": {
+    "day": 15.0,
+    "dayofweek": 0.0,
+    "epoch_days": 19737.0,
+    "hour": 0.0,
+    "month": 1.0,
+    "year": 2024.0
+   },
+   "seconds": 1705276800.0,
+   "status": "valid",
+   "value": "2024-01-15"
+  },
+  {
+   "formats": [
+    "%Y-%m-%d %H:%M"
+   ],
+   "parts": null,
+   "seconds": null,
+   "status": "invalid",
+   "value": "2024-1-5"
+  },
+  {
+   "formats": [
+    "%Y-%m-%d %H:%M"
+   ],
+   "parts": {
+    "day": 15.0,
+    "dayofweek": 0.0,
+    "epoch_days": 19737.4375,
+    "hour": 10.5,
+    "month": 1.0,
+    "year": 2024.0
+   },
+   "seconds": 1705314600.0,
+   "status": "valid",
+   "value": "2024-01-15 10:30:00"
+  },
+  {
+   "formats": [
+    "%Y-%m-%d %H:%M"
+   ],
+   "parts": {
+    "day": 15.0,
+    "dayofweek": 0.0,
+    "epoch_days": 19737.4375,
+    "hour": 10.5,
+    "month": 1.0,
+    "year": 2024.0
+   },
+   "seconds": 1705314600.0,
+   "status": "valid",
+   "value": "2024-01-15T10:30:00"
+  },
+  {
+   "formats": [
+    "%Y-%m-%d %H:%M"
+   ],
+   "parts": {
+    "day": 15.0,
+    "dayofweek": 0.0,
+    "epoch_days": 19737.4375,
+    "hour": 10.5,
+    "month": 1.0,
+    "year": 2024.0
+   },
+   "seconds": 1705314600.0,
+   "status": "valid",
+   "value": "2024-01-15 10:30"
+  },
+  {
+   "formats": [
+    "%Y-%m-%d %H:%M"
+   ],
+   "parts": {
+    "day": 15.0,
+    "dayofweek": 0.0,
+    "epoch_days": 19737.4375,
+    "hour": 10.5,
+    "month": 1.0,
+    "year": 2024.0
+   },
+   "seconds": 1705314600.0,
+   "status": "valid",
+   "value": "2024-01-15T10:30"
+  },
+  {
+   "formats": [
+    "%Y-%m-%d %H:%M"
+   ],
+   "parts": null,
+   "seconds": null,
+   "status": "invalid",
+   "value": "2024/01/15"
+  },
+  {
+   "formats": [
+    "%Y-%m-%d %H:%M"
+   ],
+   "parts": null,
+   "seconds": null,
+   "status": "invalid",
+   "value": "2024/1/5 7:05:09"
+  },
+  {
+   "formats": [
+    "%Y-%m-%d %H:%M"
+   ],
+   "parts": null,
+   "seconds": null,
+   "status": "invalid",
+   "value": "01/15/2024"
+  },
+  {
+   "formats": [
+    "%Y-%m-%d %H:%M"
+   ],
+   "parts": null,
+   "seconds": null,
+   "status": "invalid",
+   "value": "1/5/2024 7:05"
+  },
+  {
+   "formats": [
+    "%Y-%m-%d %H:%M"
+   ],
+   "parts": null,
+   "seconds": null,
+   "status": "invalid",
+   "value": "01/15/2024 10:30:00"
+  },
+  {
+   "formats": [
+    "%Y-%m-%d %H:%M"
+   ],
+   "parts": null,
+   "seconds": null,
+   "status": "invalid",
+   "value": "15/01/2024"
+  },
+  {
+   "formats": [
+    "%Y-%m-%d %H:%M"
+   ],
+   "parts": null,
+   "seconds": null,
+   "status": "invalid",
+   "value": "15/01/2024 10:30"
+  },
+  {
+   "formats": [
+    "%Y-%m-%d %H:%M"
+   ],
+   "parts": null,
+   "seconds": null,
+   "status": "invalid",
+   "value": "15.01.2024"
+  },
+  {
+   "formats": [
+    "%Y-%m-%d %H:%M"
+   ],
+   "parts": null,
+   "seconds": null,
+   "status": "invalid",
+   "value": "15-01-2024"
+  },
+  {
+   "formats": [
+    "%Y-%m-%d %H:%M"
+   ],
+   "parts": null,
+   "seconds": null,
+   "status": "invalid",
+   "value": "01-15-2024"
+  },
+  {
+   "formats": [
+    "%Y-%m-%d %H:%M"
+   ],
+   "parts": {
+    "day": 15.0,
+    "dayofweek": 0.0,
+    "epoch_days": 19737.43750578704,
+    "hour": 10.50013888888889,
+    "month": 1.0,
+    "year": 2024.0
+   },
+   "seconds": 1705314600.5,
+   "status": "valid",
+   "value": "2024-01-15 10:30:00.5"
+  },
+  {
+   "formats": [
+    "%Y-%m-%d %H:%M"
+   ],
+   "parts": {
+    "day": 15.0,
+    "dayofweek": 0.0,
+    "epoch_days": 19737.43750142889,
+    "hour": 10.50003429333369,
+    "month": 1.0,
+    "year": 2024.0
+   },
+   "seconds": 1705314600.123456,
+   "status": "valid",
+   "value": "2024-01-15T10:30:00.123456"
+  },
+  {
+   "formats": [
+    "%Y-%m-%d %H:%M"
+   ],
+   "parts": {
+    "day": 15.0,
+    "dayofweek": 0.0,
+    "epoch_days": 19737.43750142889,
+    "hour": 10.50003429333369,
+    "month": 1.0,
+    "year": 2024.0
+   },
+   "seconds": 1705314600.123456,
+   "status": "valid",
+   "value": "2024-01-15 10:30:00.1234567"
+  },
+  {
+   "formats": [
+    "%Y-%m-%d %H:%M"
+   ],
+   "parts": null,
+   "seconds": null,
+   "status": "invalid",
+   "value": "2024-01-15t10:30:00"
+  },
+  {
+   "formats": [
+    "%Y-%m-%d %H:%M"
+   ],
+   "parts": null,
+   "seconds": null,
+   "status": "invalid",
+   "value": "2024-01-15  10:30:00"
+  },
+  {
+   "formats": [
+    "%Y-%m-%d %H:%M"
+   ],
+   "parts": null,
+   "seconds": null,
+   "status": "invalid",
+   "value": "2024-01-15\t10:30:00"
+  },
+  {
+   "formats": [
+    "%Y-%m-%d %H:%M"
+   ],
+   "parts": {
+    "day": 15.0,
+    "dayofweek": 0.0,
+    "epoch_days": 19737.0,
+    "hour": 0.0,
+    "month": 1.0,
+    "year": 2024.0
+   },
+   "seconds": 1705276800.0,
+   "status": "valid",
+   "value": " 2024-01-15 "
+  },
+  {
+   "formats": [
+    "%Y-%m-%d %H:%M"
+   ],
+   "parts": {
+    "day": 15.0,
+    "dayofweek": 0.0,
+    "epoch_days": 19737.0,
+    "hour": 0.0,
+    "month": 1.0,
+    "year": 2024.0
+   },
+   "seconds": 1705276800.0,
+   "status": "valid",
+   "value": "\u00a02024-01-15\u3000"
+  },
+  {
+   "formats": [
+    "%Y-%m-%d %H:%M"
+   ],
+   "parts": {
+    "day": 15.0,
+    "dayofweek": 0.0,
+    "epoch_days": 19737.4375,
+    "hour": 10.5,
+    "month": 1.0,
+    "year": 2024.0
+   },
+   "seconds": 1705314600.0,
+   "status": "valid",
+   "value": "\u20282024-01-15 10:30\u0085"
+  },
+  {
+   "formats": [
+    "%Y-%m-%d %H:%M"
+   ],
+   "parts": null,
+   "seconds": null,
+   "status": "invalid",
+   "value": "2024-01-15\u200310:30:00"
+  },
+  {
+   "formats": [
+    "%Y-%m-%d %H:%M"
+   ],
+   "parts": {
+    "day": 1.0,
+    "dayofweek": 0.0,
+    "epoch_days": 19723.0,
+    "hour": 0.0,
+    "month": 1.0,
+    "year": 2024.0
+   },
+   "seconds": 1704067200.0,
+   "status": "valid",
+   "value": "2024"
+  },
+  {
+   "formats": [
+    "%Y-%m-%d %H:%M"
+   ],
+   "parts": {
+    "day": 1.0,
+    "dayofweek": 0.0,
+    "epoch_days": 19723.0,
+    "hour": 0.0,
+    "month": 1.0,
+    "year": 2024.0
+   },
+   "seconds": 1704067200.0,
+   "status": "valid",
+   "value": "2024-01"
+  },
+  {
+   "formats": [
+    "%Y-%m-%d %H:%M"
+   ],
+   "parts": {
+    "day": 15.0,
+    "dayofweek": 0.0,
+    "epoch_days": 19737.416666666668,
+    "hour": 10.0,
+    "month": 1.0,
+    "year": 2024.0
+   },
+   "seconds": 1705312800.0,
+   "status": "valid",
+   "value": "2024-01-15T10"
+  },
+  {
+   "formats": [
+    "%Y-%m-%d %H:%M"
+   ],
+   "parts": {
+    "day": 15.0,
+    "dayofweek": 0.0,
+    "epoch_days": 19737.437502893517,
+    "hour": 10.500069444444444,
+    "month": 1.0,
+    "year": 2024.0
+   },
+   "seconds": 1705314600.25,
+   "status": "valid",
+   "value": "2024-01-15T10:30:00.25"
+  },
+  {
+   "formats": [
+    "%Y-%m-%d %H:%M"
+   ],
+   "parts": {
+    "day": 15.0,
+    "dayofweek": 0.0,
+    "epoch_days": 19737.4375,
+    "hour": 10.5,
+    "month": 1.0,
+    "year": 2024.0
+   },
+   "seconds": 1705314600.0,
+   "status": "valid",
+   "value": "2024-01-15T10:30:00Z"
+  },
+  {
+   "formats": [
+    "%Y-%m-%d %H:%M"
+   ],
+   "parts": {
+    "day": 15.0,
+    "dayofweek": 0.0,
+    "epoch_days": 19737.4375,
+    "hour": 10.5,
+    "month": 1.0,
+    "year": 2024.0
+   },
+   "seconds": 1705314600.0,
+   "status": "valid",
+   "value": "2024-01-15 10:30Z"
+  },
+  {
+   "formats": [
+    "%Y-%m-%d %H:%M"
+   ],
+   "parts": {
+    "day": 15.0,
+    "dayofweek": 0.0,
+    "epoch_days": 19737.4375,
+    "hour": 10.5,
+    "month": 1.0,
+    "year": 2024.0
+   },
+   "seconds": 1705314600.0,
+   "status": "valid",
+   "value": "2024-01-15T10:30:00+00:00"
+  },
+  {
+   "formats": [
+    "%Y-%m-%d %H:%M"
+   ],
+   "parts": {
+    "day": 15.0,
+    "dayofweek": 0.0,
+    "epoch_days": 19737.4375,
+    "hour": 10.5,
+    "month": 1.0,
+    "year": 2024.0
+   },
+   "seconds": 1705314600.0,
+   "status": "valid",
+   "value": "2024-01-15T10:30:00+0000"
+  },
+  {
+   "formats": [
+    "%Y-%m-%d %H:%M"
+   ],
+   "parts": {
+    "day": 15.0,
+    "dayofweek": 0.0,
+    "epoch_days": 19737.4375,
+    "hour": 10.5,
+    "month": 1.0,
+    "year": 2024.0
+   },
+   "seconds": 1705314600.0,
+   "status": "valid",
+   "value": "2024-01-15 10:30:00+00"
+  },
+  {
+   "formats": [
+    "%Y-%m-%d %H:%M"
+   ],
+   "parts": {
+    "day": 15.0,
+    "dayofweek": 0.0,
+    "epoch_days": 19737.4375,
+    "hour": 10.5,
+    "month": 1.0,
+    "year": 2024.0
+   },
+   "seconds": 1705314600.0,
+   "status": "valid",
+   "value": "2024-01-15T10:30:00-00:00"
+  },
+  {
+   "formats": [
+    "%Y-%m-%d %H:%M"
+   ],
+   "parts": {
+    "day": 15.0,
+    "dayofweek": 0.0,
+    "epoch_days": 19737.416666666668,
+    "hour": 10.0,
+    "month": 1.0,
+    "year": 2024.0
+   },
+   "seconds": 1705312800.0,
+   "status": "valid",
+   "value": "2024-01-15T10+00"
+  },
+  {
+   "formats": [
+    "%Y-%m-%d %H:%M"
+   ],
+   "parts": null,
+   "seconds": null,
+   "status": "invalid",
+   "value": "2024-01-15T10:30:00 +00:00"
+  },
+  {
+   "formats": [
+    "%Y-%m-%d %H:%M"
+   ],
+   "parts": null,
+   "seconds": null,
+   "status": "offset",
+   "value": "2024-01-15T10:30:00+05:30"
+  },
+  {
+   "formats": [
+    "%Y-%m-%d %H:%M"
+   ],
+   "parts": null,
+   "seconds": null,
+   "status": "offset",
+   "value": "2024-01-15T10:30:00+0530"
+  },
+  {
+   "formats": [
+    "%Y-%m-%d %H:%M"
+   ],
+   "parts": null,
+   "seconds": null,
+   "status": "offset",
+   "value": "2024-01-15 10:30:00 +05:30"
+  },
+  {
+   "formats": [
+    "%Y-%m-%d %H:%M"
+   ],
+   "parts": null,
+   "seconds": null,
+   "status": "offset",
+   "value": "2024-01-15T10+05:00"
+  },
+  {
+   "formats": [
+    "%Y-%m-%d %H:%M"
+   ],
+   "parts": null,
+   "seconds": null,
+   "status": "offset",
+   "value": "2024-01-15T10+05"
+  },
+  {
+   "formats": [
+    "%Y-%m-%d %H:%M"
+   ],
+   "parts": null,
+   "seconds": null,
+   "status": "offset",
+   "value": "2024-01-15 10:30:00-08"
+  },
+  {
+   "formats": [
+    "%Y-%m-%d %H:%M"
+   ],
+   "parts": null,
+   "seconds": null,
+   "status": "offset",
+   "value": "2024-01-15 10:30:00 -0500"
+  },
+  {
+   "formats": [
+    "%Y-%m-%d %H:%M"
+   ],
+   "parts": null,
+   "seconds": null,
+   "status": "offset",
+   "value": "2024-01-15T10:30:00.5-03:00"
+  },
+  {
+   "formats": [
+    "%Y-%m-%d %H:%M"
+   ],
+   "parts": null,
+   "seconds": null,
+   "status": "offset",
+   "value": "2024-01-15T10:30:00+00:30"
+  },
+  {
+   "formats": [
+    "%Y-%m-%d %H:%M"
+   ],
+   "parts": null,
+   "seconds": null,
+   "status": "offset",
+   "value": "2024-01-15T10:30:00\t+01:00"
+  },
+  {
+   "formats": [
+    "%Y-%m-%d %H:%M"
+   ],
+   "parts": null,
+   "seconds": null,
+   "status": "missing",
+   "value": ""
+  },
+  {
+   "formats": [
+    "%Y-%m-%d %H:%M"
+   ],
+   "parts": null,
+   "seconds": null,
+   "status": "missing",
+   "value": "   "
+  },
+  {
+   "formats": [
+    "%Y-%m-%d %H:%M"
+   ],
+   "parts": null,
+   "seconds": null,
+   "status": "missing",
+   "value": "NaT"
+  },
+  {
+   "formats": [
+    "%Y-%m-%d %H:%M"
+   ],
+   "parts": null,
+   "seconds": null,
+   "status": "missing",
+   "value": "nan"
+  },
+  {
+   "formats": [
+    "%Y-%m-%d %H:%M"
+   ],
+   "parts": null,
+   "seconds": null,
+   "status": "missing",
+   "value": "None"
+  },
+  {
+   "formats": [
+    "%Y-%m-%d %H:%M"
+   ],
+   "parts": null,
+   "seconds": null,
+   "status": "missing",
+   "value": "NULL"
+  },
+  {
+   "formats": [
+    "%Y-%m-%d %H:%M"
+   ],
+   "parts": null,
+   "seconds": null,
+   "status": "missing",
+   "value": " null "
+  },
+  {
+   "formats": [
+    "%Y-%m-%d %H:%M"
+   ],
+   "parts": null,
+   "seconds": null,
+   "status": "missing",
+   "value": "\u00a0NaN\u2003"
+  },
+  {
+   "formats": [
+    "%Y-%m-%d %H:%M"
+   ],
+   "parts": null,
+   "seconds": null,
+   "status": "invalid",
+   "value": "\uff12\uff10\uff12\uff14-\uff10\uff11-\uff11\uff15"
+  },
+  {
+   "formats": [
+    "%Y-%m-%d %H:%M"
+   ],
+   "parts": null,
+   "seconds": null,
+   "status": "invalid",
+   "value": "\u0662\u0660\u0662\u0664-\u0660\u0661-\u0661\u0665"
+  },
+  {
+   "formats": [
+    "%Y-%m-%d %H:%M"
+   ],
+   "parts": null,
+   "seconds": null,
+   "status": "invalid",
+   "value": "now"
+  },
+  {
+   "formats": [
+    "%Y-%m-%d %H:%M"
+   ],
+   "parts": null,
+   "seconds": null,
+   "status": "invalid",
+   "value": "Today"
+  },
+  {
+   "formats": [
+    "%Y-%m-%d %H:%M"
+   ],
+   "parts": null,
+   "seconds": null,
+   "status": "invalid",
+   "value": " NOW "
+  },
+  {
+   "formats": [
+    "%Y-%m-%d %H:%M"
+   ],
+   "parts": null,
+   "seconds": null,
+   "status": "invalid",
+   "value": "20240115"
+  },
+  {
+   "formats": [
+    "%Y-%m-%d %H:%M"
+   ],
+   "parts": null,
+   "seconds": null,
+   "status": "invalid",
+   "value": "12020-01-05"
+  },
+  {
+   "formats": [
+    "%Y-%m-%d %H:%M"
+   ],
+   "parts": null,
+   "seconds": null,
+   "status": "invalid",
+   "value": "-0001-01-01"
+  },
+  {
+   "formats": [
+    "%Y-%m-%d %H:%M"
+   ],
+   "parts": null,
+   "seconds": null,
+   "status": "invalid",
+   "value": "0000-01-01"
+  },
+  {
+   "formats": [
+    "%Y-%m-%d %H:%M"
+   ],
+   "parts": {
+    "day": 1.0,
+    "dayofweek": 0.0,
+    "epoch_days": -719162.0,
+    "hour": 0.0,
+    "month": 1.0,
+    "year": 1.0
+   },
+   "seconds": -62135596800.0,
+   "status": "valid",
+   "value": "0001-01-01"
+  },
+  {
+   "formats": [
+    "%Y-%m-%d %H:%M"
+   ],
+   "parts": {
+    "day": 31.0,
+    "dayofweek": 4.0,
+    "epoch_days": 2932896.999988426,
+    "hour": 23.99972222222222,
+    "month": 12.0,
+    "year": 9999.0
+   },
+   "seconds": 253402300799.0,
+   "status": "valid",
+   "value": "9999-12-31 23:59:59"
+  },
+  {
+   "formats": [
+    "%Y-%m-%d %H:%M"
+   ],
+   "parts": null,
+   "seconds": null,
+   "status": "invalid",
+   "value": "9999-12-31T23:59:59.999999"
+  },
+  {
+   "formats": [
+    "%Y-%m-%d %H:%M"
+   ],
+   "parts": null,
+   "seconds": null,
+   "status": "invalid",
+   "value": "2024-02-30"
+  },
+  {
+   "formats": [
+    "%Y-%m-%d %H:%M"
+   ],
+   "parts": null,
+   "seconds": null,
+   "status": "invalid",
+   "value": "1900-02-29"
+  },
+  {
+   "formats": [
+    "%Y-%m-%d %H:%M"
+   ],
+   "parts": null,
+   "seconds": null,
+   "status": "invalid",
+   "value": "2024-13-01"
+  },
+  {
+   "formats": [
+    "%Y-%m-%d %H:%M"
+   ],
+   "parts": null,
+   "seconds": null,
+   "status": "invalid",
+   "value": "2024-01-15T24:00"
+  },
+  {
+   "formats": [
+    "%Y-%m-%d %H:%M"
+   ],
+   "parts": null,
+   "seconds": null,
+   "status": "invalid",
+   "value": "2024-01-15 10:60"
+  },
+  {
+   "formats": [
+    "%Y-%m-%d %H:%M"
+   ],
+   "parts": null,
+   "seconds": null,
+   "status": "invalid",
+   "value": "2024-01-15 10:30:60"
+  },
+  {
+   "formats": [
+    "%Y-%m-%d %H:%M"
+   ],
+   "parts": null,
+   "seconds": null,
+   "status": "invalid",
+   "value": "N/A"
+  },
+  {
+   "formats": [
+    "%Y-%m-%d %H:%M"
+   ],
+   "parts": null,
+   "seconds": null,
+   "status": "invalid",
+   "value": "unknown"
+  },
+  {
+   "formats": [
+    "%Y-%m-%d %H:%M"
+   ],
+   "parts": null,
+   "seconds": null,
+   "status": "invalid",
+   "value": "15.01.24"
+  },
+  {
+   "formats": [
+    "%Y-%m-%d %H:%M"
+   ],
+   "parts": null,
+   "seconds": null,
+   "status": "invalid",
+   "value": "Jan 15 2024"
+  },
+  {
+   "formats": [
+    "%Y-%m-%d %H:%M"
+   ],
+   "parts": {
+    "day": 31.0,
+    "dayofweek": 2.0,
+    "epoch_days": -5.787037037037037e-06,
+    "hour": 23.999861111111112,
+    "month": 12.0,
+    "year": 1969.0
+   },
+   "seconds": -0.5,
+   "status": "valid",
+   "value": "1969-12-31 23:59:59.5"
+  },
+  {
+   "formats": [
+    "%Y-%m-%d %H:%M"
+   ],
+   "parts": {
+    "day": 31.0,
+    "dayofweek": 2.0,
+    "epoch_days": -1.1574074074074074e-11,
+    "hour": 23.999999999722224,
+    "month": 12.0,
+    "year": 1969.0
+   },
+   "seconds": -1e-06,
+   "status": "valid",
+   "value": "1969-12-31T23:59:59.999999"
+  },
+  {
+   "formats": [
+    "%Y-%m-%d %H:%M"
+   ],
+   "parts": {
+    "day": 1.0,
+    "dayofweek": 0.0,
+    "epoch_days": -25566.99999999999,
+    "hour": 2.6490953233506944e-10,
+    "month": 1.0,
+    "year": 1900.0
+   },
+   "seconds": -2208988799.999999,
+   "status": "valid",
+   "value": "1900-01-01 00:00:00.000001"
+  },
+  {
+   "formats": [
+    "%Y-%m-%d %H:%M"
+   ],
+   "parts": null,
+   "seconds": null,
+   "status": "invalid",
+   "value": 1705312800
+  },
+  {
+   "formats": [
+    "%Y-%m-%d %H:%M"
+   ],
+   "parts": null,
+   "seconds": null,
+   "status": "invalid",
+   "value": 1.5
+  },
+  {
+   "formats": [
+    "%Y-%m-%d %H:%M"
+   ],
+   "parts": null,
+   "seconds": null,
+   "status": "invalid",
+   "value": true
+  },
+  {
+   "formats": [
+    "%Y-%m-%d %H:%M"
+   ],
+   "parts": null,
+   "seconds": null,
+   "status": "invalid",
+   "value": false
+  },
+  {
+   "formats": [
+    "%Y-%m-%d %H:%M"
+   ],
+   "parts": null,
+   "seconds": null,
+   "status": "missing",
+   "value": null
+  },
+  {
+   "absent": true,
+   "formats": [
+    "%Y-%m-%d %H:%M"
+   ],
+   "parts": null,
+   "seconds": null,
+   "status": "absent"
+  }
+ ],
+ "formats": [
+  "%Y-%m-%d",
+  "%Y-%m-%d %H:%M:%S",
+  "%Y-%m-%dT%H:%M:%S",
+  "%Y-%m-%d %H:%M",
+  "%Y-%m-%dT%H:%M",
+  "%Y/%m/%d",
+  "%Y/%m/%d %H:%M:%S",
+  "%m/%d/%Y",
+  "%m/%d/%Y %H:%M",
+  "%m/%d/%Y %H:%M:%S",
+  "%d/%m/%Y",
+  "%d/%m/%Y %H:%M",
+  "%d.%m.%Y",
+  "%d-%m-%Y",
+  "%m-%d-%Y",
+  "%Y-%m-%d %H:%M:%S.%f",
+  "%Y-%m-%dT%H:%M:%S.%f"
+ ],
+ "parser": "tfp-datetime/1",
+ "parts": [
+  "epoch_days",
+  "year",
+  "month",
+  "day",
+  "dayofweek",
+  "hour"
+ ],
+ "schema": "tfp-datetime-vectors/1",
+ "statuses": {
+  "absent": "request error: the column is absent",
+  "invalid": "every part missing (training refuses legacy-readable values)",
+  "missing": "every part missing",
+  "offset": "DATETIME_TIMEZONE_UNSUPPORTED: request error at serving, refusal before training",
+  "valid": "parts from seconds"
+ },
+ "synthetic": true
+}

@@ -1,0 +1,58 @@
+{
+ "classes": [
+  {
+   "canonical": "cat",
+   "index": 0,
+   "label": {
+    "type": "string",
+    "value": "cat"
+   }
+  },
+  {
+   "canonical": "dog",
+   "index": 1,
+   "label": {
+    "type": "string",
+    "value": "dog"
+   }
+  },
+  {
+   "canonical": "fish",
+   "index": 2,
+   "label": {
+    "type": "string",
+    "value": "fish"
+   }
+  }
+ ],
+ "effective_inputs": [
+  {
+   "kind": "numeric",
+   "name": "size"
+  },
+  {
+   "kind": "categorical",
+   "name": "color"
+  },
+  {
+   "formats": [],
+   "kind": "datetime",
+   "name": "seen",
+   "parts": [
+    "epoch_days",
+    "year",
+    "month",
+    "day",
+    "dayofweek",
+    "hour"
+   ]
+  }
+ ],
+ "input_columns": [
+  "size",
+  "color",
+  "seen"
+ ],
+ "output_kind": "class_label",
+ "task": "multiclass"
+}

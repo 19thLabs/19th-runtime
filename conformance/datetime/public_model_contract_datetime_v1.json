@@ -1,0 +1,747 @@
+{
+ "class_label": [
+  "yes",
+  "yes",
+  "no",
+  "no",
+  "no",
+  "no",
+  "no",
+  "yes",
+  "no",
+  "yes",
+  "no",
+  "no"
+ ],
+ "datetime_status": [
+  "valid",
+  "valid",
+  "missing",
+  "invalid",
+  "invalid",
+  "invalid",
+  "valid",
+  "valid",
+  "invalid",
+  "valid",
+  "invalid",
+  "valid"
+ ],
+ "event_probability": [
+  0.6569696664810181,
+  0.5116633176803589,
+  0.4452018737792969,
+  0.3053322732448578,
+  0.3053322732448578,
+  0.3053322732448578,
+  0.45039862394332886,
+  0.6434078216552734,
+  0.3053322732448578,
+  0.5295702219009399,
+  0.3053322732448578,
+  0.24393132328987122
+ ],
+ "header": {
+  "arrays": {
+   "counts": {
+    "dtype": "i32",
+    "nbytes": 32,
+    "offset": 128,
+    "shape": [
+     8
+    ]
+   },
+   "head.bias": {
+    "dtype": "f32",
+    "nbytes": 8,
+    "offset": 704,
+    "shape": [
+     2
+    ]
+   },
+   "head.weight": {
+    "dtype": "i8",
+    "nbytes": 8,
+    "offset": 576,
+    "scale": {
+     "dtype": "f32",
+     "nbytes": 8,
+     "offset": 640,
+     "shape": [
+      2
+     ]
+    },
+    "shape": [
+     2,
+     4
+    ]
+   },
+   "hidden0.bias": {
+    "dtype": "f32",
+    "nbytes": 16,
+    "offset": 512,
+    "shape": [
+     4
+    ]
+   },
+   "hidden0.weight": {
+    "dtype": "i8",
+    "nbytes": 64,
+    "offset": 384,
+    "scale": {
+     "dtype": "f32",
+     "nbytes": 16,
+     "offset": 448,
+     "shape": [
+      4
+     ]
+    },
+    "shape": [
+     4,
+     16
+    ]
+   },
+   "knots": {
+    "dtype": "f32",
+    "nbytes": 96,
+    "offset": 0,
+    "shape": [
+     8,
+     3
+    ]
+   },
+   "spline": {
+    "dtype": "f32",
+    "nbytes": 192,
+    "offset": 192,
+    "shape": [
+     8,
+     3,
+     2
+    ]
+   }
+  },
+  "data_bytes": 768,
+  "data_crc32": 1895595144,
+  "format": "tfpb-v1",
+  "manifest": {
+   "classes": [
+    "no",
+    "yes"
+   ],
+   "columns": [
+    {
+     "kind": "numeric",
+     "name": "reading"
+    },
+    {
+     "formats": [
+      "%Y-%m-%d"
+     ],
+     "kind": "datetime",
+     "name": "signup",
+     "parts": [
+      "epoch_days",
+      "year",
+      "month",
+      "day",
+      "dayofweek",
+      "hour"
+     ]
+    }
+   ],
+   "format": "tfp-model-v3",
+   "impute": {
+    "indicators": [
+     0
+    ],
+    "median": [
+     0.5,
+     19737.0,
+     2024.0,
+     6.0,
+     15.0,
+     3.0,
+     12.0
+    ],
+    "numeric": [
+     0,
+     1,
+     2,
+     3,
+     4,
+     5,
+     6
+    ]
+   },
+   "networks": {
+    "count": 1
+   },
+   "point": "mean",
+   "quantiles_trained": true,
+   "serving": {
+    "classes": [
+     {
+      "canonical": "no",
+      "index": 0,
+      "label": {
+       "type": "string",
+       "value": "no"
+      }
+     },
+     {
+      "canonical": "yes",
+      "index": 1,
+      "label": {
+       "type": "string",
+       "value": "yes"
+      }
+     }
+    ],
+    "input_columns": [
+     "reading",
+     "signup"
+    ],
+    "output_kind": "event_probability",
+    "positive_class_index": 1,
+    "preprocessing": {
+     "columns": [
+      {
+       "absent": "error",
+       "accepted_types": [
+        "string",
+        "number",
+        "boolean"
+       ],
+       "invalid": "as_missing",
+       "name": "reading",
+       "null": "as_missing"
+      },
+      {
+       "absent": "error",
+       "accepted_types": [
+        "string"
+       ],
+       "datetime_parser": "tfp-datetime/1",
+       "invalid": "as_missing",
+       "name": "signup",
+       "null": "as_missing",
+       "numeric_offset": "error"
+      }
+     ],
+     "extra_columns": "ignore",
+     "schema": "tfp-preprocess/1"
+    },
+    "runtime_api": "tfp-runtime-0.7",
+    "schema": "tfp-serving/2",
+    "task": "binary"
+   },
+   "student": {
+    "coded": [],
+    "continuous": [
+     0,
+     1,
+     2,
+     3,
+     4,
+     5,
+     6,
+     7
+    ],
+    "depth": 1,
+    "n_classes": 2,
+    "q9_levels": [
+     0.1,
+     0.2,
+     0.30000000000000004,
+     0.4,
+     0.5,
+     0.6000000000000001,
+     0.7000000000000001,
+     0.8,
+     0.9
+    ],
+    "target_mean": 0.0,
+    "target_scale": 1.0
+   },
+   "target_transform": "none",
+   "task": "binary",
+   "temperature": 1.0
+  },
+  "quantization": {
+   "arrays": [
+    "hidden0.weight",
+    "head.weight"
+   ],
+   "kept": [
+    "counts",
+    "head.bias",
+    "hidden0.bias",
+    "knots",
+    "spline"
+   ],
+   "scheme": "int8-symmetric-per-output-row"
+  }
+ },
+ "negative_cases": {
+  "absent_row": {
+   "reading": 0.5
+  },
+  "mutations": [
+   {
+    "id": "datetime_under_serving_1",
+    "ops": [
+     {
+      "op": "set",
+      "path": [
+       "manifest",
+       "serving",
+       "schema"
+      ],
+      "value": "tfp-serving/1"
+     },
+     {
+      "op": "set",
+      "path": [
+       "manifest",
+       "serving",
+       "runtime_api"
+      ],
+      "value": "tfp-runtime-0.6"
+     }
+    ],
+    "target": "serving"
+   },
+   {
+    "id": "accepted_types_number",
+    "ops": [
+     {
+      "op": "set",
+      "path": [
+       "manifest",
+       "serving",
+       "preprocessing",
+       "columns",
+       1,
+       "accepted_types"
+      ],
+      "value": [
+       "string",
+       "number"
+      ]
+     }
+    ],
+    "target": "serving"
+   },
+   {
+    "id": "numeric_offset_as_missing",
+    "ops": [
+     {
+      "op": "set",
+      "path": [
+       "manifest",
+       "serving",
+       "preprocessing",
+       "columns",
+       1,
+       "numeric_offset"
+      ],
+      "value": "as_missing"
+     }
+    ],
+    "target": "serving"
+   },
+   {
+    "id": "datetime_parser_absent",
+    "ops": [
+     {
+      "op": "delete",
+      "path": [
+       "manifest",
+       "serving",
+       "preprocessing",
+       "columns",
+       1,
+       "datetime_parser"
+      ]
+     }
+    ],
+    "target": "serving"
+   },
+   {
+    "id": "datetime_parser_v2",
+    "ops": [
+     {
+      "op": "set",
+      "path": [
+       "manifest",
+       "serving",
+       "preprocessing",
+       "columns",
+       1,
+       "datetime_parser"
+      ],
+      "value": "tfp-datetime/2"
+     }
+    ],
+    "target": "serving"
+   },
+   {
+    "id": "datetime_unseen_key",
+    "ops": [
+     {
+      "op": "set",
+      "path": [
+       "manifest",
+       "serving",
+       "preprocessing",
+       "columns",
+       1,
+       "unseen"
+      ],
+      "value": "as_unseen"
+     }
+    ],
+    "target": "serving"
+   },
+   {
+    "id": "format_day_of_year",
+    "ops": [
+     {
+      "op": "set",
+      "path": [
+       "manifest",
+       "columns",
+       1,
+       "formats"
+      ],
+      "value": [
+       "%Y-%j"
+      ]
+     }
+    ],
+    "target": "manifest"
+   },
+   {
+    "id": "two_formats",
+    "ops": [
+     {
+      "op": "set",
+      "path": [
+       "manifest",
+       "columns",
+       1,
+       "formats"
+      ],
+      "value": [
+       "%Y-%m-%d",
+       "%d/%m/%Y"
+      ]
+     }
+    ],
+    "target": "manifest"
+   },
+   {
+    "id": "part_day_of_year",
+    "ops": [
+     {
+      "op": "set",
+      "path": [
+       "manifest",
+       "columns",
+       1,
+       "parts"
+      ],
+      "value": [
+       "epoch_days",
+       "year",
+       "month",
+       "day",
+       "dayofweek",
+       "dayofyear"
+      ]
+     }
+    ],
+    "target": "manifest"
+   },
+   {
+    "id": "column_extra_key",
+    "ops": [
+     {
+      "op": "set",
+      "path": [
+       "manifest",
+       "columns",
+       1,
+       "tz"
+      ],
+      "value": "UTC"
+     }
+    ],
+    "target": "manifest"
+   },
+   {
+    "id": "impute_index_equals_features",
+    "ops": [
+     {
+      "op": "set",
+      "path": [
+       "manifest",
+       "impute",
+       "numeric"
+      ],
+      "value": [
+       0,
+       1,
+       2,
+       3,
+       4,
+       5,
+       7
+      ]
+     }
+    ],
+    "target": "manifest"
+   },
+   {
+    "id": "date_part_coded",
+    "ops": [
+     {
+      "op": "set",
+      "path": [
+       "manifest",
+       "student",
+       "continuous"
+      ],
+      "value": [
+       0,
+       2,
+       3,
+       4,
+       5,
+       6,
+       7
+      ]
+     },
+     {
+      "op": "set",
+      "path": [
+       "manifest",
+       "student",
+       "coded"
+      ],
+      "value": [
+       1
+      ]
+     }
+    ],
+    "target": "manifest"
+   },
+   {
+    "id": "effective_formats_differ",
+    "ops": [
+     {
+      "op": "set",
+      "path": [
+       "effective_inputs",
+       1,
+       "formats"
+      ],
+      "value": [
+       "%d/%m/%Y"
+      ]
+     }
+    ],
+    "target": "request"
+   },
+   {
+    "id": "effective_parts_differ",
+    "ops": [
+     {
+      "op": "set",
+      "path": [
+       "effective_inputs",
+       1,
+       "parts"
+      ],
+      "value": [
+       "epoch_days",
+       "year",
+       "month",
+       "day",
+       "dayofweek"
+      ]
+     }
+    ],
+    "target": "request"
+   }
+  ],
+  "offset_rows": [
+   {
+    "reading": 0.5,
+    "signup": "2024-01-15T10:30:00+05:30"
+   },
+   {
+    "reading": 0.5,
+    "signup": "2024-01-15 10:30:00 -0500"
+   },
+   {
+    "reading": 0.5,
+    "signup": "2024-01-15T10+05"
+   }
+  ]
+ },
+ "parser": "tfp-datetime/1",
+ "probabilities": [
+  [
+   0.34303033351898193,
+   0.6569696664810181
+  ],
+  [
+   0.48833662271499634,
+   0.5116633176803589
+  ],
+  [
+   0.5547981262207031,
+   0.4452018737792969
+  ],
+  [
+   0.6946676969528198,
+   0.3053322732448578
+  ],
+  [
+   0.6946676969528198,
+   0.3053322732448578
+  ],
+  [
+   0.6946676969528198,
+   0.3053322732448578
+  ],
+  [
+   0.5496013760566711,
+   0.45039862394332886
+  ],
+  [
+   0.35659220814704895,
+   0.6434078216552734
+  ],
+  [
+   0.6946676969528198,
+   0.3053322732448578
+  ],
+  [
+   0.47042983770370483,
+   0.5295702219009399
+  ],
+  [
+   0.6946676969528198,
+   0.3053322732448578
+  ],
+  [
+   0.7560687065124512,
+   0.24393132328987122
+  ]
+ ],
+ "request": {
+  "classes": [
+   {
+    "canonical": "no",
+    "index": 0,
+    "label": {
+     "type": "string",
+     "value": "no"
+    }
+   },
+   {
+    "canonical": "yes",
+    "index": 1,
+    "label": {
+     "type": "string",
+     "value": "yes"
+    }
+   }
+  ],
+  "effective_inputs": [
+   {
+    "kind": "numeric",
+    "name": "reading"
+   },
+   {
+    "formats": [
+     "%Y-%m-%d"
+    ],
+    "kind": "datetime",
+    "name": "signup",
+    "parts": [
+     "epoch_days",
+     "year",
+     "month",
+     "day",
+     "dayofweek",
+     "hour"
+    ]
+   }
+  ],
+  "input_columns": [
+   "reading",
+   "signup"
+  ],
+  "output_kind": "event_probability",
+  "positive_class_index": 1,
+  "recipe_version": "oracle-0.5.13@cd1b8e32dc755800b17e429ccda9d163f27fa0f9",
+  "task": "binary"
+ },
+ "rows": [
+  {
+   "reading": 0.25,
+   "signup": "2024-01-15"
+  },
+  {
+   "reading": 1.5,
+   "signup": "2024-01-15 10:30:00"
+  },
+  {
+   "reading": null,
+   "signup": null
+  },
+  {
+   "reading": 0.5,
+   "signup": "not a date"
+  },
+  {
+   "reading": 0.5,
+   "signup": 1705312800
+  },
+  {
+   "reading": 0.5,
+   "signup": true
+  },
+  {
+   "reading": 0.5,
+   "signup": "2024-01-15T10:30:00+00:00"
+  },
+  {
+   "reading": 0.5,
+   "signup": "\u00a02024-01-15\u3000"
+  },
+  {
+   "reading": 0.5,
+   "signup": "today"
+  },
+  {
+   "reading": 2.0,
+   "signup": "0001-01-01"
+  },
+  {
+   "reading": 0.5,
+   "signup": "20240115"
+  },
+  {
+   "reading": 0.75,
+   "signup": "1969-12-31 23:59:59.5"
+  }
+ ],
+ "schema": "tfp-public-fixture/1",
+ "synthetic": true,
+ "tfpb_hex": "54465042010000008c080000c00800007b22666f726d6174223a22746670622d7631222c226d616e6966657374223a7b22666f726d6174223a227466702d6d6f64656c2d7633222c227461736b223a2262696e617279222c22636c6173736573223a5b226e6f222c22796573225d2c227461726765745f7472616e73666f726d223a226e6f6e65222c22706f696e74223a226d65616e222c227175616e74696c65735f747261696e6564223a747275652c22636f6c756d6e73223a5b7b226e616d65223a2272656164696e67222c226b696e64223a226e756d65726963227d2c7b226e616d65223a227369676e7570222c226b696e64223a226461746574696d65222c22666f726d617473223a5b2225592d256d2d2564225d2c227061727473223a5b2265706f63685f64617973222c2279656172222c226d6f6e7468222c22646179222c226461796f667765656b222c22686f7572225d7d5d2c22696d70757465223a7b226e756d65726963223a5b302c312c322c332c342c352c365d2c226d656469616e223a5b302e352c31393733372e302c323032342e302c362e302c31352e302c332e302c31322e305d2c22696e64696361746f7273223a5b305d7d2c2273747564656e74223a7b226e5f636c6173736573223a322c226465707468223a312c22636f6e74696e756f7573223a5b302c312c322c332c342c352c362c375d2c22636f646564223a5b5d2c227461726765745f6d65616e223a302e302c227461726765745f7363616c65223a312e302c2271395f6c6576656c73223a5b302e312c302e322c302e33303030303030303030303030303030342c302e342c302e352c302e363030303030303030303030303030312c302e373030303030303030303030303030312c302e382c302e395d7d2c226e6574776f726b73223a7b22636f756e74223a317d2c2274656d7065726174757265223a312e302c2273657276696e67223a7b22736368656d61223a227466702d73657276696e672f32222c2272756e74696d655f617069223a227466702d72756e74696d652d302e37222c22696e7075745f636f6c756d6e73223a5b2272656164696e67222c227369676e7570225d2c227461736b223a2262696e617279222c226f75747075745f6b696e64223a226576656e745f70726f626162696c697479222c2270726570726f63657373696e67223a7b22736368656d61223a227466702d70726570726f636573732f31222c22636f6c756d6e73223a5b7b226e616d65223a2272656164696e67222c2261636365707465645f7479706573223a5b22737472696e67222c226e756d626572222c22626f6f6c65616e225d2c22616273656e74223a226572726f72222c226e756c6c223a2261735f6d697373696e67222c22696e76616c6964223a2261735f6d697373696e67227d2c7b226e616d65223a227369676e7570222c2261636365707465645f7479706573223a5b22737472696e67225d2c22616273656e74223a226572726f72222c226e756c6c223a2261735f6d697373696e67222c22696e76616c6964223a2261735f6d697373696e67222c226461746574696d655f706172736572223a227466702d6461746574696d652f31222c226e756d657269635f6f6666736574223a226572726f72227d5d2c2265787472615f636f6c756d6e73223a2269676e6f7265227d2c22636c6173736573223a5b7b22696e646578223a302c2263616e6f6e6963616c223a226e6f222c226c6162656c223a7b2274797065223a22737472696e67222c2276616c7565223a226e6f227d7d2c7b22696e646578223a312c2263616e6f6e6963616c223a22796573222c226c6162656c223a7b2274797065223a22737472696e67222c2276616c7565223a22796573227d7d5d2c22706f7369746976655f636c6173735f696e646578223a317d7d2c227175616e74697a6174696f6e223a7b22736368656d65223a22696e74382d73796d6d65747269632d7065722d6f75747075742d726f77222c22617272617973223a5b2268696464656e302e776569676874222c22686561642e776569676874225d2c226b657074223a5b22636f756e7473222c22686561642e62696173222c2268696464656e302e62696173222c226b6e6f7473222c2273706c696e65225d7d2c22617272617973223a7b226b6e6f7473223a7b226474797065223a22663332222c227368617065223a5b382c335d2c226f6666736574223a302c226e6279746573223a39367d2c22636f756e7473223a7b226474797065223a22693332222c227368617065223a5b385d2c226f6666736574223a3132382c226e6279746573223a33327d2c2273706c696e65223a7b226474797065223a22663332222c227368617065223a5b382c332c325d2c226f6666736574223a3139322c226e6279746573223a3139327d2c2268696464656e302e776569676874223a7b226474797065223a226938222c227368617065223a5b342c31365d2c226f6666736574223a3338342c226e6279746573223a36342c227363616c65223a7b226474797065223a22663332222c227368617065223a5b345d2c226f6666736574223a3434382c226e6279746573223a31367d7d2c2268696464656e302e62696173223a7b226474797065223a22663332222c227368617065223a5b345d2c226f6666736574223a3531322c226e6279746573223a31367d2c22686561642e776569676874223a7b226474797065223a226938222c227368617065223a5b322c345d2c226f6666736574223a3537362c226e6279746573223a382c227363616c65223a7b226474797065223a22663332222c227368617065223a5b325d2c226f6666736574223a3634302c226e6279746573223a387d7d2c22686561642e62696173223a7b226474797065223a22663332222c227368617065223a5b325d2c226f6666736574223a3730342c226e6279746573223a387d7d2c22646174615f6279746573223a3736382c22646174615f6372633332223a313839353539353134347d000000000000000000000000000000000000000000000000000000000000000000000000000000000000803f0000004000a08c4600e899460028a0460000fa440080fc4400c0fd440000803f0000c040000040410000803f000070410000f84100000000000040400000c04000000000000040410000c041000000000000803f0000803f00000000000000000000000000000000000000000000000000000000000000000300000003000000030000000300000003000000030000000300000002000000000000000000000000000000000000000000000000000000000000000000000000000000a46ad73eb7c7e83ec381903dcfbdc1be107cf5be8c0f0fbe4630a83e9546fd3e3201533ef8448bbe5cffffbed85c89be2220573e7298fd3e4479a63e106813be251ef6beb340c0be6979993dc8b6e93e102fd63e150591bbe7a1d8befcd3e7be388787bd0837c33e0ed5f43e2ab40a3ee9e3a9bea4effcbe06de4ebe4d2a8d3e39faff3ef771873ec23a5bbe38e5fdbeeabea4be9fbd173e4bbbf63ebcbfbe3efb6da2bd28a1eabe31efd4bea103113cd0d4d93e9adbe63ee8137d3d7f45cb82ad247a60ee8c95016b7311a086dd547e34ba81bc367e52db86a114746afe948df0617922ab83cd477f43c982ae277c60eb8a95036e740f9d85df577fa0694e3b8e674e3b59614e3b61804b3b000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000cdcc4c3dcdccccbd9a99193e000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000007fab2a1c917fd8400000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000d436e83ba069ce3b0000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000cdcccc3dcdcc4cbd0000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000"
+}

@@ -1,0 +1,10 @@
+{
+ "format": "tfp-bundle-v1",
+ "model": {
+  "bytes": 87040,
+  "file": "model.tfpb",
+  "format": "tfpb-v1",
+  "sha256": "a69f2851668fc212b0d0003b3fb0173ac7717ba0c066c3b8f5885dd5d0312e30"
+ },
+ "runtime_api": "tfp-runtime-0.11"
+}

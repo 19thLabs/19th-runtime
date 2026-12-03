@@ -1,0 +1,92 @@
+[
+ {
+  "column": "built",
+  "error": "DATETIME_TIMEZONE_UNSUPPORTED",
+  "id": "offset:built:2024-01-15T10:30:00+05:30",
+  "rows": [
+   {
+    "built": "2024-01-15T10:30:00+05:30",
+    "size": 120.0
+   }
+  ]
+ },
+ {
+  "column": "built",
+  "error": "DATETIME_TIMEZONE_UNSUPPORTED",
+  "id": "offset:built:2024-01-15 10:30:00 -0500",
+  "rows": [
+   {
+    "built": "2024-01-15 10:30:00 -0500",
+    "size": 120.0
+   }
+  ]
+ },
+ {
+  "column": "built",
+  "error": "DATETIME_TIMEZONE_UNSUPPORTED",
+  "id": "offset:built:2024-01-15T10+05",
+  "rows": [
+   {
+    "built": "2024-01-15T10+05",
+    "size": 120.0
+   }
+  ]
+ },
+ {
+  "column": "built",
+  "error": "DATETIME_TIMEZONE_UNSUPPORTED",
+  "id": "offset:built:2024-01-15T10:30:00+00:30",
+  "rows": [
+   {
+    "built": "2024-01-15T10:30:00+00:30",
+    "size": 120.0
+   }
+  ]
+ },
+ {
+  "column": "size",
+  "error": "ABSENT_INPUT",
+  "id": "absent:size",
+  "rows": [
+   {
+    "built": "15/01/2024"
+   }
+  ]
+ },
+ {
+  "column": "size",
+  "error": "NON_SCALAR",
+  "id": "non_scalar:size",
+  "rows": [
+   {
+    "built": "15/01/2024",
+    "size": [
+     1
+    ]
+   }
+  ]
+ },
+ {
+  "column": "built",
+  "error": "ABSENT_INPUT",
+  "id": "absent:built",
+  "rows": [
+   {
+    "size": 120.0
+   }
+  ]
+ },
+ {
+  "column": "built",
+  "error": "NON_SCALAR",
+  "id": "non_scalar:built",
+  "rows": [
+   {
+    "built": [
+     1
+    ],
+    "size": 120.0
+   }
+  ]
+ }
+]

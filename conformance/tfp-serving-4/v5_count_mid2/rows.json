@@ -1,0 +1,252 @@
+[
+ {
+  "hour": "15",
+  "season": "s",
+  "temp": null
+ },
+ {
+  "hour": "1",
+  "season": "s",
+  "temp": "21.7"
+ },
+ {
+  "hour": "3",
+  "season": "u",
+  "temp": "27.8"
+ },
+ {
+  "hour": "22",
+  "season": "x",
+  "temp": "24.9"
+ },
+ {
+  "hour": "3",
+  "season": "w",
+  "temp": "22.6"
+ },
+ {
+  "hour": "22",
+  "season": "x",
+  "temp": null
+ },
+ {
+  "hour": "14",
+  "season": "w",
+  "temp": "-6.6"
+ },
+ {
+  "hour": "3",
+  "season": null,
+  "temp": "-7.3"
+ },
+ {
+  "hour": "12",
+  "season": "f",
+  "temp": "14.7"
+ },
+ {
+  "hour": "23",
+  "season": "x",
+  "temp": "25.6"
+ },
+ {
+  "hour": "21",
+  "season": "f",
+  "temp": null
+ },
+ {
+  "hour": "21",
+  "season": "u",
+  "temp": "-2.5"
+ },
+ {
+  "hour": "3",
+  "season": "w",
+  "temp": "6.3"
+ },
+ {
+  "hour": "12",
+  "season": "x",
+  "temp": "30.3"
+ },
+ {
+  "hour": "8",
+  "season": "f",
+  "temp": "-4.0"
+ },
+ {
+  "hour": "15",
+  "season": "u",
+  "temp": null
+ },
+ {
+  "hour": "5",
+  "season": "w",
+  "temp": "-3.2"
+ },
+ {
+  "hour": "8",
+  "season": "f",
+  "temp": "14.6"
+ },
+ {
+  "hour": "1",
+  "season": "f",
+  "temp": "32.5"
+ },
+ {
+  "hour": "9",
+  "season": "s",
+  "temp": "23.1"
+ },
+ {
+  "hour": "17",
+  "season": "x",
+  "temp": null
+ },
+ {
+  "hour": "12",
+  "season": "f",
+  "temp": "29.5"
+ },
+ {
+  "hour": "15",
+  "season": "s",
+  "temp": "-2.9"
+ },
+ {
+  "hour": "6",
+  "season": "u",
+  "temp": "33.8"
+ },
+ {
+  "hour": "10",
+  "season": "x",
+  "temp": "24.9"
+ },
+ {
+  "hour": "12",
+  "season": null,
+  "temp": null
+ },
+ {
+  "hour": "20",
+  "season": "s",
+  "temp": "2.2"
+ },
+ {
+  "hour": "5",
+  "season": "x",
+  "temp": "30.7"
+ },
+ {
+  "hour": "6",
+  "season": "w",
+  "temp": "4.4"
+ },
+ {
+  "hour": "7",
+  "season": null,
+  "temp": "10.6"
+ },
+ {
+  "hour": "6",
+  "season": "u",
+  "temp": null
+ },
+ {
+  "hour": "10",
+  "season": "w",
+  "temp": "18.6"
+ },
+ {
+  "hour": "2",
+  "season": "s",
+  "temp": "-1.6"
+ },
+ {
+  "hour": "2",
+  "season": "w",
+  "temp": "35.9"
+ },
+ {
+  "hour": "12",
+  "season": null,
+  "temp": "34.1"
+ },
+ {
+  "hour": "15",
+  "season": "w",
+  "temp": null
+ },
+ {
+  "hour": "13",
+  "season": "u",
+  "temp": "17.1"
+ },
+ {
+  "hour": "14",
+  "season": "f",
+  "temp": "5.5"
+ },
+ {
+  "hour": "5",
+  "season": "u",
+  "temp": "11.0"
+ },
+ {
+  "hour": "13",
+  "season": "u",
+  "temp": "10.0"
+ },
+ {
+  "hour": "22",
+  "season": "w",
+  "temp": null
+ },
+ {
+  "hour": "0",
+  "season": null,
+  "temp": "34.7"
+ },
+ {
+  "hour": "14",
+  "season": null,
+  "temp": "33.3"
+ },
+ {
+  "hour": "10",
+  "season": null,
+  "temp": "-0.3"
+ },
+ {
+  "hour": "3",
+  "season": "u",
+  "temp": "14.2"
+ },
+ {
+  "hour": "14",
+  "season": "x",
+  "temp": null
+ },
+ {
+  "hour": "0",
+  "season": "w",
+  "temp": "23.5"
+ },
+ {
+  "hour": "4",
+  "season": "w",
+  "temp": "10.1"
+ },
+ {
+  "hour": "8",
+  "season": "u",
+  "temp": "24.3"
+ },
+ {
+  "hour": "21",
+  "season": null,
+  "temp": "12.4"
+ }
+]

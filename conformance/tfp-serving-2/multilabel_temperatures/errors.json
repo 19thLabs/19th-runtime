@@ -1,0 +1,125 @@
+[
+ {
+  "column": "joined",
+  "error": "DATETIME_TIMEZONE_UNSUPPORTED",
+  "id": "offset:joined:2024-01-15T10:30:00+05:30",
+  "rows": [
+   {
+    "a": 1.5,
+    "genre": "rock",
+    "joined": "2024-01-15T10:30:00+05:30"
+   }
+  ]
+ },
+ {
+  "column": "joined",
+  "error": "DATETIME_TIMEZONE_UNSUPPORTED",
+  "id": "offset:joined:2024-01-15 10:30:00 -0500",
+  "rows": [
+   {
+    "a": 1.5,
+    "genre": "rock",
+    "joined": "2024-01-15 10:30:00 -0500"
+   }
+  ]
+ },
+ {
+  "column": "joined",
+  "error": "DATETIME_TIMEZONE_UNSUPPORTED",
+  "id": "offset:joined:2024-01-15T10+05",
+  "rows": [
+   {
+    "a": 1.5,
+    "genre": "rock",
+    "joined": "2024-01-15T10+05"
+   }
+  ]
+ },
+ {
+  "column": "joined",
+  "error": "DATETIME_TIMEZONE_UNSUPPORTED",
+  "id": "offset:joined:2024-01-15T10:30:00+00:30",
+  "rows": [
+   {
+    "a": 1.5,
+    "genre": "rock",
+    "joined": "2024-01-15T10:30:00+00:30"
+   }
+  ]
+ },
+ {
+  "column": "a",
+  "error": "ABSENT_INPUT",
+  "id": "absent:a",
+  "rows": [
+   {
+    "genre": "rock",
+    "joined": "2021-03-04"
+   }
+  ]
+ },
+ {
+  "column": "a",
+  "error": "NON_SCALAR",
+  "id": "non_scalar:a",
+  "rows": [
+   {
+    "a": [
+     1
+    ],
+    "genre": "rock",
+    "joined": "2021-03-04"
+   }
+  ]
+ },
+ {
+  "column": "genre",
+  "error": "ABSENT_INPUT",
+  "id": "absent:genre",
+  "rows": [
+   {
+    "a": 1.5,
+    "joined": "2021-03-04"
+   }
+  ]
+ },
+ {
+  "column": "genre",
+  "error": "NON_SCALAR",
+  "id": "non_scalar:genre",
+  "rows": [
+   {
+    "a": 1.5,
+    "genre": [
+     1
+    ],
+    "joined": "2021-03-04"
+   }
+  ]
+ },
+ {
+  "column": "joined",
+  "error": "ABSENT_INPUT",
+  "id": "absent:joined",
+  "rows": [
+   {
+    "a": 1.5,
+    "genre": "rock"
+   }
+  ]
+ },
+ {
+  "column": "joined",
+  "error": "NON_SCALAR",
+  "id": "non_scalar:joined",
+  "rows": [
+   {
+    "a": 1.5,
+    "genre": "rock",
+    "joined": [
+     1
+    ]
+   }
+  ]
+ }
+]

@@ -1,0 +1,53 @@
+{
+ "classes": [
+  {
+   "canonical": "False",
+   "index": 0,
+   "label": {
+    "type": "boolean",
+    "value": false
+   }
+  },
+  {
+   "canonical": "True",
+   "index": 1,
+   "label": {
+    "type": "boolean",
+    "value": true
+   }
+  }
+ ],
+ "effective_inputs": [
+  {
+   "kind": "numeric",
+   "name": "reading"
+  },
+  {
+   "kind": "categorical",
+   "name": "plan"
+  },
+  {
+   "formats": [
+    "%Y-%m-%d"
+   ],
+   "kind": "datetime",
+   "name": "signup",
+   "parts": [
+    "epoch_days",
+    "year",
+    "month",
+    "day",
+    "dayofweek",
+    "hour"
+   ]
+  }
+ ],
+ "input_columns": [
+  "reading",
+  "plan",
+  "signup"
+ ],
+ "output_kind": "event_probability",
+ "positive_class_index": 1,
+ "task": "binary"
+}

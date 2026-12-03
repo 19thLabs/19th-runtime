@@ -1,0 +1,717 @@
+{
+ "constants": {
+  "labels": null,
+  "levels": [
+   0.1,
+   0.2,
+   0.3,
+   0.4,
+   0.5,
+   0.6,
+   0.7,
+   0.8,
+   0.9
+  ],
+  "range80_scale": 1.0,
+  "values": null
+ },
+ "rows": [
+  {
+   "candidate": "sku0",
+   "datetime_invalid": {
+    "listed": false
+   },
+   "group": "q1",
+   "rank": 5,
+   "score": 1.4519643753767013,
+   "unseen": {
+    "brand": false
+   }
+  },
+  {
+   "candidate": "sku1",
+   "datetime_invalid": {
+    "listed": false
+   },
+   "group": "q0",
+   "rank": 4,
+   "score": 1.4403740093111992,
+   "unseen": {
+    "brand": false
+   }
+  },
+  {
+   "candidate": "sku2",
+   "datetime_invalid": {
+    "listed": true
+   },
+   "group": "q0",
+   "rank": 3,
+   "score": 1.4591663658618925,
+   "unseen": {
+    "brand": false
+   }
+  },
+  {
+   "candidate": "sku3",
+   "datetime_invalid": {
+    "listed": true
+   },
+   "group": "q0",
+   "rank": 5,
+   "score": 1.417051351442933,
+   "unseen": {
+    "brand": true
+   }
+  },
+  {
+   "candidate": "sku4",
+   "datetime_invalid": {
+    "listed": true
+   },
+   "group": "q0",
+   "rank": 2,
+   "score": 1.4751677989959715,
+   "unseen": {
+    "brand": false
+   }
+  },
+  {
+   "candidate": "sku5",
+   "datetime_invalid": {
+    "listed": false
+   },
+   "group": "q0",
+   "rank": 6,
+   "score": 1.4162737041711806,
+   "unseen": {
+    "brand": false
+   }
+  },
+  {
+   "candidate": "sku6",
+   "datetime_invalid": {
+    "listed": true
+   },
+   "group": "q0",
+   "rank": 1,
+   "score": 1.6326705455780028,
+   "unseen": {
+    "brand": false
+   }
+  },
+  {
+   "candidate": "sku7",
+   "datetime_invalid": {
+    "listed": false
+   },
+   "group": "q1",
+   "rank": 6,
+   "score": 1.4391472965478895,
+   "unseen": {
+    "brand": false
+   }
+  },
+  {
+   "candidate": "sku8",
+   "datetime_invalid": {
+    "listed": false
+   },
+   "group": "q1",
+   "rank": 8,
+   "score": 1.4111488722264767,
+   "unseen": {
+    "brand": false
+   }
+  },
+  {
+   "candidate": "sku9",
+   "datetime_invalid": {
+    "listed": false
+   },
+   "group": "q1",
+   "rank": 4,
+   "score": 1.4662844210863113,
+   "unseen": {
+    "brand": false
+   }
+  },
+  {
+   "candidate": "sku10",
+   "datetime_invalid": {
+    "listed": false
+   },
+   "group": "q1",
+   "rank": 2,
+   "score": 1.4971195340156553,
+   "unseen": {
+    "brand": false
+   }
+  },
+  {
+   "candidate": "sku11",
+   "datetime_invalid": {
+    "listed": false
+   },
+   "group": "q1",
+   "rank": 9,
+   "score": 1.352779397368431,
+   "unseen": {
+    "brand": false
+   }
+  },
+  {
+   "candidate": "sku12",
+   "datetime_invalid": {
+    "listed": true
+   },
+   "group": "q1",
+   "rank": 1,
+   "score": 1.6524872958660124,
+   "unseen": {
+    "brand": false
+   }
+  },
+  {
+   "candidate": "sku13",
+   "datetime_invalid": {
+    "listed": false
+   },
+   "group": "q1",
+   "rank": 3,
+   "score": 1.4804460108280182,
+   "unseen": {
+    "brand": false
+   }
+  },
+  {
+   "candidate": "sku14",
+   "datetime_invalid": {
+    "listed": false
+   },
+   "group": "q2",
+   "rank": 7,
+   "score": 1.3164152950048447,
+   "unseen": {
+    "brand": false
+   }
+  },
+  {
+   "candidate": "sku15",
+   "datetime_invalid": {
+    "listed": false
+   },
+   "group": "q2",
+   "rank": 4,
+   "score": 1.41206262037158,
+   "unseen": {
+    "brand": true
+   }
+  },
+  {
+   "candidate": "sku16",
+   "datetime_invalid": {
+    "listed": false
+   },
+   "group": "q2",
+   "rank": 2,
+   "score": 1.5034868657588958,
+   "unseen": {
+    "brand": false
+   }
+  },
+  {
+   "candidate": "sku17",
+   "datetime_invalid": {
+    "listed": false
+   },
+   "group": "q2",
+   "rank": 6,
+   "score": 1.3991742942482233,
+   "unseen": {
+    "brand": true
+   }
+  },
+  {
+   "candidate": "sku18",
+   "datetime_invalid": {
+    "listed": true
+   },
+   "group": "q2",
+   "rank": 3,
+   "score": 1.4534439846873282,
+   "unseen": {
+    "brand": false
+   }
+  },
+  {
+   "candidate": "sku19",
+   "datetime_invalid": {
+    "listed": true
+   },
+   "group": "q2",
+   "rank": 1,
+   "score": 1.6413312554359436,
+   "unseen": {
+    "brand": false
+   }
+  },
+  {
+   "candidate": "sku20",
+   "datetime_invalid": {
+    "listed": false
+   },
+   "group": "q2",
+   "rank": 5,
+   "score": 1.4071201026439666,
+   "unseen": {
+    "brand": true
+   }
+  },
+  {
+   "candidate": "sku21",
+   "datetime_invalid": {
+    "listed": false
+   },
+   "group": "q3",
+   "rank": 1,
+   "score": 1.5362341076135635,
+   "unseen": {
+    "brand": true
+   }
+  },
+  {
+   "candidate": "sku22",
+   "datetime_invalid": {
+    "listed": false
+   },
+   "group": "q3",
+   "rank": 3,
+   "score": 1.4089617788791655,
+   "unseen": {
+    "brand": false
+   }
+  },
+  {
+   "candidate": "sku23",
+   "datetime_invalid": {
+    "listed": false
+   },
+   "group": "q3",
+   "rank": 6,
+   "score": 1.3228527218103407,
+   "unseen": {
+    "brand": false
+   }
+  },
+  {
+   "candidate": "sku24",
+   "datetime_invalid": {
+    "listed": false
+   },
+   "group": "q3",
+   "rank": 5,
+   "score": 1.377480825781822,
+   "unseen": {
+    "brand": false
+   }
+  },
+  {
+   "candidate": "sku25",
+   "datetime_invalid": {
+    "listed": false
+   },
+   "group": "q3",
+   "rank": 4,
+   "score": 1.3976910360157488,
+   "unseen": {
+    "brand": false
+   }
+  },
+  {
+   "candidate": "sku26",
+   "datetime_invalid": {
+    "listed": true
+   },
+   "group": "q1",
+   "rank": 7,
+   "score": 1.423180079460144,
+   "unseen": {
+    "brand": false
+   }
+  },
+  {
+   "candidate": "sku27",
+   "datetime_invalid": {
+    "listed": false
+   },
+   "group": "q3",
+   "rank": 2,
+   "score": 1.4272511765360831,
+   "unseen": {
+    "brand": false
+   }
+  },
+  {
+   "candidate": "sku28",
+   "datetime_invalid": {
+    "listed": false
+   },
+   "group": "q4",
+   "rank": 1,
+   "score": 1.5196368575096129,
+   "unseen": {
+    "brand": false
+   }
+  },
+  {
+   "candidate": "sku29",
+   "datetime_invalid": {
+    "listed": false
+   },
+   "group": "q4",
+   "rank": 5,
+   "score": 1.4263527616858482,
+   "unseen": {
+    "brand": false
+   }
+  },
+  {
+   "candidate": "sku30",
+   "datetime_invalid": {
+    "listed": false
+   },
+   "group": "q4",
+   "rank": 2,
+   "score": 1.5189120888710022,
+   "unseen": {
+    "brand": false
+   }
+  },
+  {
+   "candidate": "sku31",
+   "datetime_invalid": {
+    "listed": false
+   },
+   "group": "q4",
+   "rank": 6,
+   "score": 1.3260664284229278,
+   "unseen": {
+    "brand": false
+   }
+  },
+  {
+   "candidate": "sku32",
+   "datetime_invalid": {
+    "listed": false
+   },
+   "group": "q4",
+   "rank": 7,
+   "score": 1.3256853938102722,
+   "unseen": {
+    "brand": true
+   }
+  },
+  {
+   "candidate": "sku33",
+   "datetime_invalid": {
+    "listed": true
+   },
+   "group": "q4",
+   "rank": 4,
+   "score": 1.4441012561321258,
+   "unseen": {
+    "brand": true
+   }
+  },
+  {
+   "candidate": "sku34",
+   "datetime_invalid": {
+    "listed": false
+   },
+   "group": "q4",
+   "rank": 3,
+   "score": 1.471984964609146,
+   "unseen": {
+    "brand": true
+   }
+  },
+  {
+   "candidate": "sku35",
+   "datetime_invalid": {
+    "listed": false
+   },
+   "group": "q5",
+   "rank": 5,
+   "score": 1.3775362402200697,
+   "unseen": {
+    "brand": false
+   }
+  },
+  {
+   "candidate": "sku36",
+   "datetime_invalid": {
+    "listed": false
+   },
+   "group": "q5",
+   "rank": 2,
+   "score": 1.4488294094800949,
+   "unseen": {
+    "brand": false
+   }
+  },
+  {
+   "candidate": "sku37",
+   "datetime_invalid": {
+    "listed": false
+   },
+   "group": "q5",
+   "rank": 3,
+   "score": 1.4352556884288787,
+   "unseen": {
+    "brand": false
+   }
+  },
+  {
+   "candidate": "sku38",
+   "datetime_invalid": {
+    "listed": false
+   },
+   "group": "q5",
+   "rank": 6,
+   "score": 1.3456537514925002,
+   "unseen": {
+    "brand": false
+   }
+  },
+  {
+   "candidate": "sku40",
+   "datetime_invalid": {
+    "listed": false
+   },
+   "group": "q5",
+   "rank": 4,
+   "score": 1.3825613319873808,
+   "unseen": {
+    "brand": false
+   }
+  },
+  {
+   "candidate": "sku41",
+   "datetime_invalid": {
+    "listed": false
+   },
+   "group": "q5",
+   "rank": 1,
+   "score": 1.5252164065837859,
+   "unseen": {
+    "brand": true
+   }
+  },
+  {
+   "candidate": "sku42",
+   "datetime_invalid": {
+    "listed": false
+   },
+   "group": "q6",
+   "rank": 7,
+   "score": 1.3358519852161406,
+   "unseen": {
+    "brand": true
+   }
+  },
+  {
+   "candidate": "sku43",
+   "datetime_invalid": {
+    "listed": false
+   },
+   "group": "q6",
+   "rank": 4,
+   "score": 1.4498683899641036,
+   "unseen": {
+    "brand": false
+   }
+  },
+  {
+   "candidate": "sku44",
+   "datetime_invalid": {
+    "listed": false
+   },
+   "group": "q6",
+   "rank": 6,
+   "score": 1.356253197789192,
+   "unseen": {
+    "brand": true
+   }
+  },
+  {
+   "candidate": "sku45",
+   "datetime_invalid": {
+    "listed": false
+   },
+   "group": "q6",
+   "rank": 2,
+   "score": 1.5059792548418045,
+   "unseen": {
+    "brand": false
+   }
+  },
+  {
+   "candidate": "sku46",
+   "datetime_invalid": {
+    "listed": false
+   },
+   "group": "q6",
+   "rank": 3,
+   "score": 1.451403883099556,
+   "unseen": {
+    "brand": true
+   }
+  },
+  {
+   "candidate": "sku47",
+   "datetime_invalid": {
+    "listed": false
+   },
+   "group": "q6",
+   "rank": 5,
+   "score": 1.3780159801244736,
+   "unseen": {
+    "brand": false
+   }
+  },
+  {
+   "candidate": "sku48",
+   "datetime_invalid": {
+    "listed": false
+   },
+   "group": "q6",
+   "rank": 1,
+   "score": 1.6051632761955261,
+   "unseen": {
+    "brand": false
+   }
+  },
+  {
+   "candidate": "sku49",
+   "datetime_invalid": {
+    "listed": false
+   },
+   "group": "q7",
+   "rank": 5,
+   "score": 1.3802172176539897,
+   "unseen": {
+    "brand": true
+   }
+  },
+  {
+   "candidate": "sku50",
+   "datetime_invalid": {
+    "listed": false
+   },
+   "group": "q7",
+   "rank": 3,
+   "score": 1.4597937524318694,
+   "unseen": {
+    "brand": false
+   }
+  },
+  {
+   "candidate": "sku51",
+   "datetime_invalid": {
+    "listed": false
+   },
+   "group": "q7",
+   "rank": 6,
+   "score": 1.3775231398642063,
+   "unseen": {
+    "brand": false
+   }
+  },
+  {
+   "candidate": "sku53",
+   "datetime_invalid": {
+    "listed": true
+   },
+   "group": "q7",
+   "rank": 1,
+   "score": 1.4805602192878722,
+   "unseen": {
+    "brand": true
+   }
+  },
+  {
+   "candidate": "sku54",
+   "datetime_invalid": {
+    "listed": false
+   },
+   "group": "q7",
+   "rank": 4,
+   "score": 1.410541083663702,
+   "unseen": {
+    "brand": false
+   }
+  },
+  {
+   "candidate": "sku55",
+   "datetime_invalid": {
+    "listed": false
+   },
+   "group": "q7",
+   "rank": 2,
+   "score": 1.4688727170228957,
+   "unseen": {
+    "brand": false
+   }
+  },
+  {
+   "candidate": "sku56",
+   "datetime_invalid": {
+    "listed": false
+   },
+   "group": "q8",
+   "rank": 3,
+   "score": 1.3597776293754578,
+   "unseen": {
+    "brand": false
+   }
+  },
+  {
+   "candidate": "sku57",
+   "datetime_invalid": {
+    "listed": false
+   },
+   "group": "q8",
+   "rank": 1,
+   "score": 1.4953918159008026,
+   "unseen": {
+    "brand": false
+   }
+  },
+  {
+   "candidate": "sku58",
+   "datetime_invalid": {
+    "listed": false
+   },
+   "group": "q8",
+   "rank": 4,
+   "score": 1.2911710053682326,
+   "unseen": {
+    "brand": false
+   }
+  },
+  {
+   "candidate": "sku59",
+   "datetime_invalid": {
+    "listed": true
+   },
+   "group": "q8",
+   "rank": 2,
+   "score": 1.4383005946874619,
+   "unseen": {
+    "brand": true
+   }
+  }
+ ],
+ "task": "ranking"
+}

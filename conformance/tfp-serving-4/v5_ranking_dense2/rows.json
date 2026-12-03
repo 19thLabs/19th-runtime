@@ -1,0 +1,466 @@
+[
+ {
+  "bm25": null,
+  "brand": "zen",
+  "item": "sku0",
+  "listed": "2021-12-31",
+  "price": null,
+  "query": "q1"
+ },
+ {
+  "bm25": "11.447",
+  "brand": "ok",
+  "item": "sku1",
+  "listed": "2021-12-31",
+  "price": "167.74",
+  "query": "q0"
+ },
+ {
+  "bm25": "8.421",
+  "brand": null,
+  "item": "sku2",
+  "listed": "garbage",
+  "price": "104.90",
+  "query": "q0"
+ },
+ {
+  "bm25": "8.878",
+  "brand": "new",
+  "item": "sku3",
+  "listed": "garbage",
+  "price": "152.06",
+  "query": "q0"
+ },
+ {
+  "bm25": "7.623",
+  "brand": "zen",
+  "item": "sku4",
+  "listed": "garbage",
+  "price": "186.72",
+  "query": "q0"
+ },
+ {
+  "bm25": "-0.975",
+  "brand": "acme",
+  "item": "sku5",
+  "listed": "2019-05-01",
+  "price": null,
+  "query": "q0"
+ },
+ {
+  "bm25": "3.792",
+  "brand": "acme",
+  "item": "sku6",
+  "listed": "garbage",
+  "price": "79.07",
+  "query": "q0"
+ },
+ {
+  "bm25": "2.206",
+  "brand": null,
+  "item": "sku7",
+  "listed": "2021-12-31",
+  "price": "66.46",
+  "query": "q1"
+ },
+ {
+  "bm25": "11.855",
+  "brand": null,
+  "item": "sku8",
+  "listed": "2019-05-01",
+  "price": "56.27",
+  "query": "q1"
+ },
+ {
+  "bm25": null,
+  "brand": "acme",
+  "item": "sku9",
+  "listed": "2021-12-31",
+  "price": "146.05",
+  "query": "q1"
+ },
+ {
+  "bm25": "1.691",
+  "brand": "zen",
+  "item": "sku10",
+  "listed": "NaT",
+  "price": null,
+  "query": "q1"
+ },
+ {
+  "bm25": "6.214",
+  "brand": null,
+  "item": "sku11",
+  "listed": "2023-07-14",
+  "price": "158.91",
+  "query": "q1"
+ },
+ {
+  "bm25": "8.540",
+  "brand": "acme",
+  "item": "sku12",
+  "listed": "garbage",
+  "price": "222.85",
+  "query": "q1"
+ },
+ {
+  "bm25": "3.648",
+  "brand": "zen",
+  "item": "sku13",
+  "listed": "NaT",
+  "price": "80.59",
+  "query": "q1"
+ },
+ {
+  "bm25": "9.707",
+  "brand": null,
+  "item": "sku14",
+  "listed": "2019-05-01",
+  "price": "123.69",
+  "query": "q2"
+ },
+ {
+  "bm25": "2.264",
+  "brand": "new",
+  "item": "sku15",
+  "listed": "2023-07-14",
+  "price": null,
+  "query": "q2"
+ },
+ {
+  "bm25": "10.823",
+  "brand": null,
+  "item": "sku16",
+  "listed": "NaT",
+  "price": "73.71",
+  "query": "q2"
+ },
+ {
+  "bm25": "9.447",
+  "brand": "new",
+  "item": "sku17",
+  "listed": "NaT",
+  "price": "189.34",
+  "query": "q2"
+ },
+ {
+  "bm25": null,
+  "brand": null,
+  "item": "sku18",
+  "listed": "garbage",
+  "price": "22.95",
+  "query": "q2"
+ },
+ {
+  "bm25": "3.444",
+  "brand": "acme",
+  "item": "sku19",
+  "listed": "garbage",
+  "price": "183.66",
+  "query": "q2"
+ },
+ {
+  "bm25": "-0.197",
+  "brand": "new",
+  "item": "sku20",
+  "listed": "2021-12-31",
+  "price": null,
+  "query": "q2"
+ },
+ {
+  "bm25": "11.910",
+  "brand": "new",
+  "item": "sku21",
+  "listed": "NaT",
+  "price": "49.61",
+  "query": "q3"
+ },
+ {
+  "bm25": "6.903",
+  "brand": "zen",
+  "item": "sku22",
+  "listed": "2021-12-31",
+  "price": "35.54",
+  "query": "q3"
+ },
+ {
+  "bm25": "6.628",
+  "brand": null,
+  "item": "sku23",
+  "listed": "2023-07-14",
+  "price": "103.88",
+  "query": "q3"
+ },
+ {
+  "bm25": "2.583",
+  "brand": null,
+  "item": "sku24",
+  "listed": "2023-07-14",
+  "price": "7.88",
+  "query": "q3"
+ },
+ {
+  "bm25": "4.247",
+  "brand": "ok",
+  "item": "sku25",
+  "listed": "2023-07-14",
+  "price": null,
+  "query": "q3"
+ },
+ {
+  "bm25": "9.446",
+  "brand": null,
+  "item": "sku26",
+  "listed": "garbage",
+  "price": "206.32",
+  "query": "q1"
+ },
+ {
+  "bm25": null,
+  "brand": "ok",
+  "item": "sku27",
+  "listed": "2021-12-31",
+  "price": "19.61",
+  "query": "q3"
+ },
+ {
+  "bm25": "6.012",
+  "brand": null,
+  "item": "sku28",
+  "listed": "NaT",
+  "price": "47.28",
+  "query": "q4"
+ },
+ {
+  "bm25": "2.917",
+  "brand": null,
+  "item": "sku29",
+  "listed": "2021-12-31",
+  "price": "154.69",
+  "query": "q4"
+ },
+ {
+  "bm25": "8.039",
+  "brand": null,
+  "item": "sku30",
+  "listed": "NaT",
+  "price": null,
+  "query": "q4"
+ },
+ {
+  "bm25": "4.454",
+  "brand": null,
+  "item": "sku31",
+  "listed": "2023-07-14",
+  "price": "125.52",
+  "query": "q4"
+ },
+ {
+  "bm25": "6.053",
+  "brand": "new",
+  "item": "sku32",
+  "listed": "2019-05-01",
+  "price": "197.11",
+  "query": "q4"
+ },
+ {
+  "bm25": "2.566",
+  "brand": "new",
+  "item": "sku33",
+  "listed": "garbage",
+  "price": "100.23",
+  "query": "q4"
+ },
+ {
+  "bm25": "1.214",
+  "brand": "new",
+  "item": "sku34",
+  "listed": "NaT",
+  "price": "89.74",
+  "query": "q4"
+ },
+ {
+  "bm25": "5.235",
+  "brand": "ok",
+  "item": "sku35",
+  "listed": "2019-05-01",
+  "price": "x",
+  "query": "q5"
+ },
+ {
+  "bm25": null,
+  "brand": null,
+  "item": "sku36",
+  "listed": "NaT",
+  "price": "206.04",
+  "query": "q5"
+ },
+ {
+  "bm25": "9.407",
+  "brand": "acme",
+  "item": "sku37",
+  "listed": "2023-07-14",
+  "price": "194.06",
+  "query": "q5"
+ },
+ {
+  "bm25": "11.302",
+  "brand": null,
+  "item": "sku38",
+  "listed": "2019-05-01",
+  "price": "247.60",
+  "query": "q5"
+ },
+ {
+  "bm25": "4.928",
+  "brand": "zen",
+  "item": "sku40",
+  "listed": "2019-05-01",
+  "price": "x",
+  "query": "q5"
+ },
+ {
+  "bm25": "3.704",
+  "brand": "new",
+  "item": "sku41",
+  "listed": "NaT",
+  "price": "36.97",
+  "query": "q5"
+ },
+ {
+  "bm25": "5.812",
+  "brand": "new",
+  "item": "sku42",
+  "listed": "2019-05-01",
+  "price": "16.89",
+  "query": "q6"
+ },
+ {
+  "bm25": "10.490",
+  "brand": "ok",
+  "item": "sku43",
+  "listed": "NaT",
+  "price": "199.02",
+  "query": "q6"
+ },
+ {
+  "bm25": "6.862",
+  "brand": "new",
+  "item": "sku44",
+  "listed": "2019-05-01",
+  "price": "212.09",
+  "query": "q6"
+ },
+ {
+  "bm25": null,
+  "brand": "zen",
+  "item": "sku45",
+  "listed": "NaT",
+  "price": "x",
+  "query": "q6"
+ },
+ {
+  "bm25": "5.550",
+  "brand": "new",
+  "item": "sku46",
+  "listed": "NaT",
+  "price": "81.15",
+  "query": "q6"
+ },
+ {
+  "bm25": "-0.863",
+  "brand": "zen",
+  "item": "sku47",
+  "listed": "NaT",
+  "price": "117.62",
+  "query": "q6"
+ },
+ {
+  "bm25": "3.179",
+  "brand": "acme",
+  "item": "sku48",
+  "listed": "2023-07-14",
+  "price": "25.55",
+  "query": "q6"
+ },
+ {
+  "bm25": "6.446",
+  "brand": "new",
+  "item": "sku49",
+  "listed": "2021-12-31",
+  "price": "17.74",
+  "query": "q7"
+ },
+ {
+  "bm25": "8.365",
+  "brand": null,
+  "item": "sku50",
+  "listed": "2021-12-31",
+  "price": null,
+  "query": "q7"
+ },
+ {
+  "bm25": "0.991",
+  "brand": "ok",
+  "item": "sku51",
+  "listed": "2019-05-01",
+  "price": "231.09",
+  "query": "q7"
+ },
+ {
+  "bm25": "2.668",
+  "brand": "new",
+  "item": "sku53",
+  "listed": "garbage",
+  "price": "205.83",
+  "query": "q7"
+ },
+ {
+  "bm25": null,
+  "brand": null,
+  "item": "sku54",
+  "listed": "2021-12-31",
+  "price": "203.75",
+  "query": "q7"
+ },
+ {
+  "bm25": "9.132",
+  "brand": null,
+  "item": "sku55",
+  "listed": "NaT",
+  "price": "x",
+  "query": "q7"
+ },
+ {
+  "bm25": "2.831",
+  "brand": "ok",
+  "item": "sku56",
+  "listed": "2019-05-01",
+  "price": "222.54",
+  "query": "q8"
+ },
+ {
+  "bm25": "9.125",
+  "brand": "acme",
+  "item": "sku57",
+  "listed": "2021-12-31",
+  "price": "193.92",
+  "query": "q8"
+ },
+ {
+  "bm25": "9.069",
+  "brand": "ok",
+  "item": "sku58",
+  "listed": "2019-05-01",
+  "price": "184.80",
+  "query": "q8"
+ },
+ {
+  "bm25": "9.064",
+  "brand": "new",
+  "item": "sku59",
+  "listed": "garbage",
+  "price": "10.88",
+  "query": "q8"
+ }
+]

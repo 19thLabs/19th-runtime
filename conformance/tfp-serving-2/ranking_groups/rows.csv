@@ -1,0 +1,11 @@
+query,item,bm25,brand,listed,price
+q1,sku0,3.5,acme,2021-12-31,20.0
+q1,sku1,9.0,zen,,
+q1,sku2,,ok,2019-05-01,150.0
+q1,sku3,1.0,ACME,garbage,99.0
+q1,sku4,12.0,new,2023-07-14,x
+q2,sku5,4,,2020-02-29,5.0
+ q2 ,sku6,0.5,,NaT,60.0
+7,sku7,7.0,Zen,2018-01-01,1.0
+7,sku8,2.0,ok,,200.0
+solo,sku9,6.5,acme,2022-08-08,33.0

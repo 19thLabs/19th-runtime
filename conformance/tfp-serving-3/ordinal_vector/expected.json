@@ -1,0 +1,125 @@
+{
+ "constants": {
+  "levels": null
+ },
+ "drift": {
+  "e": {
+   "drift": null,
+   "fitted_z_energy_p01_p50_p99": [
+    0.07169897124506443,
+    0.924701755328446,
+    2.538933432847214
+   ],
+   "observed": 6,
+   "outside_share": 0.0,
+   "rows": 8,
+   "z_energy_median": 0.8632437616896074
+  }
+ },
+ "rows": [
+  {
+   "expected_grade": 2.8045119047164917,
+   "grade_index": 1,
+   "label_index": 1,
+   "probabilities": [
+    0.17195311188697815,
+    0.5025586485862732,
+    0.32548829913139343
+   ],
+   "vector_missing": {
+    "e": false
+   }
+  },
+  {
+   "expected_grade": 2.252396736294031,
+   "grade_index": 1,
+   "label_index": 1,
+   "probabilities": [
+    0.027320358902215958,
+    0.8794406652450562,
+    0.09323900938034058
+   ],
+   "vector_missing": {
+    "e": false
+   }
+  },
+  {
+   "expected_grade": 2.252015456557274,
+   "grade_index": 1,
+   "label_index": 0,
+   "probabilities": [
+    0.461323618888855,
+    0.3008967638015747,
+    0.2377796620130539
+   ],
+   "vector_missing": {
+    "e": false
+   }
+  },
+  {
+   "expected_grade": 2.1256032288074493,
+   "grade_index": 1,
+   "label_index": 0,
+   "probabilities": [
+    0.45911461114883423,
+    0.34597939252853394,
+    0.19490596652030945
+   ],
+   "vector_missing": {
+    "e": false
+   }
+  },
+  {
+   "expected_grade": 1.8569560796022415,
+   "grade_index": 1,
+   "label_index": 0,
+   "probabilities": [
+    0.6270109415054321,
+    0.2116667926311493,
+    0.16132231056690216
+   ],
+   "vector_missing": {
+    "e": false
+   }
+  },
+  {
+   "expected_grade": 2.3171592950820923,
+   "grade_index": 1,
+   "label_index": 0,
+   "probabilities": [
+    0.42274346947669983,
+    0.33062222599983215,
+    0.24663427472114563
+   ],
+   "vector_missing": {
+    "e": true
+   }
+  },
+  {
+   "expected_grade": 2.0443048924207687,
+   "grade_index": 1,
+   "label_index": 1,
+   "probabilities": [
+    0.3099246323108673,
+    0.5719988346099854,
+    0.11807651817798615
+   ],
+   "vector_missing": {
+    "e": false
+   }
+  },
+  {
+   "expected_grade": 2.3171592950820923,
+   "grade_index": 1,
+   "label_index": 0,
+   "probabilities": [
+    0.42274346947669983,
+    0.33062222599983215,
+    0.24663427472114563
+   ],
+   "vector_missing": {
+    "e": true
+   }
+  }
+ ]
+}

@@ -1,0 +1,61 @@
+[
+ {
+  "column": "rooms",
+  "error": "absent",
+  "id": "0:rooms:absent",
+  "rows": [
+   {
+    "area": null,
+    "city": "kyiv"
+   }
+  ],
+  "scope": "serving"
+ },
+ {
+  "column": "rooms",
+  "error": "invalid",
+  "id": "1:rooms:invalid",
+  "rows": [
+   {
+    "area": null,
+    "city": "kyiv",
+    "rooms": {
+     "a": 1
+    }
+   }
+  ],
+  "scope": "serving"
+ },
+ {
+  "column": "rooms",
+  "error": "invalid",
+  "id": "2:rooms:invalid",
+  "rows": [
+   {
+    "area": null,
+    "city": "kyiv",
+    "rooms": [
+     1,
+     2
+    ]
+   }
+  ],
+  "scope": "serving"
+ },
+ {
+  "column": "area",
+  "error": "invalid",
+  "id": "3:area:invalid",
+  "rows": [
+   {
+    "area": [
+     1,
+     2
+    ],
+    "city": "kyiv",
+    "rooms": "5"
+   }
+  ],
+  "scope": "serving"
+ }
+]

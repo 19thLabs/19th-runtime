@@ -1,0 +1,40 @@
+[package]
+name = "tfp-rt"
+version = "0.10.0"
+edition = "2021"
+rust-version = "1.83"
+description = "Table fast path runtime: raw rows -> answers for tfp-model-v1 / v2 / v3 / v3.1 / v4 / v5 models (v4: tool 0.7.0 embedding columns and pairs; v5: tool 0.8.0 per-network layouts, Kronecker-factored hidden layers, periodic number encoding) (.tfpb; v3: several networks averaged, knot positions found once for all of them; v3.1: first layer folded into the encoder), f32 / int8 unpacked / int8 resident / int8 computed (each weight matrix by its own dtype: 0.4.6 escalated 8-bit files keep some in f32)"
+publish = false
+
+[lib]
+name = "tfp_rt"
+path = "src/lib.rs"
+
+[[bin]]
+name = "tfp"
+path = "src/bin/tfp.rs"
+
+[[bin]]
+name = "tfp-bench"
+path = "src/bin/tfp_bench.rs"
+required-features = ["parallel"]
+
+[features]
+default = ["parallel"]
+parallel = ["dep:rayon"]
+# Release builds ignore the TFP_RT_SHARED_POSITIONS / TFP_I8_KERNEL tuning variables unless this is on (debug builds
+# always read them).
+tuning-env = []
+
+[dependencies]
+serde_json = { version = "=1.0.151", features = ["float_roundtrip"] }   # exact: see lock.sh
+rayon = { version = "=1.12.0", optional = true }                                                  # exact: see lock.sh
+
+[profile.release]
+opt-level = 3
+lto = "fat"
+codegen-units = 1
+debug = false
+
+[profile.test]
+opt-level = 3

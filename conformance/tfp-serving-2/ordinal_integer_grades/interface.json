@@ -1,0 +1,79 @@
+{
+ "classes": [
+  {
+   "canonical": "1",
+   "index": 0,
+   "label": {
+    "type": "integer",
+    "value": 1
+   }
+  },
+  {
+   "canonical": "2",
+   "index": 1,
+   "label": {
+    "type": "integer",
+    "value": 2
+   }
+  },
+  {
+   "canonical": "4",
+   "index": 2,
+   "label": {
+    "type": "integer",
+    "value": 4
+   }
+  },
+  {
+   "canonical": "7",
+   "index": 3,
+   "label": {
+    "type": "integer",
+    "value": 7
+   }
+  }
+ ],
+ "effective_inputs": [
+  {
+   "kind": "numeric",
+   "name": "x"
+  },
+  {
+   "kind": "categorical",
+   "name": "tier"
+  },
+  {
+   "kind": "numeric",
+   "name": "z"
+  },
+  {
+   "formats": [
+    "%Y-%m-%d %H:%M"
+   ],
+   "kind": "datetime",
+   "name": "at",
+   "parts": [
+    "epoch_days",
+    "year",
+    "month",
+    "day",
+    "dayofweek",
+    "hour"
+   ]
+  }
+ ],
+ "input_columns": [
+  "x",
+  "tier",
+  "z",
+  "at"
+ ],
+ "output_kind": "ordered_class",
+ "task": "ordinal",
+ "values": [
+  1.0,
+  2.0,
+  4.0,
+  7.0
+ ]
+}

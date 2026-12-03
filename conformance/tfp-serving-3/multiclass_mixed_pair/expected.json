@@ -1,0 +1,189 @@
+{
+ "constants": {
+  "levels": null
+ },
+ "drift": {
+  "query": {
+   "drift": false,
+   "fitted_z_energy_p01_p50_p99": [
+    0.10510175361438172,
+    0.931050872424871,
+    2.3658736265485776
+   ],
+   "observed": 10,
+   "outside_share": 0.0,
+   "rows": 12,
+   "z_energy_median": 1.0821829700109196
+  },
+  "title": {
+   "drift": false,
+   "fitted_z_energy_p01_p50_p99": [
+    0.15602361387464062,
+    0.912255628241043,
+    2.852388049013523
+   ],
+   "observed": 8,
+   "outside_share": 0.0,
+   "rows": 12,
+   "z_energy_median": 1.1571549761054851
+  }
+ },
+ "rows": [
+  {
+   "label_index": 0,
+   "probabilities": [
+    0.3808385133743286,
+    0.2958233952522278,
+    0.323338121175766
+   ],
+   "vector_missing": {
+    "query": false,
+    "query__pair__title": true,
+    "title": true
+   }
+  },
+  {
+   "label_index": 2,
+   "probabilities": [
+    4.95811627843068e-06,
+    2.212453182437457e-06,
+    0.999992847442627
+   ],
+   "vector_missing": {
+    "query": false,
+    "query__pair__title": false,
+    "title": false
+   }
+  },
+  {
+   "label_index": 0,
+   "probabilities": [
+    0.4028691351413727,
+    0.33721858263015747,
+    0.25991225242614746
+   ],
+   "vector_missing": {
+    "query": false,
+    "query__pair__title": true,
+    "title": true
+   }
+  },
+  {
+   "label_index": 1,
+   "probabilities": [
+    0.3094418942928314,
+    0.46571508049964905,
+    0.22484302520751953
+   ],
+   "vector_missing": {
+    "query": false,
+    "query__pair__title": false,
+    "title": false
+   }
+  },
+  {
+   "label_index": 2,
+   "probabilities": [
+    0.011314727365970612,
+    0.058135028928518295,
+    0.930550217628479
+   ],
+   "vector_missing": {
+    "query": false,
+    "query__pair__title": false,
+    "title": false
+   }
+  },
+  {
+   "label_index": 1,
+   "probabilities": [
+    0.10838837176561356,
+    0.532395601272583,
+    0.3592160940170288
+   ],
+   "vector_missing": {
+    "query": true,
+    "query__pair__title": true,
+    "title": false
+   }
+  },
+  {
+   "label_index": 2,
+   "probabilities": [
+    0.008530976250767708,
+    0.0033337415661662817,
+    0.9881352186203003
+   ],
+   "vector_missing": {
+    "query": false,
+    "query__pair__title": false,
+    "title": false
+   }
+  },
+  {
+   "label_index": 1,
+   "probabilities": [
+    0.20074188709259033,
+    0.41962912678718567,
+    0.3796290159225464
+   ],
+   "vector_missing": {
+    "query": true,
+    "query__pair__title": true,
+    "title": false
+   }
+  },
+  {
+   "label_index": 0,
+   "probabilities": [
+    0.7986255884170532,
+    0.15048687160015106,
+    0.05088754743337631
+   ],
+   "vector_missing": {
+    "query": false,
+    "query__pair__title": true,
+    "title": true
+   }
+  },
+  {
+   "label_index": 2,
+   "probabilities": [
+    0.33496516942977905,
+    0.29571980237960815,
+    0.3693150281906128
+   ],
+   "vector_missing": {
+    "query": false,
+    "query__pair__title": false,
+    "title": false
+   }
+  },
+  {
+   "label_index": 0,
+   "probabilities": [
+    0.41395652294158936,
+    0.2888167202472687,
+    0.29722678661346436
+   ],
+   "vector_missing": {
+    "query": false,
+    "query__pair__title": true,
+    "title": true
+   }
+  },
+  {
+   "label_index": 2,
+   "probabilities": [
+    0.003699816530570388,
+    0.2571479380130768,
+    0.7391522526741028
+   ],
+   "vector_missing": {
+    "query": false,
+    "query__pair__title": false,
+    "title": false
+   }
+  }
+ ]
+}

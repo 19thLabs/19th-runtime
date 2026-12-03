@@ -1,0 +1,18 @@
+{
+ "effective_inputs": [
+  {
+   "kind": "numeric",
+   "name": "age"
+  },
+  {
+   "kind": "categorical",
+   "name": "region"
+  }
+ ],
+ "input_columns": [
+  "age",
+  "region"
+ ],
+ "output_kind": "count_value",
+ "task": "count"
+}

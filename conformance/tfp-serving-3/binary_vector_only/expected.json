@@ -1,0 +1,181 @@
+{
+ "constants": {
+  "levels": null
+ },
+ "drift": {
+  "emb": {
+   "drift": false,
+   "fitted_z_energy_p01_p50_p99": [
+    0.19238053395805035,
+    0.9420585353174957,
+    2.5098459573186176
+   ],
+   "observed": 12,
+   "outside_share": 0.0,
+   "rows": 16,
+   "z_energy_median": 0.8885965591662379
+  }
+ },
+ "rows": [
+  {
+   "label_index": 1,
+   "probabilities": [
+    0.24712896347045898,
+    0.752871036529541
+   ],
+   "vector_missing": {
+    "emb": false
+   }
+  },
+  {
+   "label_index": 0,
+   "probabilities": [
+    0.8115034699440002,
+    0.18849653005599976
+   ],
+   "vector_missing": {
+    "emb": false
+   }
+  },
+  {
+   "label_index": 0,
+   "probabilities": [
+    0.8213579058647156,
+    0.1786421239376068
+   ],
+   "vector_missing": {
+    "emb": false
+   }
+  },
+  {
+   "label_index": 0,
+   "probabilities": [
+    0.6380026936531067,
+    0.3619973063468933
+   ],
+   "vector_missing": {
+    "emb": false
+   }
+  },
+  {
+   "label_index": 0,
+   "probabilities": [
+    0.9354115724563599,
+    0.06458847969770432
+   ],
+   "vector_missing": {
+    "emb": false
+   }
+  },
+  {
+   "label_index": 1,
+   "probabilities": [
+    0.37965935468673706,
+    0.6203406453132629
+   ],
+   "vector_missing": {
+    "emb": true
+   }
+  },
+  {
+   "label_index": 0,
+   "probabilities": [
+    0.9964158535003662,
+    0.0035840843338519335
+   ],
+   "vector_missing": {
+    "emb": false
+   }
+  },
+  {
+   "label_index": 1,
+   "probabilities": [
+    0.37965935468673706,
+    0.6203406453132629
+   ],
+   "vector_missing": {
+    "emb": true
+   }
+  },
+  {
+   "label_index": 1,
+   "probabilities": [
+    0.42396098375320435,
+    0.5760390162467957
+   ],
+   "vector_missing": {
+    "emb": false
+   }
+  },
+  {
+   "label_index": 1,
+   "probabilities": [
+    0.13342228531837463,
+    0.8665777444839478
+   ],
+   "vector_missing": {
+    "emb": false
+   }
+  },
+  {
+   "label_index": 0,
+   "probabilities": [
+    0.9994136095046997,
+    0.0005864291451871395
+   ],
+   "vector_missing": {
+    "emb": false
+   }
+  },
+  {
+   "label_index": 1,
+   "probabilities": [
+    0.2330901026725769,
+    0.7669098973274231
+   ],
+   "vector_missing": {
+    "emb": false
+   }
+  },
+  {
+   "label_index": 0,
+   "probabilities": [
+    0.725318193435669,
+    0.27468186616897583
+   ],
+   "vector_missing": {
+    "emb": false
+   }
+  },
+  {
+   "label_index": 1,
+   "probabilities": [
+    0.37965935468673706,
+    0.6203406453132629
+   ],
+   "vector_missing": {
+    "emb": true
+   }
+  },
+  {
+   "label_index": 0,
+   "probabilities": [
+    0.6523893475532532,
+    0.3476106524467468
+   ],
+   "vector_missing": {
+    "emb": false
+   }
+  },
+  {
+   "label_index": 1,
+   "probabilities": [
+    0.37965935468673706,
+    0.6203406453132629
+   ],
+   "vector_missing": {
+    "emb": true
+   }
+  }
+ ]
+}

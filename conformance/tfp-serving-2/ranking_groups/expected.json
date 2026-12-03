@@ -1,0 +1,165 @@
+{
+ "constants": {
+  "labels": null,
+  "levels": [
+   0.1,
+   0.2,
+   0.3,
+   0.4,
+   0.5,
+   0.6,
+   0.7,
+   0.8,
+   0.9
+  ],
+  "range80_scale": 1.0,
+  "values": null
+ },
+ "rows": [
+  {
+   "candidate": "sku0",
+   "datetime_status": {
+    "listed": "valid"
+   },
+   "group": "q1",
+   "input_rule_columns": [],
+   "needs_input_rule": true,
+   "rank": 5,
+   "score": 1.5599855601787567,
+   "unseen": {
+    "brand": false
+   }
+  },
+  {
+   "candidate": "sku1",
+   "datetime_status": {
+    "listed": "missing"
+   },
+   "group": "q1",
+   "input_rule_columns": [],
+   "needs_input_rule": true,
+   "rank": 3,
+   "score": 1.5876192688941955,
+   "unseen": {
+    "brand": false
+   }
+  },
+  {
+   "candidate": "sku2",
+   "datetime_status": {
+    "listed": "valid"
+   },
+   "group": "q1",
+   "input_rule_columns": [],
+   "needs_input_rule": true,
+   "rank": 1,
+   "score": 1.6219699800014495,
+   "unseen": {
+    "brand": false
+   }
+  },
+  {
+   "candidate": "sku3",
+   "datetime_status": {
+    "listed": "invalid"
+   },
+   "group": "q1",
+   "input_rule_columns": [
+    "brand"
+   ],
+   "needs_input_rule": true,
+   "rank": 2,
+   "score": 1.6125834465026854,
+   "unseen": {
+    "brand": false
+   }
+  },
+  {
+   "candidate": "sku4",
+   "datetime_status": {
+    "listed": "valid"
+   },
+   "group": "q1",
+   "input_rule_columns": [],
+   "needs_input_rule": true,
+   "rank": 4,
+   "score": 1.571882301568985,
+   "unseen": {
+    "brand": true
+   }
+  },
+  {
+   "candidate": "sku5",
+   "datetime_status": {
+    "listed": "valid"
+   },
+   "group": "q2",
+   "input_rule_columns": [],
+   "needs_input_rule": false,
+   "rank": 1,
+   "score": 1.6114235699176787,
+   "unseen": {
+    "brand": false
+   }
+  },
+  {
+   "candidate": "sku6",
+   "datetime_status": {
+    "listed": "missing"
+   },
+   "group": "q2",
+   "input_rule_columns": [],
+   "needs_input_rule": false,
+   "rank": 2,
+   "score": 1.5639244198799132,
+   "unseen": {
+    "brand": false
+   }
+  },
+  {
+   "candidate": "sku7",
+   "datetime_status": {
+    "listed": "valid"
+   },
+   "group": "7",
+   "input_rule_columns": [
+    "brand"
+   ],
+   "needs_input_rule": true,
+   "rank": 1,
+   "score": 1.6118289947509765,
+   "unseen": {
+    "brand": false
+   }
+  },
+  {
+   "candidate": "sku8",
+   "datetime_status": {
+    "listed": "missing"
+   },
+   "group": "7",
+   "input_rule_columns": [],
+   "needs_input_rule": true,
+   "rank": 2,
+   "score": 1.6069474458694457,
+   "unseen": {
+    "brand": false
+   }
+  },
+  {
+   "candidate": "sku9",
+   "datetime_status": {
+    "listed": "valid"
+   },
+   "group": "solo",
+   "input_rule_columns": [],
+   "needs_input_rule": false,
+   "rank": 1,
+   "score": 1.5713017642498015,
+   "unseen": {
+    "brand": false
+   }
+  }
+ ],
+ "task": "ranking"
+}

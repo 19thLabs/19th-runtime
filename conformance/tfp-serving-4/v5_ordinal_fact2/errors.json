@@ -1,0 +1,61 @@
+[
+ {
+  "column": "x",
+  "error": "absent",
+  "id": "0:x:absent",
+  "rows": [
+   {
+    "tier": "t3",
+    "z": "-1.51"
+   }
+  ],
+  "scope": "serving"
+ },
+ {
+  "column": "x",
+  "error": "invalid",
+  "id": "1:x:invalid",
+  "rows": [
+   {
+    "tier": "t3",
+    "x": {
+     "a": 1
+    },
+    "z": "-1.51"
+   }
+  ],
+  "scope": "serving"
+ },
+ {
+  "column": "x",
+  "error": "invalid",
+  "id": "2:x:invalid",
+  "rows": [
+   {
+    "tier": "t3",
+    "x": [
+     1,
+     2
+    ],
+    "z": "-1.51"
+   }
+  ],
+  "scope": "serving"
+ },
+ {
+  "column": "z",
+  "error": "invalid",
+  "id": "3:z:invalid",
+  "rows": [
+   {
+    "tier": "t3",
+    "x": null,
+    "z": [
+     1,
+     2
+    ]
+   }
+  ],
+  "scope": "serving"
+ }
+]

@@ -1,0 +1,17 @@
+[
+ {
+  "column": "e",
+  "error": "VECTOR_LENGTH",
+  "id": "0:e:VECTOR_LENGTH",
+  "rows": [
+   {
+    "e": [
+     1,
+     2,
+     3
+    ]
+   }
+  ],
+  "scope": "vector"
+ }
+]

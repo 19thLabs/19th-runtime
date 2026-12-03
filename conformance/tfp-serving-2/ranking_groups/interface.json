@@ -1,0 +1,40 @@
+{
+ "candidate_column": "item",
+ "effective_inputs": [
+  {
+   "kind": "numeric",
+   "name": "bm25"
+  },
+  {
+   "kind": "categorical",
+   "name": "brand"
+  },
+  {
+   "formats": [
+    "%Y-%m-%d"
+   ],
+   "kind": "datetime",
+   "name": "listed",
+   "parts": [
+    "epoch_days",
+    "year",
+    "month",
+    "day",
+    "dayofweek"
+   ]
+  },
+  {
+   "kind": "numeric",
+   "name": "price"
+  }
+ ],
+ "group_column": "query",
+ "input_columns": [
+  "bm25",
+  "brand",
+  "listed",
+  "price"
+ ],
+ "output_kind": "ranking_score",
+ "task": "ranking"
+}

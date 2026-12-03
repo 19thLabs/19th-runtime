@@ -1,0 +1,242 @@
+[
+ {
+  "area": 96.549,
+  "city": "oslo",
+  "rooms": 1
+ },
+ {
+  "area": null,
+  "city": "lima",
+  "rooms": "8"
+ },
+ {
+  "area": "215.503",
+  "city": "rome",
+  "rooms": "n/a"
+ },
+ {
+  "area": "309009.72",
+  "city": "lima",
+  "rooms": "4"
+ },
+ {
+  "area": -3931.0549,
+  "city": "rome",
+  "rooms": 1
+ },
+ {
+  "area": "26.513",
+  "city": "kyiv",
+  "rooms": "true"
+ },
+ {
+  "area": "1e-3",
+  "city": "lima",
+  "rooms": "1"
+ },
+ {
+  "area": null,
+  "city": "rome",
+  "rooms": "7"
+ },
+ {
+  "area": 157.321,
+  "city": null,
+  "rooms": 10
+ },
+ {
+  "area": "144.569",
+  "city": "oslo",
+  "rooms": "10"
+ },
+ {
+  "area": "161.257",
+  "city": "lima",
+  "rooms": "9"
+ },
+ {
+  "area": "117.618",
+  "city": "rome",
+  "rooms": "n/a"
+ },
+ {
+  "area": 281.895,
+  "city": null,
+  "rooms": 6
+ },
+ {
+  "area": null,
+  "city": "kyiv",
+  "rooms": "6"
+ },
+ {
+  "area": "381927.00",
+  "city": null,
+  "rooms": "0"
+ },
+ {
+  "area": "224.700",
+  "city": "rome",
+  "rooms": "9"
+ },
+ {
+  "area": 152.236,
+  "city": "rome",
+  "rooms": 9
+ },
+ {
+  "area": "-184.2790",
+  "city": "rome",
+  "rooms": "4"
+ },
+ {
+  "area": "201.914",
+  "city": "lima",
+  "rooms": "7"
+ },
+ {
+  "area": null,
+  "city": "rome",
+  "rooms": "1"
+ },
+ {
+  "area": 340.616,
+  "city": "kyiv",
+  "rooms": "n/a"
+ },
+ {
+  "area": "242.620",
+  "city": "oslo",
+  "rooms": "2"
+ },
+ {
+  "area": "260.252",
+  "city": "oslo",
+  "rooms": true
+ },
+ {
+  "area": "325.286",
+  "city": "oslo",
+  "rooms": "3"
+ },
+ {
+  "area": 231.568,
+  "city": null,
+  "rooms": 5
+ },
+ {
+  "area": "1e-3",
+  "city": null,
+  "rooms": "1"
+ },
+ {
+  "area": "214.796",
+  "city": "oslo",
+  "rooms": "4"
+ },
+ {
+  "area": "437.692",
+  "city": "oslo",
+  "rooms": "3"
+ },
+ {
+  "area": 292.175,
+  "city": "rome",
+  "rooms": 9
+ },
+ {
+  "area": "324.188",
+  "city": "lima",
+  "rooms": "n/a"
+ },
+ {
+  "area": "-1673.8356",
+  "city": "kyiv",
+  "rooms": "3"
+ },
+ {
+  "area": null,
+  "city": "kyiv",
+  "rooms": "2"
+ },
+ {
+  "area": 367.628,
+  "city": "rome",
+  "rooms": 2
+ },
+ {
+  "area": "239.543",
+  "city": null,
+  "rooms": "8"
+ },
+ {
+  "area": "143.574",
+  "city": "lima",
+  "rooms": "1"
+ },
+ {
+  "area": "106.803",
+  "city": "lima",
+  "rooms": "1"
+ },
+ {
+  "area": 80626.03,
+  "city": "oslo",
+  "rooms": 2
+ },
+ {
+  "area": null,
+  "city": "rome",
+  "rooms": "6"
+ },
+ {
+  "area": "47.709",
+  "city": "rome",
+  "rooms": "n/a"
+ },
+ {
+  "area": "385.350",
+  "city": null,
+  "rooms": "true"
+ },
+ {
+  "area": 168.798,
+  "city": "lima",
+  "rooms": 6
+ },
+ {
+  "area": "154.951",
+  "city": "lima",
+  "rooms": "1"
+ },
+ {
+  "area": "81.301",
+  "city": null,
+  "rooms": "5"
+ },
+ {
+  "area": "-3394.2237",
+  "city": "kyiv",
+  "rooms": "2"
+ },
+ {
+  "area": 0.001,
+  "city": "oslo",
+  "rooms": 4
+ },
+ {
+  "area": "369.521",
+  "city": "lima",
+  "rooms": "9"
+ },
+ {
+  "area": "254.761",
+  "city": "lima",
+  "rooms": "0"
+ },
+ {
+  "area": "420724.02",
+  "city": null,
+  "rooms": "n/a"
+ }
+]

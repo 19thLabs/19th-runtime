@@ -1,0 +1,267 @@
+{
+ "cases": [
+  {
+   "case": "binary_datetime_event",
+   "errors": 10,
+   "factored": [],
+   "files": {
+    "bundle.json": "4c1c5ada56fd5fa83d8c89c0322b44e96f128a11fa33127053e8bd666e1afeee",
+    "errors.json": "c6ed3933419bfc559d1a51f57073d81f0e556377a753dc2d3b90a5933c819860",
+    "expected.json": "233d569bd77bcaecf8836eb43d9f54c96e6f536757e14bb99cb6dcf8f53c407a",
+    "interface.json": "f08e2a8481bcdd8028cc60adf6d80f7e194aaa90cebd8d0c6f3af5fcc860d47c",
+    "load_errors.json": "cbe18d7c267bf377c23c1e678aadcd96ffc339db2d0c2d4fe6223461be902de6",
+    "model.tfpb": "8e43999aaad74f7ae9ea4ac7de8b2bcbb6345341fa1b55e80468de42440b27c3",
+    "producer/private.tfpb": "10d085dac34bd07f081f71770a8dbc15f9021183e3564fcd838d00a4216fe605",
+    "rows.csv": "069f115f4378fd489eb1ebb8a34fcfa5000efdc29d89ace5303c89e1f4d0b48d",
+    "rows.json": "357183840d2109ee328be5d2360219680058ac706bbb019fc04c5e73d6d94e94"
+   },
+   "format": "tfp-model-v3.1",
+   "load_errors": 22,
+   "networks": 2,
+   "rows": 24,
+   "rows_needing_input_rule": [
+    3,
+    4,
+    5,
+    13,
+    14,
+    16,
+    23
+   ],
+   "task": "binary"
+  },
+  {
+   "case": "multiclass_datetime_iso",
+   "errors": 10,
+   "factored": null,
+   "files": {
+    "bundle.json": "fc87dc3a56f71d5a4cabb93cf709e29c01137f89a2325d74390f2a84db681041",
+    "errors.json": "f1a4a249ab45c8826af99e6036c9177ab76a68d0f5ef87dd3887afa7130acf52",
+    "expected.json": "d80eb5ba5a081406ac5462664266a7ef965a8e1951897cee986cbd632808c376",
+    "interface.json": "5dc27497ae3c3b7d0bd7e2f5e5bfa00bd1b4642f0b82a943084a986e4852b384",
+    "load_errors.json": "e7fabe9860e19a1183bcfb3f4cd9a70a30f845d0c8a0853796f0414969397de6",
+    "model.tfpb": "f6b2d114896e27b397411301f7b57e4a120234354cf7df4de5c611daa7c87291",
+    "producer/private.tfpb": "c571a2354edb9cdb93f3fe77ba7a1e7d7a0e10fd9a1f2b951b885a69514cd451",
+    "rows.csv": "addb28ab3507a3cd08ec35e86102d59fc5e3a20c85394a4ac28c0daab73484a2",
+    "rows.json": "3ff7a90e3129e3e52073167641d910432fa7d1f1907fe602055d4fef1723c6d0"
+   },
+   "format": "tfp-model-v2",
+   "load_errors": 22,
+   "networks": 1,
+   "rows": 12,
+   "rows_needing_input_rule": [
+    1,
+    2,
+    10
+   ],
+   "task": "multiclass"
+  },
+  {
+   "case": "regression_datetime_median",
+   "errors": 8,
+   "factored": [
+    0,
+    1,
+    2,
+    3,
+    4,
+    5
+   ],
+   "files": {
+    "bundle.json": "3ee71f9bd8b70f99eb2b3a6eead0c8b7a880a2853f91e44f7fd1e81a68c27204",
+    "errors.json": "c32d9c6ef8bd75ae295744be8568f148814253a7ab3a0856fbca3ea320b20874",
+    "expected.json": "5ff1b0c1832281e90c1365cfca8bf4220ec3a4d522aea068d207b896e7987f27",
+    "interface.json": "c0dc7bbb709c212e7b516693aed634978b17b56ff9eef4b8091bb039f7391a16",
+    "load_errors.json": "4b01b6566dc980a022ed9c09fb940762131851620369b65cb632b47dfc77b85c",
+    "model.tfpb": "9a71708821a707dafeb7595d5e69b26b19da163362498186b95b8ec3cfd08f34",
+    "producer/private.tfpb": "e4fcb4172cd44021237172607f6bd8d77d361596dd5137056d007e86ab069afb",
+    "rows.csv": "23d423efaf9cddba2e9d61fbf6a047cafe80dcef1b84b0399c1b40ca5df631f8",
+    "rows.json": "fcf72793830e497b948441c44f23efaf456394c98457df24133c718dde7e09db"
+   },
+   "format": "tfp-model-v3.1",
+   "load_errors": 21,
+   "networks": 2,
+   "rows": 10,
+   "rows_needing_input_rule": [],
+   "task": "regression"
+  },
+  {
+   "case": "ordinal_integer_grades",
+   "errors": 12,
+   "factored": [
+    0,
+    1,
+    2,
+    3,
+    4,
+    5,
+    6,
+    7,
+    9
+   ],
+   "files": {
+    "bundle.json": "3c23056f0285508b143fe8220cf7189f38794802aaf93ba25ab9b413b0ad3bc1",
+    "errors.json": "ccc5cdcfeba7b8c4e052cc21797c9c887d081922bba1302ae7fd2bfb93b0510a",
+    "expected.json": "4b31a16ad4cd6e36b61628b22ee7c39a036f0c0c1777a6b42f2a28a2c30a6d18",
+    "interface.json": "8f9d08939e5d055640e26b75ed36eb4980f312d66bf821559022c163c0bfe8e9",
+    "load_errors.json": "39d56ee471d087a54c9499e3e447d991d4f09719d6b8937f32b660e7ecfca542",
+    "model.tfpb": "55ecbcdb4dcdf3e833cf7354b2ba92fe9940acf4f775745ac07563432f282adf",
+    "producer/private.tfpb": "c2a4e40a81d18dbc9f6a84cf8249f48613acf883db6a5801c810b28edd255ebb",
+    "rows.csv": "afa2473f5a4fda6ae54cc72c79059dfefabee57caeaafa10769417fff9463622",
+    "rows.json": "74afd50d21f47b39e2f79a0fecd9aee153d2c63f09e80acf089905534f5402f4"
+   },
+   "format": "tfp-model-v3.1",
+   "load_errors": 27,
+   "networks": 2,
+   "rows": 14,
+   "rows_needing_input_rule": [
+    3,
+    10
+   ],
+   "task": "ordinal"
+  },
+  {
+   "case": "count_log1p_qmean",
+   "errors": 6,
+   "factored": null,
+   "files": {
+    "bundle.json": "89e6db4c523ca883976f608a6632bbdd74ce5fc0ebd9ec508bcc089682bb8000",
+    "errors.json": "0476251a2c5040ddb910f82839e658b09605d1f525c47bed0dc47372a61863b7",
+    "expected.json": "a56938c994240c77e792800bf57d00486914df9c0e6a526086ef243bdeeeda54",
+    "interface.json": "65860fb42a30162588d8ca309b10ca8b3abbfc4fc3294e61841003ac2d19d9e7",
+    "load_errors.json": "e20e519f976c56a07b38c2566e764b8eeb9906436247c888fd41c5539ce1a59d",
+    "model.tfpb": "97f86e036c488c71571505131493c4f74d6c9924a9fbc6a121436ca84cb69e75",
+    "producer/private.tfpb": "8d887554e240ff624a85459a7d185ac008b1d3441f64852ceced0adadf98d4a1",
+    "rows.csv": "b882d8322935f65fdc7a8ca03736390e37b0966f4220516e99fa8f04c4699ec6",
+    "rows.json": "528bf983caec8fded0d96a3a9f7a2553152bda8d6f1fef45e2cc8ed19658ec99"
+   },
+   "format": "tfp-model-v3",
+   "load_errors": 15,
+   "networks": 2,
+   "rows": 16,
+   "rows_needing_input_rule": [
+    4,
+    12
+   ],
+   "task": "count"
+  },
+  {
+   "case": "count_raw_clamp",
+   "errors": 4,
+   "factored": [],
+   "files": {
+    "bundle.json": "12841a26445780614edbbb0a255e6ca46d5efbf8fb686286d1ac7f165ac9944b",
+    "errors.json": "d8474ca6b53f3674e66cdd0621d3047bc8e1daa45124c2169bacb5616ef4581f",
+    "expected.json": "6c2190d782d69de68e989ffcaaf907aea9fc4d0dd4fd1635f0772d6c4ef8de17",
+    "interface.json": "b17996f2105a9ae5e4880f9325a252daa8f31138312fbea05506fecda4328953",
+    "load_errors.json": "c56349b17e6f7bb9670143ff99d6fcfb5010a2d86a9af7110c9dc4959c20e5e9",
+    "model.tfpb": "0615c0a7e7e6252d7dd08d1df603837ae76bfc4e211cbb1d78c40b3e8334be1a",
+    "producer/private.tfpb": "3fe3ef9a8b56d6df8e16c7569b2167a93c0452ed66fe8294da0bd65ba856d508",
+    "rows.csv": "284b72bc42743bc8306e0dbb835d81262136e8607c4420f165a61565355ffbad",
+    "rows.json": "7867ce0185c469a4e50d6f422e3bb3c9df9be476ac58cf275f7b891a213c32a9"
+   },
+   "format": "tfp-model-v3.1",
+   "load_errors": 15,
+   "networks": 1,
+   "rows": 14,
+   "rows_needing_input_rule": [
+    2,
+    8
+   ],
+   "task": "count"
+  },
+  {
+   "case": "multilabel_temperatures",
+   "errors": 10,
+   "factored": [],
+   "files": {
+    "bundle.json": "c8b8634af2654d76463f9f6fb2009eff4da7dde734f9201b37e4ea0f387d2867",
+    "errors.json": "b6f4c0f8d25ed51da0baeacee0767802b5fb656ea9f47b8700a1ac23b0bd2ef7",
+    "expected.json": "ca8aa508886b12aee756398812aae688461151b8f7b62d28df00ad5c2790d93a",
+    "interface.json": "05017a0f5d0814f06a1cb45f3aff9afb956d94feb1376ffeb809e1b83594e195",
+    "load_errors.json": "cb3cf6d02478a5ac7f38a975885b98ee67be7da95b768f642e3f71edd11ddc18",
+    "model.tfpb": "f387828d4c175efacdb73606775004a727f085c0415cd1e03668c575aa2f9f10",
+    "producer/private.tfpb": "6bad32eae2e4ea1ba51a761f3a0dcc0eda7ea54d6ecd2f5d13516fda88c361b4",
+    "rows.csv": "fbd8483ba02f5cf4d7061da094e74389a39f62777323bdca707838ad03291080",
+    "rows.json": "4b97371ea8d50e75c0038162b78c658bcc2f1a3afc8a7a9562e15129b8a9a588"
+   },
+   "format": "tfp-model-v3.1",
+   "load_errors": 30,
+   "networks": 2,
+   "rows": 16,
+   "rows_needing_input_rule": [
+    4,
+    12
+   ],
+   "task": "multilabel"
+  },
+  {
+   "case": "ranking_groups",
+   "errors": 24,
+   "factored": [
+    0,
+    1,
+    2,
+    3,
+    4,
+    5,
+    6,
+    8
+   ],
+   "files": {
+    "bundle.json": "a7e5f6e97dec9b254c0a9fbe0d6af1aaf0e39a809e18786ab6feaebd4343412d",
+    "errors.json": "8653d05868751fc8bc34df80b42ac0c65661ee1e08dbf4f4142199dcceaa0641",
+    "expected.json": "bef5cffef9649aaa6b81986b9f88911853b44b8eec468cb8c79d56940d266728",
+    "interface.json": "a82c17fd5722af77d08f27d344dd904f07c305527d1052a34cb6c39efc5d164f",
+    "load_errors.json": "1b7baddf7e5c2b609e757416d29b6e8507e32db7317bce9b2103ce760776002f",
+    "model.tfpb": "edadedaa12a7899ec019050f0ccb59d5c60c8d5272895acac8e7deaf9dd24fb6",
+    "producer/private.tfpb": "2b1971eb1a33755b59782051081559d2a5a0441b4a437aef652437872c8b687f",
+    "rows.csv": "b27f6f08d5692593f3b42a5161e28189e99ed44ae9cd8c7d703cb740b6a7fd41",
+    "rows.json": "3ea239ebfec4ef4f9f99f119639b566aaa01a097acd4aa26e539e57773dc5cee"
+   },
+   "format": "tfp-model-v3.1",
+   "load_errors": 30,
+   "networks": 1,
+   "rows": 10,
+   "rows_needing_input_rule": [
+    0,
+    1,
+    2,
+    3,
+    4,
+    7,
+    8
+   ],
+   "task": "ranking"
+  }
+ ],
+ "input_rule": {
+  "id": "spec rule",
+  "meaning": "a categorical value finds the level with its exact canonical text, else the one level equal to it ignoring ASCII letter case and surrounding spaces; a number column reads the texts true/false (any case) as 1/0. Rows with needs_input_rule true answer differently under a reader without this rule: send every row, and compare only rows with needs_input_rule false until the rule is adopted.",
+  "row_fields": [
+   "input_rule_columns",
+   "needs_input_rule"
+  ]
+ },
+ "producer": {
+  "recipe": "oracle-0.5.13@cd1b8e32dc755800b17e429ccda9d163f27fa0f9",
+  "reference_commit": "9056e96b2e00b8cca0af14db8ac7437cfa228b3c",
+  "seed": 20261010,
+  "sources_sha256": {
+   "toolbox/oracle/datetime_v1.py": "6a0d51829a2da12cc26d40737bac5aad9696bc853d0933cd29e445da494c515f",
+   "toolbox/oracle/public_export.py": "c91d4ec01eacb86724c33d810944302768ce2f98314da3e616061ea853974397",
+   "toolbox/oracle/source.py": "fc4ced5d7b03918edcaa3d2ae76deec55480f6fdd58b0c69fe09d1ebc1acbf9f"
+  }
+ },
+ "reference": {
+  "admission": "tfp-datetime/1: reference exporter toolbox/oracle/datetime_v1.classify (byte copy in ../datetime/datetime_v1.py)",
+  "input_rule": "spec rule",
+  "reader": "tools/table_fast_path/tfp/predict.py"
+ },
+ "schema": "tfp-serving2-conformance/1",
+ "synthetic": true,
+ "tolerance": {
+  "discrete": "exact: label_index, grade_index, positive, rank, group, candidate, range80 of count, datetime_status, unseen",
+  "float": "abs <= 1e-6 + 1e-6 * abs(reference)"
+ }
+}

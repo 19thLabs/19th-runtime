@@ -1,0 +1,48 @@
+[
+ {
+  "column": "age",
+  "error": "ABSENT_INPUT",
+  "id": "absent:age",
+  "rows": [
+   {
+    "region": "n"
+   }
+  ]
+ },
+ {
+  "column": "age",
+  "error": "NON_SCALAR",
+  "id": "non_scalar:age",
+  "rows": [
+   {
+    "age": [
+     1
+    ],
+    "region": "n"
+   }
+  ]
+ },
+ {
+  "column": "region",
+  "error": "ABSENT_INPUT",
+  "id": "absent:region",
+  "rows": [
+   {
+    "age": 18
+   }
+  ]
+ },
+ {
+  "column": "region",
+  "error": "NON_SCALAR",
+  "id": "non_scalar:region",
+  "rows": [
+   {
+    "age": 18,
+    "region": [
+     1
+    ]
+   }
+  ]
+ }
+]

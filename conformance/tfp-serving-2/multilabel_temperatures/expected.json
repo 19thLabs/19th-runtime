@@ -1,0 +1,382 @@
+{
+ "constants": {
+  "labels": [
+   "happy",
+   "sad",
+   "calm",
+   "loud"
+  ],
+  "levels": [
+   0.1,
+   0.2,
+   0.3,
+   0.4,
+   0.5,
+   0.6,
+   0.7,
+   0.8,
+   0.9
+  ],
+  "range80_scale": 1.0,
+  "values": null
+ },
+ "rows": [
+  {
+   "datetime_status": {
+    "joined": "valid"
+   },
+   "input_rule_columns": [],
+   "needs_input_rule": false,
+   "positive": [
+    true,
+    true,
+    false,
+    true
+   ],
+   "probabilities": [
+    0.5426486730575562,
+    0.5508144497871399,
+    0.41875919699668884,
+    0.5080376863479614
+   ],
+   "unseen": {
+    "genre": false
+   }
+  },
+  {
+   "datetime_status": {
+    "joined": "missing"
+   },
+   "input_rule_columns": [],
+   "needs_input_rule": false,
+   "positive": [
+    false,
+    false,
+    true,
+    true
+   ],
+   "probabilities": [
+    0.40828782320022583,
+    0.2864098846912384,
+    0.6223524212837219,
+    0.5012893080711365
+   ],
+   "unseen": {
+    "genre": false
+   }
+  },
+  {
+   "datetime_status": {
+    "joined": "invalid"
+   },
+   "input_rule_columns": [],
+   "needs_input_rule": false,
+   "positive": [
+    false,
+    false,
+    true,
+    false
+   ],
+   "probabilities": [
+    0.41405147314071655,
+    0.35680463910102844,
+    0.5626009702682495,
+    0.48800593614578247
+   ],
+   "unseen": {
+    "genre": false
+   }
+  },
+  {
+   "datetime_status": {
+    "joined": "valid"
+   },
+   "input_rule_columns": [],
+   "needs_input_rule": false,
+   "positive": [
+    true,
+    true,
+    false,
+    false
+   ],
+   "probabilities": [
+    0.5740064382553101,
+    0.593065619468689,
+    0.47927695512771606,
+    0.4772307872772217
+   ],
+   "unseen": {
+    "genre": false
+   }
+  },
+  {
+   "datetime_status": {
+    "joined": "valid"
+   },
+   "input_rule_columns": [
+    "genre"
+   ],
+   "needs_input_rule": true,
+   "positive": [
+    true,
+    true,
+    false,
+    true
+   ],
+   "probabilities": [
+    0.5617542862892151,
+    0.5257024168968201,
+    0.4341590404510498,
+    0.5040205121040344
+   ],
+   "unseen": {
+    "genre": false
+   }
+  },
+  {
+   "datetime_status": {
+    "joined": "invalid"
+   },
+   "input_rule_columns": [],
+   "needs_input_rule": false,
+   "positive": [
+    true,
+    true,
+    true,
+    true
+   ],
+   "probabilities": [
+    0.5027450919151306,
+    0.597629189491272,
+    0.5367040634155273,
+    0.5130366683006287
+   ],
+   "unseen": {
+    "genre": true
+   }
+  },
+  {
+   "datetime_status": {
+    "joined": "valid"
+   },
+   "input_rule_columns": [],
+   "needs_input_rule": false,
+   "positive": [
+    true,
+    true,
+    false,
+    true
+   ],
+   "probabilities": [
+    0.5398356318473816,
+    0.568448007106781,
+    0.433030903339386,
+    0.5009225010871887
+   ],
+   "unseen": {
+    "genre": false
+   }
+  },
+  {
+   "datetime_status": {
+    "joined": "missing"
+   },
+   "input_rule_columns": [],
+   "needs_input_rule": false,
+   "positive": [
+    false,
+    false,
+    true,
+    true
+   ],
+   "probabilities": [
+    0.45480191707611084,
+    0.4395170211791992,
+    0.5396875739097595,
+    0.5040298700332642
+   ],
+   "unseen": {
+    "genre": false
+   }
+  },
+  {
+   "datetime_status": {
+    "joined": "invalid"
+   },
+   "input_rule_columns": [],
+   "needs_input_rule": false,
+   "positive": [
+    false,
+    false,
+    true,
+    true
+   ],
+   "probabilities": [
+    0.4214010536670685,
+    0.4578607976436615,
+    0.5271956324577332,
+    0.5020849704742432
+   ],
+   "unseen": {
+    "genre": false
+   }
+  },
+  {
+   "datetime_status": {
+    "joined": "valid"
+   },
+   "input_rule_columns": [],
+   "needs_input_rule": false,
+   "positive": [
+    false,
+    false,
+    false,
+    false
+   ],
+   "probabilities": [
+    0.485282838344574,
+    0.4662514626979828,
+    0.46490541100502014,
+    0.4687744379043579
+   ],
+   "unseen": {
+    "genre": false
+   }
+  },
+  {
+   "datetime_status": {
+    "joined": "valid"
+   },
+   "input_rule_columns": [],
+   "needs_input_rule": false,
+   "positive": [
+    true,
+    false,
+    false,
+    false
+   ],
+   "probabilities": [
+    0.5343220829963684,
+    0.4385811686515808,
+    0.414219468832016,
+    0.49763432145118713
+   ],
+   "unseen": {
+    "genre": false
+   }
+  },
+  {
+   "datetime_status": {
+    "joined": "invalid"
+   },
+   "input_rule_columns": [],
+   "needs_input_rule": false,
+   "positive": [
+    true,
+    true,
+    true,
+    true
+   ],
+   "probabilities": [
+    0.5027450919151306,
+    0.597629189491272,
+    0.5367040634155273,
+    0.5130366683006287
+   ],
+   "unseen": {
+    "genre": false
+   }
+  },
+  {
+   "datetime_status": {
+    "joined": "valid"
+   },
+   "input_rule_columns": [
+    "genre"
+   ],
+   "needs_input_rule": true,
+   "positive": [
+    true,
+    true,
+    false,
+    true
+   ],
+   "probabilities": [
+    0.5426486730575562,
+    0.5508144497871399,
+    0.41875919699668884,
+    0.5080376863479614
+   ],
+   "unseen": {
+    "genre": false
+   }
+  },
+  {
+   "datetime_status": {
+    "joined": "missing"
+   },
+   "input_rule_columns": [],
+   "needs_input_rule": false,
+   "positive": [
+    false,
+    false,
+    true,
+    true
+   ],
+   "probabilities": [
+    0.47838327288627625,
+    0.4952144920825958,
+    0.5622108578681946,
+    0.528917133808136
+   ],
+   "unseen": {
+    "genre": true
+   }
+  },
+  {
+   "datetime_status": {
+    "joined": "invalid"
+   },
+   "input_rule_columns": [],
+   "needs_input_rule": false,
+   "positive": [
+    false,
+    false,
+    true,
+    true
+   ],
+   "probabilities": [
+    0.45480191707611084,
+    0.4395170211791992,
+    0.5396875739097595,
+    0.5040298700332642
+   ],
+   "unseen": {
+    "genre": false
+   }
+  },
+  {
+   "datetime_status": {
+    "joined": "valid"
+   },
+   "input_rule_columns": [],
+   "needs_input_rule": false,
+   "positive": [
+    true,
+    true,
+    false,
+    false
+   ],
+   "probabilities": [
+    0.5552662014961243,
+    0.5538574457168579,
+    0.45808145403862,
+    0.46533697843551636
+   ],
+   "unseen": {
+    "genre": false
+   }
+  }
+ ],
+ "task": "multilabel"
+}

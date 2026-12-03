@@ -1,0 +1,154 @@
+[
+ {
+  "column": "emb",
+  "error": "VECTOR_LENGTH",
+  "id": "0:emb:VECTOR_LENGTH",
+  "rows": [
+   {
+    "emb": [
+     0.5,
+     0.5,
+     0.5,
+     0.5,
+     0.5,
+     0.5,
+     0.5
+    ]
+   }
+  ],
+  "scope": "vector"
+ },
+ {
+  "column": "emb",
+  "error": "VECTOR_NOT_NUMERIC",
+  "id": "1:emb:VECTOR_NOT_NUMERIC",
+  "rows": [
+   {
+    "emb": [
+     true,
+     0.5,
+     0.5,
+     0.5,
+     0.5,
+     0.5,
+     0.5,
+     0.5
+    ]
+   }
+  ],
+  "scope": "vector"
+ },
+ {
+  "column": "emb",
+  "error": "VECTOR_NOT_NUMERIC",
+  "id": "2:emb:VECTOR_NOT_NUMERIC",
+  "rows": [
+   {
+    "emb": [
+     "1",
+     0.5,
+     0.5,
+     0.5,
+     0.5,
+     0.5,
+     0.5,
+     0.5
+    ]
+   }
+  ],
+  "scope": "vector"
+ },
+ {
+  "column": "emb",
+  "error": "VECTOR_NOT_NUMERIC",
+  "id": "3:emb:VECTOR_NOT_NUMERIC",
+  "rows": [
+   {
+    "emb": [
+     [
+      0.5
+     ],
+     [
+      0.5
+     ],
+     [
+      0.5
+     ],
+     [
+      0.5
+     ],
+     [
+      0.5
+     ],
+     [
+      0.5
+     ],
+     [
+      0.5
+     ],
+     [
+      0.5
+     ]
+    ]
+   }
+  ],
+  "scope": "vector"
+ },
+ {
+  "column": "emb",
+  "error": "VECTOR_ENCODING",
+  "id": "4:emb:VECTOR_ENCODING",
+  "rows": [
+   {
+    "emb": "[0.5, NaN, 1, 1, 1, 1, 1, 1]"
+   }
+  ],
+  "scope": "vector"
+ },
+ {
+  "column": "emb",
+  "error": "VECTOR_ENCODING",
+  "id": "5:emb:VECTOR_ENCODING",
+  "rows": [
+   {
+    "emb": " "
+   }
+  ],
+  "scope": "vector"
+ },
+ {
+  "column": "emb",
+  "error": "VECTOR_ENCODING",
+  "id": "6:emb:VECTOR_ENCODING",
+  "rows": [
+   {
+    "emb": "AAAAPwAAAD8AAAA/AAAAPwAAAD8AAAA/AAAAPw=="
+   }
+  ],
+  "scope": "vector"
+ },
+ {
+  "column": "emb",
+  "error": "invalid",
+  "id": "7:emb:invalid",
+  "rows": [
+   {
+    "emb": {
+     "a": 1
+    }
+   }
+  ],
+  "scope": "serving"
+ },
+ {
+  "column": "emb",
+  "error": "invalid",
+  "id": "8:emb:invalid",
+  "rows": [
+   {
+    "emb": 0.5
+   }
+  ],
+  "scope": "serving"
+ }
+]
