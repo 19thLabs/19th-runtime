@@ -15,7 +15,7 @@ Run 19th models locally in your application. 19th compiles examples of a structu
 
 - **Data-only binary (no code execution)** — Parsed by a memory-safe, ~1 MB Rust core with integrity checksums (nothing like Python `pickle`).
 - **Preprocessing bundled with weights** — Column schema, numeric scaling, category lookups, date parsing, and missing-value handling live alongside the quantized 8-bit weights, eliminating training-serving skew across languages.
-- **No raw training rows stored** — Contains only learned weights and summary schema/encoding tables.
+- **No raw training rows stored** — Contains only learned weights and summary schema/encoding tables (plus the compact text reader for `in_file` text models).
 
 ## Model capabilities
 
@@ -23,7 +23,7 @@ Run 19th models locally in your application. 19th compiles examples of a structu
 
 - **Tabular data** — Use numbers, categories, and dates together in a row. A plan name, account age, and signup date can all be inputs to the same model.
 - **Text, image, and audio vectors** — Bring fixed-length numeric embeddings from your own pipeline for images, audio, text, or other unstructured data. Use the same encoder at training and prediction time.
-- **Raw text** — Train directly on descriptions, reviews, or messages with `text_columns: "in_file"` (runs directly from raw text inside the `.tfpb` file, fully offline) or `text_columns: "hosted"` (the [hosted prediction API](https://www.19th.com/docs/inference) accepts raw text directly; for local inference, run `tfp-run model.tfpb --info` to inspect `text_encoding` and pass the matching `<column>__emb` vector). See the [Runtimes & SDK docs](https://www.19th.com/docs/runtimes) for details.
+- **Raw text** — Train directly on descriptions, reviews, or messages with `text_columns: "in_file"`, which runs from raw text inside the `.tfpb` file, fully offline. With `text_columns: "hosted"`, [hosted predictions](https://www.19th.com/docs/inference) take raw text; locally, pass each column's `<column>__emb` vector (see `tfp-run model.tfpb --info`). See the [Runtimes & SDK docs](https://www.19th.com/docs/runtimes) for details.
 
 ### Prediction types
 
@@ -67,8 +67,8 @@ Put one object per row in a JSON array, using the model’s column names as keys
 
 Native targets include Linux on x86-64 and ARM64, macOS on Apple silicon, and Windows on x86-64. Linux supports shared libraries with `glibc` and static linking with `musl`.
 
-- **Python** — Prebuilt wheels for Linux, macOS, and Windows with automatic bundled-library lookup. [Releases](https://github.com/19thLabs/19th-runtime/releases) · [Python snippets](https://www.19th.com/docs/runtimes)
-- **Browser and Node.js (WASM)** — Zero-dependency WebAssembly package for client-side and server-side JS/TS. [Releases](https://github.com/19thLabs/19th-runtime/releases) · [JavaScript snippets](https://www.19th.com/docs/runtimes)
+- **Python** — Prebuilt wheels for Linux, macOS, and Windows with automatic bundled-library lookup (`model.predict` and `model.explain`). [Releases](https://github.com/19thLabs/19th-runtime/releases) · [Python snippets](https://www.19th.com/docs/runtimes)
+- **Browser and Node.js (WASM)** — Zero-dependency WebAssembly package for client-side and server-side JS/TS (`model.predict` and `model.explain`). [Releases](https://github.com/19thLabs/19th-runtime/releases) · [JavaScript snippets](https://www.19th.com/docs/runtimes)
 - **iOS and Android** — Prebuilt Swift XCFramework and Android AAR packages for on-device inference. [Releases](https://github.com/19thLabs/19th-runtime/releases) · [Platform table](https://www.19th.com/docs/runtimes)
 - **Rust** — Open the model bytes with `tfp_sdk::Session::open(&model_bytes)`. Keep the session and call `predict_json` for each batch of rows. [Rust SDK](https://github.com/19thLabs/19th-runtime/tree/main/sdk/core)
 - **C, C++, Zig, and Go** — Use `tfp_open` to open a session, `tfp_predict` to score rows, and `tfp_explain` for per-row feature attributions. The CLI source shows the complete lifecycle, including how to free the result. [C example](https://github.com/19thLabs/19th-runtime/blob/main/sdk/native/tfp_run.c) · [Public header](https://github.com/19thLabs/19th-runtime/blob/main/sdk/include/tfp.h)
