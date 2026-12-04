@@ -619,6 +619,26 @@ pub fn blend_classes(z: &[f32], temperature: Option<f32>, tree: &[f64], w: f64, 
     }
 }
 
+/// Class tasks with `blend.rule == "residual"` (tfp-runtime-0.14): add tree logits directly to `z / T`.
+pub fn blend_classes_residual(z: &[f32], temperature: Option<f32>, tree: &[f64], p: &mut [f32]) {
+    let k = z.len();
+    let mut mix: Vec<f64> = z
+        .iter()
+        .map(|&v| match temperature { Some(t) => v / t, None => v } as f64)
+        .collect();
+    if tree.len() == 1 && k == 2 {
+        mix[1] += tree[0];
+    } else {
+        for (a, &b) in mix.iter_mut().zip(tree) {
+            *a += b;
+        }
+    }
+    log_softmax(&mut mix);
+    for (o, &v) in p.iter_mut().zip(&mix) {
+        *o = v.exp() as f32;
+    }
+}
+
 /// Regression: the mean moves to w mean + (1 - w) tree0 (mean in target units).
 #[inline]
 pub fn blend_mean(mean: f64, tree0: f64, w: f64) -> f64 {

@@ -82,6 +82,8 @@ pub struct VectorField {
     /// enters the first layer and the file stores no `vec<j>.weight` / `.bias`.
     pub projection_width: usize,
     pub sources: Option<(usize, usize)>,
+    /// Native text block field (kind "text"): the reader's projection inputs and missing flag's feature index.
+    pub text: Option<(Vec<usize>, usize)>,
     /// Tool 0.11.12 / SDK 0.13.1: a hosted-text field's raw text column (`<col>` of `<col>__emb`, hosted_text_column);
     /// None for every other field. A row that sends that text without the vector is refused (Prep::try_row, TEXT_VECTOR_MISSING).
     pub hosted_text: Option<String>,
@@ -100,6 +102,14 @@ impl VectorField {
             e += z * z;
         }
         Some((n2.sqrt(), e / self.dimension as f64))
+    }
+    /// A native text field's carrier from one prepared row x (the features after the median fill): the inputs
+    /// normalised as `normalize`, positive zeros and the flag 1 where the missing input is >= 0.5.
+    pub fn text_carrier(&self, x: &[f32]) -> Result<Vec<f32>> {
+        let (ins, miss) = self.text.as_ref().ok_or_else(|| err("not a native text field"))?;
+        let missing = x[*miss] as f64 >= 0.5;
+        let values: Vec<f32> = if missing { vec![0.0; ins.len()] } else { ins.iter().map(|&i| x[i]).collect() };
+        self.normalize(&ParsedVector { values, missing })
     }
     pub fn normalize(&self, raw: &ParsedVector) -> Result<Vec<f32>> {
         let mut v = vector_v1::normalize_vector(raw, &self.mu, &self.sd).map_err(|e| err(format!("{}: {e}", self.name)))?;
@@ -259,13 +269,13 @@ pub fn from_model(m: &Json, arrays: &BTreeMap<String, Array>) -> Result<Vec<Vect
     let n = crate::network_count(m)?;
     let mut out: Vec<VectorField> = Vec::new();
     let mut encoders: Vec<Option<&Json>> = Vec::new();
-    let mut names = BTreeMap::new(); let mut pairs = BTreeSet::new(); let mut pair_seen = false;
+    let mut names = BTreeMap::new(); let mut pairs = BTreeSet::new(); let mut pair_seen = false; let mut text_seen = false;
     let mut declared = BTreeSet::new();
     for (j, f) in fields.iter().enumerate() {
         let object = f.as_object().ok_or_else(|| err("vector field must be an object"))?;
         let kind = f["kind"].as_str().ok_or_else(|| err("invalid vector kind"))?;
         let required = ["name", "kind", "dimension", "array_prefix", "spec", "projection_width", "missing_indicator"];
-        if required.iter().any(|k| !object.contains_key(*k)) || object.keys().any(|k| !required.contains(&k.as_str()) && !match kind { "vector" => matches!(k.as_str(), "encoder" | "columns" | "fingerprint"), "pair" => k == "sources", _ => false }) {
+        if required.iter().any(|k| !object.contains_key(*k)) || object.keys().any(|k| !required.contains(&k.as_str()) && !match kind { "vector" => matches!(k.as_str(), "encoder" | "columns" | "fingerprint"), "pair" => k == "sources", "text" => matches!(k.as_str(), "inputs" | "missing_input"), _ => false }) {
             return Err(err("invalid vector field keys"));
         }
         let name = f["name"].as_str().filter(|s| !s.is_empty() && s.chars().count() <= 4096).ok_or_else(|| err("invalid vector name"))?.to_string();
@@ -279,7 +289,22 @@ pub fn from_model(m: &Json, arrays: &BTreeMap<String, Array>) -> Result<Vec<Vect
         let missing_indicator = f["missing_indicator"].as_bool().ok_or_else(|| err("invalid vector missing indicator"))?;
         let encoder = f.get("encoder");
         let mut fingerprint = None;
+        let mut text = None;
+        if kind != "text" && text_seen { return Err(err("native text fields come after raw vectors and pairs")); }
         let sources = match kind {
+            "text" => {
+                text_seen = true;
+                let ins = f["inputs"].as_array().ok_or_else(|| err("invalid native text field"))?.iter()
+                    .map(|v| v.as_u64().map(|v| v as usize)).collect::<Option<Vec<usize>>>()
+                    .ok_or_else(|| err("invalid native text field"))?;
+                let miss = f["missing_input"].as_u64().ok_or_else(|| err("invalid native text field"))? as usize;
+                if ins.len() != dimension || projection_width != 0 || !missing_indicator || ins.contains(&miss)
+                    || ins.iter().collect::<BTreeSet<_>>().len() != ins.len() {
+                    return Err(err("invalid native text field"));
+                }
+                text = Some((ins, miss));
+                None
+            }
             "vector" => {
                 if pair_seen || dimension > vector_v1::MAX_DIMENSION { return Err(err("raw vectors must precede pairs and have D<=4096")); }
                 if let Some(e) = encoder {
@@ -336,7 +361,7 @@ pub fn from_model(m: &Json, arrays: &BTreeMap<String, Array>) -> Result<Vec<Vect
         };
         let hosted_text = if kind == "vector" { hosted_text_column(&name, encoder) } else { None };
         names.insert(name.clone(), j); encoders.push(encoder);
-        out.push(VectorField { fingerprint, name, columns, dimension, array_prefix: p, missing_indicator, projection_width, sources, hosted_text, mu, sd });
+        out.push(VectorField { fingerprint, name, columns, dimension, array_prefix: p, missing_indicator, projection_width, sources, text, hosted_text, mu, sd });
     }
     if arrays.keys().any(|k| is_vector_array(k) && !declared.contains(k)) { return Err(err("undeclared vector array")); }
     Ok(out)

@@ -8,7 +8,7 @@ pub const MAGIC: &[u8; 4] = b"TFPB";
 pub const VERSION: u32 = 1;
 pub const FORMAT: &str = "tfpb-v1";
 /// Structural metadata bounds; applications choose their own model memory budget.
-pub const MAX_HEADER_BYTES: usize = 4 * 1024 * 1024;
+pub const MAX_HEADER_BYTES: usize = 64 * 1024 * 1024;
 /// Prediction output bound, independent of model admission.
 pub const MAX_OUTPUT_ELEMENTS: usize = 16 * 1024 * 1024;
 pub const MAX_DIM: usize = 65536;
@@ -209,7 +209,7 @@ pub fn parse(bytes: &[u8], verify_crc: bool) -> Result<TfpbFile> {
     }
     let hlen = u32_at(bytes, 8) as usize;
     let doff = u32_at(bytes, 12) as usize;
-    if hlen > MAX_HEADER_BYTES { return Err(err("header exceeds 4 MiB limit")); }
+    if hlen > MAX_HEADER_BYTES { return Err(err("header exceeds 64 MiB limit")); }
     if 16 + hlen > bytes.len() || doff > bytes.len() || doff < 16 + hlen {
         return Err(err("truncated .tfpb header"));
     }

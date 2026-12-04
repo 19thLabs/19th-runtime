@@ -13,6 +13,7 @@ extern "C" {
     fn tfp_predict(session: *mut c_void, rows: *const u8, len: usize, point: u32, out: *mut Buffer) -> i32;
     fn tfp_predict_columns(session: *mut c_void, packet: *const u8, len: usize, point: u32, out: *mut Buffer) -> i32;
     fn tfp_predict_arrays(session: *mut c_void, packet: *const u8, len: usize, point: u32, out: *mut Buffer) -> i32;
+    fn tfp_explain(session: *mut c_void, request: *const u8, len: usize, out: *mut Buffer) -> i32;
     fn tfp_info(session: *mut c_void, out: *mut Buffer) -> i32;
     fn tfp_fork(session: *const c_void, child: *mut *mut c_void, error: *mut Buffer) -> i32;
     fn tfp_destroy(session: *mut c_void);
@@ -90,6 +91,9 @@ impl Model {
     }
     pub fn predict_arrays(&mut self, packet: &[u8], point: Point) -> Result<Bytes> {
         unsafe { let mut out = Buffer::empty(); let status = tfp_predict_arrays(self.handle.as_ptr(), packet.as_ptr(), packet.len(), point as u32, &mut out); take(status, out) }
+    }
+    pub fn explain_json(&mut self, request: &[u8]) -> Result<Bytes> {
+        unsafe { let mut out = Buffer::empty(); let status = tfp_explain(self.handle.as_ptr(), request.as_ptr(), request.len(), &mut out); take(status, out) }
     }
 }
 impl Drop for Model { fn drop(&mut self) { unsafe { tfp_destroy(self.handle.as_ptr()) } } }

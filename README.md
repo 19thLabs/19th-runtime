@@ -23,7 +23,7 @@ Run 19th models locally in your application. 19th compiles examples of a structu
 
 - **Tabular data** — Use numbers, categories, and dates together in a row. A plan name, account age, and signup date can all be inputs to the same model.
 - **Text, image, and audio vectors** — Bring fixed-length numeric embeddings from your own pipeline for images, audio, text, or other unstructured data. Use the same encoder at training and prediction time.
-- **Raw text (hosted encoding)** — Train directly on descriptions, reviews, or messages with `text_columns: "hosted"`. The [hosted prediction API](https://www.19th.com/docs/inference) accepts raw text directly; for local inference, run `tfp-run model.tfpb --info` to inspect `text_encoding` and pass the matching `<column>__emb` vector. See the [Runtimes & SDK docs](https://www.19th.com/docs/runtimes) for details.
+- **Raw text** — Train directly on descriptions, reviews, or messages with `text_columns: "in_file"` (runs directly from raw text inside the `.tfpb` file, fully offline) or `text_columns: "hosted"` (the [hosted prediction API](https://www.19th.com/docs/inference) accepts raw text directly; for local inference, run `tfp-run model.tfpb --info` to inspect `text_encoding` and pass the matching `<column>__emb` vector). See the [Runtimes & SDK docs](https://www.19th.com/docs/runtimes) for details.
 
 ### Prediction types
 
@@ -71,7 +71,7 @@ Native targets include Linux on x86-64 and ARM64, macOS on Apple silicon, and Wi
 - **Browser and Node.js (WASM)** — Zero-dependency WebAssembly package for client-side and server-side JS/TS. [Releases](https://github.com/19thLabs/19th-runtime/releases) · [JavaScript snippets](https://www.19th.com/docs/runtimes)
 - **iOS and Android** — Prebuilt Swift XCFramework and Android AAR packages for on-device inference. [Releases](https://github.com/19thLabs/19th-runtime/releases) · [Platform table](https://www.19th.com/docs/runtimes)
 - **Rust** — Open the model bytes with `tfp_sdk::Session::open(&model_bytes)`. Keep the session and call `predict_json` for each batch of rows. [Rust SDK](https://github.com/19thLabs/19th-runtime/tree/main/sdk/core)
-- **C, C++, Zig, and Go** — Use `tfp_open` to open a session and `tfp_predict` to score rows. The CLI source shows the complete lifecycle, including how to free the result. [C example](https://github.com/19thLabs/19th-runtime/blob/main/sdk/native/tfp_run.c) · [Public header](https://github.com/19thLabs/19th-runtime/blob/main/sdk/include/tfp.h)
+- **C, C++, Zig, and Go** — Use `tfp_open` to open a session, `tfp_predict` to score rows, and `tfp_explain` for per-row feature attributions. The CLI source shows the complete lifecycle, including how to free the result. [C example](https://github.com/19thLabs/19th-runtime/blob/main/sdk/native/tfp_run.c) · [Public header](https://github.com/19thLabs/19th-runtime/blob/main/sdk/include/tfp.h)
 - **Static Linux builds** — Link the `musl` archive with your target’s libc and unwinder. [Native linking guide](https://github.com/19thLabs/19th-runtime/blob/main/sdk/native/README.md) · [Zig link example](https://github.com/19thLabs/19th-runtime/blob/main/examples/zig_smoke.zig)
 
 <details>

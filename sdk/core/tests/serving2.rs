@@ -313,7 +313,7 @@ fn shared_set_answers_match_the_reference() {
         let (h, _) = parts(&c.bytes);
         assert_eq!(info["runtime_api"], "tfp-runtime-0.7", "{}", c.name);
         assert_eq!(info["runtime_version"], "0.10.0");
-        assert_eq!(info["supported_runtime_apis"], json!(["tfp-runtime-0.4", "tfp-runtime-0.6", "tfp-runtime-0.7", "tfp-runtime-0.8", "tfp-runtime-0.9", "tfp-runtime-0.10", "tfp-runtime-0.11", "tfp-runtime-0.12", "tfp-runtime-0.13"]));
+        assert_eq!(info["supported_runtime_apis"], json!(["tfp-runtime-0.4", "tfp-runtime-0.6", "tfp-runtime-0.7", "tfp-runtime-0.8", "tfp-runtime-0.9", "tfp-runtime-0.10", "tfp-runtime-0.11", "tfp-runtime-0.12", "tfp-runtime-0.13", "tfp-runtime-0.14"]));
         assert_eq!(info["self_contained"], true);
         assert_eq!(info["serving_contract"], h["manifest"]["serving"], "{}", c.name);
         assert_eq!(info["task"], c.interface["task"]);

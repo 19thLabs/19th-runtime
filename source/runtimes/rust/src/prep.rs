@@ -397,7 +397,7 @@ impl Prep {
                 _ => Src::Absent,
             })
             .collect();
-        let vectors: Vec<Option<usize>> = self.vectors.iter().map(|field| if field.sources.is_none() { raw.get(field.name.as_str()).copied() } else { None }).collect();
+        let vectors: Vec<Option<usize>> = self.vectors.iter().map(|field| if field.sources.is_none() && field.text.is_none() { raw.get(field.name.as_str()).copied() } else { None }).collect();
         let splits = self.vectors.iter().zip(&vectors).map(|(field, own)| match (&field.columns, own) {
             (Some(cols), None) if cols.iter().all(|c| raw.contains_key(c.as_str())) => Some(cols.iter().map(|c| raw.get(c.as_str()).copied()).collect()),
             _ => None,
@@ -473,7 +473,9 @@ impl Prep {
             // Parse every raw vector before constructing any pair, including missing pairs.
             let mut raw_vectors = Vec::with_capacity(self.vectors.len());
             for ((field, source), split) in self.vectors.iter().zip(&plan.vectors).zip(&plan.splits) {
-                let raw = if let Some((a, b)) = field.sources {
+                let raw = if field.text.is_some() {
+                    crate::vector_v1::ParsedVector { values: vec![], missing: true } // populated from prepared features below
+                } else if let Some((a, b)) = field.sources {
                     crate::vector_v1::pair_vector(&raw_vectors[a], &raw_vectors[b]).map_err(|e| err(format!("{}: {e}", field.name)))?
                 } else if let (None, Some(cols)) = (source, split) {
                     let cells: Vec<Cell> = cols.iter().map(|c| c.map(|i| rows.cell(r, i)).unwrap_or(Cell::Missing)).collect();
@@ -484,7 +486,9 @@ impl Prep {
                 };
                 raw_vectors.push(raw);
             }
-            for ((field, raw), block) in self.vectors.iter().zip(&raw_vectors).zip(&mut s.vectors) { *block = field.normalize(raw)?; }
+            for ((field, raw), block) in self.vectors.iter().zip(&raw_vectors).zip(&mut s.vectors) {
+                if field.text.is_none() { *block = field.normalize(raw)?; }
+            }
         }
         if let Some(fe) = &self.fe {
             let mut small = [Cell::Missing; 2];
@@ -544,6 +548,10 @@ impl Prep {
         for (k, &j) in self.indicators.iter().enumerate() {
             out[self.nf + k] = if s.raw[j].is_nan() { 1.0 } else { 0.0 };
         }
+        // Native text block fields' carriers from the prepared row.
+        for (field, block) in self.vectors.iter().zip(&mut s.vectors) {
+            if field.text.is_some() { *block = field.text_carrier(out)?; }
+        }
         Ok(())
     }
 
@@ -555,7 +563,7 @@ impl Prep {
         let mut out = serde_json::Map::new();
         for ((field, source), split) in self.vectors.iter().zip(&plan.vectors).zip(&plan.splits) {
             let Some(fp) = &field.fingerprint else { continue };
-            if field.sources.is_some() { continue; }
+            if field.sources.is_some() || field.text.is_some() { continue; }
             let mut stats = Vec::with_capacity(rows.n_rows());
             for r in 0..rows.n_rows() {
                 let raw = if let (None, Some(cols)) = (source, split) {
@@ -574,7 +582,7 @@ impl Prep {
     pub fn has_vectors(&self) -> bool { !self.vectors.is_empty() }
     pub fn raw_columns(&self, mut columns: Vec<String>) -> Vec<String> {
         for field in &self.vectors {
-            if field.sources.is_none() && !columns.contains(&field.name) { columns.push(field.name.clone()); }
+            if field.sources.is_none() && field.text.is_none() && !columns.contains(&field.name) { columns.push(field.name.clone()); }
         }
         columns
     }

@@ -87,8 +87,10 @@ pub struct LeafTrees {
     pub task: Task,
     /// D: the outputs per row (1 for binary and regression, the class count for multiclass).
     pub outputs: usize,
-    /// w: the file's share of the blend; the trees get 1 - w.
+    /// w: the file's share of the blend; the trees get 1 - w (or 1.0 when `residual` is true).
     pub weight: f64,
+    /// tfp-runtime-0.14 (`blend.rule == "residual"`): pure additive residual (`z/T + tree`, `mean + tree`, `w = 1.0`).
+    pub residual: bool,
     inputs: Vec<Input>,
     /// Preorder node words, trees concatenated (bits: input 0-9, threshold 10-17, missing 18-19, default left 20,
     /// right is a leaf 21, internal nodes of the left subtree 22-31).
@@ -149,10 +151,21 @@ impl LeafTrees {
         let d = want;
         let rule = if task == Task::Regression { "mean_shift" } else { "logprob" };
         let blend = s.get("blend").and_then(|b| b.as_object());
-        let weight = blend.filter(|b| b.len() == 2 && b.get("rule").and_then(|v| v.as_str()) == Some(rule))
-            .and_then(|b| b.get("weight")).filter(|v| v.is_number()).and_then(|v| v.as_f64())
-            .filter(|w| (0.0..=1.0).contains(w));
-        let weight = weight.ok_or_else(|| err(format!("leaf trees: blend must be {{rule: {rule:?}, weight from 0 to 1}}")))?;
+        let (weight, residual) = match blend.filter(|b| b.len() == 2) {
+            Some(b) if b.get("rule").and_then(|v| v.as_str()) == Some(rule) => {
+                let w = b.get("weight").filter(|v| v.is_number()).and_then(|v| v.as_f64())
+                    .filter(|w| (0.0..=1.0).contains(w))
+                    .ok_or_else(|| err(format!("leaf trees: blend must be {{rule: {rule:?}, weight from 0 to 1}}")))?;
+                (w, false)
+            }
+            Some(b) if b.get("rule").and_then(|v| v.as_str()) == Some("residual") => {
+                let w = b.get("weight").filter(|v| v.is_number()).and_then(|v| v.as_f64())
+                    .filter(|&w| w == 1.0)
+                    .ok_or_else(|| err("leaf trees: residual blend must be {rule: \"residual\", weight: 1.0}"))?;
+                (w, true)
+            }
+            _ => return Err(err(format!("leaf trees: blend must be {{rule: {rule:?}, weight from 0 to 1}} or {{rule: \"residual\", weight: 1.0}}"))),
+        };
         let bias = s.get("bias").and_then(|b| b.as_array()).filter(|b| b.len() == d)
             .and_then(|b| b.iter().map(|x| x.as_f64().filter(|v| x.is_number() && v.is_finite())).collect::<Option<Vec<f64>>>())
             .ok_or_else(|| err("leaf trees: bias: D finite numbers"))?;
@@ -250,7 +263,7 @@ impl LeafTrees {
                 }
             }
         }
-        Ok(LeafTrees { task, outputs: d, weight, inputs, nodes, leaves, trees, bias, tables: OnceLock::new() })
+        Ok(LeafTrees { task, outputs: d, weight, residual, inputs, nodes, leaves, trees, bias, tables: OnceLock::new() })
     }
 
     pub fn describe(&self) -> String {

@@ -33,7 +33,9 @@ pub mod kernels;
 /// The optional linear-base section (`linear_base`, `tfp-linear-base/1`) of a regression file: a float64 linear
 /// function of raw number columns, added to the mean and to every quantile.
 pub mod linear_base;
+pub mod native_text;
 pub mod net;
+pub mod plr_dcn;
 pub mod prep;
 /// The optional rate-trees section (`rate_trees`, `tfp-rate-trees/1`): count tables and symmetric trees blended with the
 /// file's answer.
@@ -45,6 +47,7 @@ pub mod leaf_trees;
 /// column sets, with trees or a mean of smoothed rates, moving a binary file's logit after the rate trees.
 pub mod rate_patterns;
 pub mod text;
+pub mod text_v1;
 pub mod vector_v1;
 pub mod vector_field;
 pub use vector_field::{VectorCell, VectorRecords};
@@ -179,6 +182,10 @@ pub struct Model {
     pub patterns: Option<rate_patterns::RatePatterns>,
     /// The optional linear base (None for a file without it, which answers exactly as before).
     pub base: Option<linear_base::LinearBase>,
+    /// The optional in-file native text section (`native_text`, `tfp-native-text-v1`).
+    pub native: Option<native_text::Native>,
+    /// The optional `PLR-DCNv2` side-committee section (`plr_dcn`, `tfp-plr-dcn/1`).
+    pub plr_dcn: Option<plr_dcn::PlrDcn>,
 }
 
 /// Answers for n rows. `logits` are the raw network outputs (n x n_out, row-major).
@@ -225,6 +232,8 @@ pub struct Scratch {
     ffrac: Vec<f32>,
     /// tfp-model-v5: squashed PBLD inputs shared across all PBLD networks in the block.
     pbld_v: Vec<f32>,
+    /// tfp-plr-dcn/1: reusable scratch buffers for PLR-DCNv2 evaluation.
+    plr_dcn: Option<plr_dcn::PlrDcnScratch>,
 }
 
 impl Scratch {
@@ -478,14 +487,19 @@ impl Model {
         // the rate-trees, leaf-trees, pattern and linear-base sections' arrays belong to no network; each is allowed
         // only with its manifest entry
         type Arrays = std::collections::BTreeMap<String, format::Array>;
+        let (native_arrays, arrays): (Arrays, Arrays) =
+            f.arrays.into_iter().partition(|(name, _)| native_text::is_native_array(name));
+        let (dcn_arrays, arrays): (Arrays, Arrays) =
+            arrays.into_iter().partition(|(name, _)| plr_dcn::is_plr_dcn_array(name));
         let (pattern_arrays, arrays): (Arrays, Arrays) =
-            f.arrays.into_iter().partition(|(name, _)| rate_patterns::is_pattern_array(name));
+            arrays.into_iter().partition(|(name, _)| rate_patterns::is_pattern_array(name));
         let (base_arrays, arrays): (Arrays, Arrays) =
             arrays.into_iter().partition(|(name, _)| linear_base::is_base_array(name));
         let (rate_arrays, arrays): (Arrays, Arrays) =
             arrays.into_iter().partition(|(name, _)| rate_trees::is_rate_array(name));
         let (leaf_arrays, arrays): (Arrays, Arrays) =
             arrays.into_iter().partition(|(name, _)| leaf_trees::is_leaf_array(name));
+        let native = native_text::Native::from_model(&m, &native_arrays)?;
         let base = if m.get(linear_base::KEY).is_some() {
             Some(linear_base::LinearBase::from_model(&m, task, &base_arrays)?)
         } else if !base_arrays.is_empty() {
@@ -544,9 +558,15 @@ impl Model {
         // each network's parsed arrays are dropped once it is built (only the packed weights stay)
         let mut per_net = per_net.into_iter();
         let net = net::Net::build_layout(&per_net.next().unwrap(), st, layer1, mode, prep.vector_fields(), lay(0))?;
-        if net.cont.len() + net.coded.len() != prep.width || net.cont.iter().chain(net.coded.iter()).any(|&i| i >= prep.width) {
-            return Err(err("network input index beyond the prepared columns"));
+        let text_ins: Vec<usize> = prep.vector_fields().iter().filter_map(|f| f.text.as_ref()).flat_map(|t| t.0.iter().copied()).collect();
+        {
+            let mut all: Vec<usize> = net.cont.iter().chain(net.coded.iter()).chain(text_ins.iter()).copied().collect();
+            all.sort_unstable();
+            if all.len() != prep.width || all.iter().enumerate().any(|(i, &x)| i != x) {
+                return Err(err("network input index beyond the prepared columns"));
+            }
         }
+        let plr_dcn = plr_dcn::PlrDcn::from_model(&m, prep.width, net.n_out, &dcn_arrays, mode)?;
         let mut more_nets = Vec::new();
         for (i, a) in per_net.enumerate().map(|(i, a)| (i + 1, a)) {
             let mut x = net::Net::build_layout(&a, st, layer1, mode, prep.vector_fields(), lay(i)).map_err(|e| err(format!("network {i}: {}", e.0)))?;
@@ -691,6 +711,8 @@ impl Model {
             leaf,
             patterns,
             base,
+            native,
+            plr_dcn,
         })
     }
 
@@ -717,9 +739,11 @@ impl Model {
         self.net.kernel = k;
         for n in &mut self.more_nets { n.kernel = k; }
     }
-    /// Weight bytes in memory, all networks.
+    /// Weight bytes in memory, all networks (plus PLR-DCNv2 side-committee if present).
     pub fn weight_bytes(&self) -> usize {
-        self.net.weight_bytes() + self.more_nets.iter().map(|n| n.weight_bytes()).sum::<usize>()
+        self.net.weight_bytes()
+            + self.more_nets.iter().map(|n| n.weight_bytes()).sum::<usize>()
+            + self.plr_dcn.as_ref().map_or(0, |d| d.weight_bytes())
     }
     /// The matrices run from int8 weights, all networks (network i's prefixed net<i>.).
     pub fn quantized(&self) -> Vec<String> {
@@ -752,6 +776,13 @@ impl Model {
         if let Some(features) = self.manifest.get("derived_features").and_then(|d| d.get("features")).and_then(|f| f.as_array()) {
             v.retain(|name| !features.iter().any(|f| f.get("name").and_then(|n| n.as_str()) == Some(name.as_str())));
         }
+        if let Some(nt) = &self.native {
+            let outs = nt.output_names();
+            v.retain(|name| !outs.contains(name));
+            for c in nt.columns() {
+                if !v.contains(&c) { v.push(c); }
+            }
+        }
         let mut v = self.prep.raw_columns(v);
         // a pattern section reads its columns from the raw row by name: one the networks do not read is still a raw
         // column of the file (a file without pattern sections lists exactly the columns it did before)
@@ -771,7 +802,10 @@ impl Model {
     }
 
     pub fn plan(&self, header: &[String]) -> Plan {
-        self.prep.plan(header)
+        match &self.native {
+            Some(nt) => self.prep.plan(&nt.header(header)),
+            None => self.prep.plan(header),
+        }
     }
 
     pub fn scratch(&self) -> Scratch {
@@ -784,6 +818,7 @@ impl Model {
             fpos: vec![0u32; if self.shared_pos { BLOCK * (self.net.cont.len() + self.net.coded.len()) } else { 0 }],
             ffrac: vec![0f32; if self.shared_pos { BLOCK * self.net.cont.len() } else { 0 }],
             pbld_v: vec![0f32; if self.shared_pbld.is_some() { BLOCK * self.net.cont.len() } else { 0 }],
+            plr_dcn: self.plr_dcn.as_ref().map(|d| d.scratch()),
         }
     }
 
@@ -809,6 +844,14 @@ impl Model {
     }
 
     pub fn try_logits_block(&self, plan: &Plan, rows: &dyn RowSource, start: usize, n: usize, s: &mut Scratch, out: &mut [f32]) -> Result<()> {
+        let nr;
+        let rows: &dyn RowSource = match &self.native {
+            Some(nt) if start.checked_add(n).map_or(false, |e| e <= rows.n_rows()) => {
+                nr = native_text::NativeRows::new(nt, rows, start, n)?;
+                &nr
+            }
+            _ => rows,
+        };
         let w = self.prep.width;
         let no = self.net.n_out;
         if start.checked_add(n).map_or(true, |end| end > rows.n_rows()) || n.checked_mul(no) != Some(out.len()) {
@@ -861,6 +904,9 @@ impl Model {
                 for a in o.iter_mut() {
                     *a /= k;
                 }
+            }
+            if let (Some(dcn), Some(ds)) = (&self.plr_dcn, s.plr_dcn.as_mut()) {
+                dcn.blend_block(&s.x, w, b, no, self.temperature, ds, o);
             }
             if self.prep.has_vectors() && o.iter().any(|v| !v.is_finite()) { return Err(err("nonfinite vector ensemble output")); }
             done += b;
@@ -925,6 +971,12 @@ impl Model {
     /// The tree section's outputs (rate trees or leaf-wise trees; n x D, float64, row-major); None for a file
     /// without one.
     pub fn rate_outputs(&self, rows: &dyn RowSource, threads: Threads) -> Result<Option<Vec<f64>>> {
+        if self.rate.is_none() && self.leaf.is_none() { return Ok(None); }
+        let nr;
+        let rows: &dyn RowSource = match &self.native {
+            Some(nt) => { nr = native_text::NativeRows::new(nt, rows, 0, rows.n_rows())?; &nr }
+            None => rows,
+        };
         if let Some(rt) = &self.rate { return tree_outputs(rt, rows, threads).map(Some); }
         if let Some(lt) = &self.leaf { return tree_outputs(lt, rows, threads).map(Some); }
         Ok(None)
@@ -941,6 +993,11 @@ impl Model {
     /// The pattern sections' outputs of a file with them (n x sections, float64, row-major); None for any other file.
     pub fn pattern_outputs(&self, rows: &dyn RowSource, threads: Threads) -> Result<Option<Vec<f64>>> {
         let Some(ps) = &self.patterns else { return Ok(None) };
+        let nr;
+        let rows: &dyn RowSource = match &self.native {
+            Some(nt) => { nr = native_text::NativeRows::new(nt, rows, 0, rows.n_rows())?; &nr }
+            None => rows,
+        };
         let n = rows.n_rows();
         let d = ps.sections.len();
         let size = n.checked_mul(d).filter(|v| *v <= format::MAX_OUTPUT_ELEMENTS).ok_or_else(|| err("prediction output bound exceeded"))?;
@@ -975,6 +1032,11 @@ impl Model {
     /// is an error.
     pub fn base_outputs(&self, rows: &dyn RowSource, threads: Threads) -> Result<Option<Vec<f64>>> {
         let Some(lb) = &self.base else { return Ok(None) };
+        let nr;
+        let rows: &dyn RowSource = match &self.native {
+            Some(nt) => { nr = native_text::NativeRows::new(nt, rows, 0, rows.n_rows())?; &nr }
+            None => rows,
+        };
         let n = rows.n_rows();
         if n > format::MAX_OUTPUT_ELEMENTS { return Err(err("prediction output bound exceeded")); }
         let plan = lb.plan(rows.header());
@@ -1018,8 +1080,8 @@ impl Model {
             }
             _ => return Err(err("a file with pattern sections needs their outputs (Model::pattern_outputs); other files take none")),
         };
-        let blend = self.rate.as_ref().map(|r| TreeBlend { weight: r.weight, outputs: r.outputs })
-            .or_else(|| self.leaf.as_ref().map(|l| TreeBlend { weight: l.weight, outputs: l.outputs }));
+        let blend = self.rate.as_ref().map(|r| TreeBlend { weight: r.weight, outputs: r.outputs, residual: false })
+            .or_else(|| self.leaf.as_ref().map(|l| TreeBlend { weight: l.weight, outputs: l.outputs, residual: l.residual }));
         let rt = match (blend, &rate) {
             (None, None) => None,
             (Some(rt), Some(t)) => {
@@ -1045,14 +1107,27 @@ impl Model {
                 let p = &mut o.probabilities[r * no..(r + 1) * no];
                 match (ps, rt) {
                     (Some((ps, po)), _) => {
-                        // binary: the logit of classes[1] from the float32 z / T, the rate trees' blend, each section
+                        // binary: the logit of classes[1] from the float32 z / T, the rate/leaf trees' blend, each section
                         let zt = |v: f32| match self.temperature { Some(t) => v / t, None => v } as f64;
                         let mut l = zt(z[1]) - zt(z[0]);
-                        if let Some((rt, t)) = rt { l = rt.weight * l + (1.0 - rt.weight) * t[r * rt.outputs]; }
+                        if let Some((rt, t)) = rt {
+                            l = if rt.residual {
+                                l + t[r * rt.outputs]
+                            } else {
+                                rt.weight * l + (1.0 - rt.weight) * t[r * rt.outputs]
+                            };
+                        }
                         let k = ps.sections.len();
                         rate_patterns::probabilities(ps.logit(l, &po[r * k..(r + 1) * k]), p);
                     }
-                    (None, Some((rt, t))) => rate_trees::blend_classes(z, self.temperature, &t[r * rt.outputs..(r + 1) * rt.outputs], rt.weight, p),
+                    (None, Some((rt, t))) => {
+                        let slice = &t[r * rt.outputs..(r + 1) * rt.outputs];
+                        if rt.residual {
+                            rate_trees::blend_classes_residual(z, self.temperature, slice, p);
+                        } else {
+                            rate_trees::blend_classes(z, self.temperature, slice, rt.weight, p);
+                        }
+                    }
                     (None, None) => softmax_into(z, self.temperature, p),
                 }
                 let mut best = 0;
@@ -1103,7 +1178,9 @@ impl Model {
                 let mut mean = z[0] as f64 * sc + mu;
                 if !self.quantiles_trained {
                     if self.log1p { mean = mean.exp_m1(); }
-                    if let Some((rt, t)) = rt { mean = rate_trees::blend_mean(mean, t[r], rt.weight); }
+                    if let Some((rt, t)) = rt {
+                        mean = if rt.residual { mean + t[r] } else { rate_trees::blend_mean(mean, t[r], rt.weight) };
+                    }
                     if let Some(b) = lb { mean = mean + b[r]; }   // linear base: the base plus the networks' difference
                     if count && mean.is_finite() { mean = mean.max(0.0); }
                     o.mean.push(mean); o.prediction.push(mean);
@@ -1123,8 +1200,8 @@ impl Model {
                     }
                 }
                 if let Some((rt, t)) = rt {
-                    // the mean moves to w mean + (1 - w) tree; the quantiles move with it
-                    let moved = rate_trees::blend_mean(mean, t[r], rt.weight);
+                    // the mean moves to w mean + (1 - w) tree (or mean + tree for residual); the quantiles move with it
+                    let moved = if rt.residual { mean + t[r] } else { rate_trees::blend_mean(mean, t[r], rt.weight) };
                     let shift = moved - mean;
                     mean = moved;
                     for v in &mut qd {
@@ -1232,11 +1309,12 @@ fn tree_outputs<T: TreeSection>(rt: &T, rows: &dyn RowSource, threads: Threads) 
     Ok(out)
 }
 
-/// A tree section's blend: the file's weight and the trees' outputs per row.
+/// A tree section's blend: the file's weight, the trees' outputs per row, and whether `rule == "residual"`.
 #[derive(Clone, Copy)]
 pub struct TreeBlend {
     pub weight: f64,
     pub outputs: usize,
+    pub residual: bool,
 }
 
 /// Logistic function in float64, without overflow (predict.sigmoid).

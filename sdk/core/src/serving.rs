@@ -41,17 +41,44 @@ pub const API_V12: &str = "tfp-runtime-0.12";
 /// (`tfp-fe-v1` and `tfp-fe-v2`, including Bet 3 `signed_log1p`, `eq_tol`, `row_stat`), computed from raw request
 /// columns before table preparation.
 pub const API_V13: &str = "tfp-runtime-0.13";
-/// The optional file sections' manifest keys (tfp-runtime-0.11, 0.12 and 0.13).
+/// tfp-serving/4 under tfp-runtime-0.14: every 0.13 file plus optional in-file native raw text (`native_text`,
+/// `tfp-native-text-v1` with `tfp-text-v1` / `tfp-text-v2` CJK), `PLR-DCNv2` side-committee (`plr_dcn`,
+/// `tfp-plr-dcn/1`), and `leaf_trees` `blend.rule = "residual"`.
+pub const API_V14: &str = "tfp-runtime-0.14";
+/// The optional file sections' manifest keys (tfp-runtime-0.11 through 0.14).
 const SECTION_KEYS: [&str; 3] = ["rate_trees", "leaf_trees", "rate_patterns"];
-/// The linear base's manifest key and its one array (tfp-runtime-0.12 and 0.13).
+/// The linear base's manifest key and its one array (tfp-runtime-0.12 through 0.14).
 const LINEAR_BASE_KEY: &str = "linear_base";
-/// The derived-features manifest key (tfp-runtime-0.13 only under serving/4).
+/// The derived-features manifest key (tfp-runtime-0.13 and 0.14 under serving/4).
 const DERIVED_FEATURES_KEY: &str = "derived_features";
 /// Why a serving/4 file with derived_features is refused under any older API.
 const DERIVED_FEATURES_NEEDS: &str = "derived_features needs tfp-runtime-0.13";
+/// The native text section's manifest key (tfp-runtime-0.14 only).
+const NATIVE_TEXT_KEY: &str = "native_text";
+/// Why a file with native_text (or its `ntr<i>.*` arrays) is refused under any older API.
+const NATIVE_TEXT_NEEDS: &str = "the native-text section needs tfp-runtime-0.14";
+/// Why a native text reader with a projection block is refused: only score-only readers are served.
+const NATIVE_BLOCK_REFUSED: &str = "the native-text block is not served";
+/// The PLR-DCNv2 side-committee manifest key (tfp-runtime-0.14 only).
+const PLR_DCN_KEY: &str = "plr_dcn";
+/// Why a file with plr_dcn (or its `dcn.*`/`dcn<i>.*` arrays) is refused under any older API.
+const PLR_DCN_NEEDS: &str = "the plr_dcn section needs tfp-runtime-0.14";
+/// Why a leaf_trees section with `blend.rule == "residual"` is refused under older APIs.
+const LEAF_RESIDUAL_NEEDS: &str = "leaf_trees residual blend needs tfp-runtime-0.14";
 const FORMAT_V5: &str = "tfp-model-v5";
 /// Every runtime API this SDK reads (bundle receipts and info.supported_runtime_apis).
-pub const RUNTIME_APIS: [&str; 9] = ["tfp-runtime-0.4", API, API_V2, API_V3, API_V4, API_V10, API_V11, API_V12, API_V13];
+pub const RUNTIME_APIS: [&str; 10] = [
+    "tfp-runtime-0.4",
+    API,
+    API_V2,
+    API_V3,
+    API_V4,
+    API_V10,
+    API_V11,
+    API_V12,
+    API_V13,
+    API_V14,
+];
 const SAFE_INTEGER: u64 = 9_007_199_254_740_991;
 /// tfp-datetime/1 date parts: these, optionally followed by hour.
 const DATE_PARTS: [&str; 5] = ["epoch_days", "year", "month", "day", "dayofweek"];
@@ -93,6 +120,8 @@ enum Kind {
     /// SDK 0.13.1: a hosted text input `<c>` (kind text with `text_encoding`): the session reads its embedding field
     /// `<c>__emb` at this position, as a Vector input; the text `<c>` is read by name (lib.rs `vector_absence`).
     HostedText,
+    /// SDK 0.14.0: an in-file native text reader's raw column (`tfp-runtime-0.14`): any string, number or boolean; never invalid.
+    Text,
 }
 struct Policy {
     name: String,
@@ -527,10 +556,10 @@ impl Contract {
         allowed.extend_from_slice(extra);
         object(s, &allowed)?;
         // serving/4 is read under 0.9 (tool 0.8.0), 0.10 (tool 0.10.0: also wide projections, raw_field_inputs),
-        // 0.11 (tool 0.11.7: also the optional file sections), 0.12 (tool 0.11.9: also the linear base), or
-        // 0.13 (also derived_features: tfp-fe-v1 / tfp-fe-v2).
+        // 0.11 (tool 0.11.7: also the optional file sections), 0.12 (tool 0.11.9: also the linear base),
+        // 0.13 (also derived_features: tfp-fe-v1 / tfp-fe-v2), or 0.14 (native_text, plr_dcn, leaf_trees residual).
         let (schema, apis): (&str, &[&'static str]) = if v4 {
-            (SCHEMA_V4, &[API_V4, API_V10, API_V11, API_V12, API_V13])
+            (SCHEMA_V4, &[API_V4, API_V10, API_V11, API_V12, API_V13, API_V14])
         } else if v3 {
             (SCHEMA_V3, &[API_V3])
         } else {
@@ -543,13 +572,30 @@ impl Contract {
         let Some(api) = api.filter(|_| s["schema"] == schema && s["task"] == m["task"]) else {
             return Err(err("unsupported or contradictory serving contract"));
         };
-        if m.get(LINEAR_BASE_KEY).is_some() && !matches!(api, API_V12 | API_V13) {
+        if m.get(NATIVE_TEXT_KEY).is_some() && api != API_V14 {
+            return Err(err(NATIVE_TEXT_NEEDS));
+        }
+        if m.get(PLR_DCN_KEY).is_some() && api != API_V14 {
+            return Err(err(PLR_DCN_NEEDS));
+        }
+        if m.get("leaf_trees")
+            .and_then(|lt| lt.get("blend"))
+            .and_then(|b| b.get("rule"))
+            .and_then(J::as_str)
+            == Some("residual")
+            && api != API_V14
+        {
+            return Err(err(LEAF_RESIDUAL_NEEDS));
+        }
+        if m.get(LINEAR_BASE_KEY).is_some() && !matches!(api, API_V12 | API_V13 | API_V14) {
             return Err(err(LINEAR_BASE_NEEDS));
         }
-        if SECTION_KEYS.iter().any(|k| m.get(*k).is_some()) && !matches!(api, API_V11 | API_V12 | API_V13) {
+        if SECTION_KEYS.iter().any(|k| m.get(*k).is_some())
+            && !matches!(api, API_V11 | API_V12 | API_V13 | API_V14)
+        {
             return Err(err("the rate-trees, leaf-trees and pattern sections need tfp-runtime-0.11"));
         }
-        if m.get(DERIVED_FEATURES_KEY).is_some() && api != API_V13 {
+        if m.get(DERIVED_FEATURES_KEY).is_some() && !matches!(api, API_V13 | API_V14) {
             return Err(err(DERIVED_FEATURES_NEEDS));
         }
         let new_task = matches!(task, "ordinal" | "count" | "multilabel" | "ranking");
@@ -579,6 +625,7 @@ impl Contract {
                 }
             }
         }
+        native_readers(m)?;
         let raw = if vectors {
             raw_field_inputs(m)?
         } else if let Some(fe) = &derived_spec {
@@ -586,6 +633,13 @@ impl Contract {
         } else {
             fitted.clone()
         };
+        // SDK 0.14.0 native text (tfp-runtime-0.14): the request sends the readers' text columns, never their outputs.
+        // For "both" files (in_file reader + hosted embedding `<c>__emb` on one column), `<c>` appears once in the
+        // contract at the hosted place while the session header also holds `<c>` at the reader's place (`session`).
+        let n_non_vector = raw.iter().take_while(|c| c["kind"] != "vector").count();
+        let merged = merged_text_inputs(m, &raw);
+        let session = native_inputs(m, raw.clone(), n_non_vector, &BTreeSet::new())?;
+        let raw = native_inputs(m, raw, n_non_vector, &merged)?;
         if !vectors && m.get("feature_layout").is_some() {
             return Err(err("feature_layout belongs to embedding columns"));
         }
@@ -664,6 +718,7 @@ impl Contract {
                     Kind::Datetime
                 }
                 Some("vector") if vectors => Kind::Vector,
+                Some("text") => Kind::Text,
                 _ => return Err(err("input kind is not qualified")),
             };
             if *p != policy_v2(name, kind) {
@@ -681,6 +736,35 @@ impl Contract {
                 null_error: false,
                 invalid_error: kind == Kind::Vector,
             });
+        }
+        // For "both" files (merged native + hosted text), reorder policies to match the session header's order:
+        // `<c>` at the reader's position uses Kind::Text, and `<c>__emb` at the hosted position uses Kind::HostedText.
+        if !merged.is_empty() {
+            let mut by_name: std::collections::BTreeMap<String, Policy> =
+                columns.into_iter().map(|p| (p.name.clone(), p)).collect();
+            columns = session
+                .iter()
+                .map(|c| {
+                    let name = c["name"].as_str().unwrap_or_default();
+                    by_name.remove(name).ok_or(()).or_else(|_| {
+                        if merged.contains(name) {
+                            Ok(Policy {
+                                name: name.into(),
+                                kind: Kind::Text,
+                                accepted: 7,
+                                absent_error: true,
+                                null_error: false,
+                                invalid_error: false,
+                            })
+                        } else {
+                            Err(err("contract input order/names differ from fitted features"))
+                        }
+                    })
+                })
+                .collect::<Result<Vec<_>>>()?;
+            if !by_name.is_empty() {
+                return Err(err("contract input order/names differ from fitted features"));
+            }
         }
         feature_layout(m, fitted)?;
         for (key, owner) in [
@@ -889,8 +973,17 @@ impl Policy {
                 Kind::Numeric => !text::num(value).is_finite(),
                 // Unreadable date text reads as missing in the runtime (tfp-datetime/1), and is counted there.
                 Kind::Datetime => false,
-                Kind::Vector | Kind::HostedText => false,
+                Kind::Vector | Kind::HostedText | Kind::Text => false,
             }
+    }
+}
+impl Contract {
+    /// Whether column `c` in session header order is a text (in-file or hosted) or raw vector column whose raw
+    /// value must be redacted in explanations (zero PII / zero raw embedding leakage).
+    pub fn is_text_or_vector_col(&self, c: usize) -> bool {
+        self.columns.get(c).map_or(false, |p| {
+            matches!(p.kind, Kind::Text | Kind::HostedText | Kind::Vector)
+        })
     }
 }
 pub struct Input<'a> {
@@ -923,7 +1016,7 @@ fn policy_v2(name: &str, kind: Kind) -> J {
     let mut p = serde_json::json!({"name":name,"accepted_types":["string","number","boolean"],
         "absent":"error","null":"as_missing","invalid":"as_missing"});
     match kind {
-        Kind::Numeric | Kind::HostedText => {}
+        Kind::Numeric | Kind::HostedText | Kind::Text => {}
         Kind::Categorical => p["unseen"] = "as_unseen".into(),
         Kind::Datetime => {
             p["accepted_types"] = serde_json::json!(["string"]);
@@ -1087,7 +1180,9 @@ fn raw_field_inputs(m: &J) -> Result<Vec<J>> {
     // Wider than 32, or 0 (no projection), only under tfp-serving/4 / tfp-runtime-0.10+, so a 0.8 / 0.9 reader never
     // half-reads such a file.
     let wide = m["serving"]["schema"] == SCHEMA_V4
-        && [API_V10, API_V11, API_V12, API_V13].iter().any(|a| m["serving"]["runtime_api"] == *a);
+        && [API_V10, API_V11, API_V12, API_V13, API_V14]
+            .iter()
+            .any(|a| m["serving"]["runtime_api"] == *a);
     let vectors = array(&m["vector_fields"])?;
     if vectors.is_empty() || vectors.len() > 16 {
         return Err(err("invalid vector field count"));
@@ -1448,7 +1543,121 @@ fn section_arrays(m: &J) -> Result<BTreeSet<String>> {
     if m.get(LINEAR_BASE_KEY).is_some() {
         names.insert(SECTION_BASE_ARRAY.to_string());
     }
+    for (i, reader) in native_readers(m)?.iter().enumerate() {
+        names.insert(format!("ntr{i}.idf"));
+        if reader["score"].as_u64().map_or(true, |c| c > 0) {
+            names.insert(format!("ntr{i}.score"));
+            names.insert(format!("ntr{i}.bias"));
+        }
+    }
+    if m.get(PLR_DCN_KEY).is_some() {
+        names.extend(tfp_rt::plr_dcn::expected_array_names(m)?);
+    }
     Ok(names)
+}
+
+fn is_native_array(name: &str) -> bool {
+    tfp_rt::native_text::is_native_array(name)
+}
+
+fn is_plr_dcn_array(name: &str) -> bool {
+    tfp_rt::plr_dcn::is_plr_dcn_array(name)
+}
+
+fn is_plr_dcn_quantizable(name: &str) -> bool {
+    let Some((_, rest)) = name.split_once('.') else {
+        return false;
+    };
+    rest == "plr.W"
+        || rest == "in_proj.weight"
+        || rest == "head.w1.weight"
+        || rest == "head.w2.weight"
+        || (rest.starts_with("cross") && (rest.ends_with(".u.weight") || rest.ends_with(".v.weight")))
+        || (rest.starts_with("deep") && (rest.ends_with(".w_gv.weight") || rest.ends_with(".w_out.weight")))
+}
+
+/// The native text readers of a file (empty without the section). Only score-only readers are served:
+/// a reader with a projection block (`projection > 0`) is refused.
+fn native_readers(m: &J) -> Result<Vec<J>> {
+    let Some(section) = m.get(NATIVE_TEXT_KEY) else {
+        return Ok(Vec::new());
+    };
+    let readers = array(&section["readers"])?;
+    if readers.is_empty() || readers.len() > 8 {
+        return Err(err("invalid native text reader count"));
+    }
+    if readers.iter().any(|r| r["projection"] != 0) {
+        return Err(err(NATIVE_BLOCK_REFUSED));
+    }
+    Ok(readers.to_vec())
+}
+
+/// Native readers' text columns `<c>` merged with a hosted text input (`<c>__emb` + `text_encoding`).
+fn merged_text_inputs(m: &J, raw: &[J]) -> BTreeSet<String> {
+    let Ok(readers) = native_readers(m) else {
+        return BTreeSet::new();
+    };
+    let policies = m["serving"]["preprocessing"]["columns"]
+        .as_array()
+        .cloned()
+        .unwrap_or_default();
+    readers
+        .iter()
+        .filter_map(|r| r["column"].as_str())
+        .filter(|c| {
+            let field = format!("{c}__emb");
+            raw.iter().any(|v| v["kind"] == "vector" && v["name"] == field.as_str())
+                && policies
+                    .iter()
+                    .any(|p| p["name"] == *c && p["text_encoding"]["field"] == field.as_str())
+        })
+        .map(str::to_owned)
+        .collect()
+}
+
+fn native_inputs(m: &J, raw: Vec<J>, n_non_vector: usize, merged: &BTreeSet<String>) -> Result<Vec<J>> {
+    let readers = native_readers(m)?;
+    if readers.is_empty() {
+        if m["vector_fields"]
+            .as_array()
+            .map_or(false, |f| f.iter().any(|f| f["kind"] == "text"))
+        {
+            return Err(err(NATIVE_BLOCK_REFUSED));
+        }
+        return Ok(raw);
+    }
+    let mut outputs = BTreeSet::new();
+    for r in &readers {
+        for o in array(&r["outputs"])? {
+            outputs.insert(
+                o.as_str()
+                    .ok_or_else(|| err("invalid native text output"))?
+                    .to_owned(),
+            );
+        }
+    }
+    let mut out: Vec<J> = raw[..n_non_vector]
+        .iter()
+        .filter(|c| !c["name"].as_str().map_or(false, |n| outputs.contains(n)))
+        .cloned()
+        .collect();
+    for r in &readers {
+        let name = r["column"]
+            .as_str()
+            .filter(|n| !n.is_empty())
+            .ok_or_else(|| err("invalid native text column"))?;
+        if outputs.contains(name) {
+            return Err(err("a native text column is another reader's output"));
+        }
+        if raw[..n_non_vector].iter().any(|c| c["name"] == name) {
+            return Err(err("a native text column is also a fitted column"));
+        }
+        if !out.iter().any(|c| c["name"] == name) && !merged.contains(name) {
+            out.push(serde_json::json!({"name": name, "kind": "text"}));
+        }
+    }
+    out.extend(raw[n_non_vector..].iter().cloned());
+    Ok(out)
 }
 
 /// The linear-base section's one array (int32, the raw number columns' indexes).
@@ -1464,6 +1673,16 @@ const SECTION_TREE_ARRAYS: [&str; 6] = ["keys", "counts", "features", "borders",
 /// A section array's dtype: f32 for borders and leaves, i32 for the rest (`rate.base.columns` among them); never
 /// quantized. None: not a section array.
 fn section_dtype(name: &str) -> Option<&'static str> {
+    if is_native_array(name) {
+        return Some("f32");
+    }
+    if is_plr_dcn_array(name) {
+        return if is_plr_dcn_quantizable(name) {
+            None
+        } else {
+            Some("f32")
+        };
+    }
     if let Some(role) = name.strip_prefix("leaf.") {
         return Some(if role == "leaves" { "f32" } else { "i32" });
     }
@@ -1598,8 +1817,9 @@ fn layout(h: &J, data: &[u8]) -> Result<()> {
             // A weight matrix [out, in]: one scale per output row. tfp-model-v5 Kronecker factors [r, m, m]: one
             // scale per factor row, shape [r, m].
             let kron = name.ends_with(".kron_a") || name.ends_with(".kron_b");
+            let plr_w = is_plr_dcn_array(name) && is_plr_dcn_quantizable(name);
             let rows = if kron { 2 } else { 1 };
-            if !(name.ends_with(".weight") || kron)
+            if !(name.ends_with(".weight") || kron || plr_w)
                 || shape.len() != rows + 1
                 || scale["dtype"] != "f32"
                 || scale["shape"] != J::Array(shape[..rows].to_vec())
@@ -1679,7 +1899,7 @@ pub fn load(bytes: &[u8], verified: bool) -> Result<Option<Contract>> {
     let len = u32_at(8);
     let Some(end) = 16usize
         .checked_add(len)
-        .filter(|&n| n <= bytes.len() && len <= 4 * 1024 * 1024)
+        .filter(|&n| n <= bytes.len() && len <= tfp_rt::format::MAX_HEADER_BYTES)
     else {
         return Ok(None);
     };
@@ -1695,7 +1915,7 @@ pub fn load(bytes: &[u8], verified: bool) -> Result<Option<Contract>> {
         return Ok(None);
     }
     let offset = u32_at(12);
-    if len > 2 * 1024 * 1024
+    if len > tfp_rt::format::MAX_HEADER_BYTES
         || u32_at(4) != 1
         || offset < end
         || offset >= bytes.len()
@@ -1724,16 +1944,46 @@ pub fn load(bytes: &[u8], verified: bool) -> Result<Option<Contract>> {
     let v4 = m["serving"]["schema"] == SCHEMA_V4;
     let v3 = m["serving"]["schema"] == SCHEMA_V3;
     let v2 = m["serving"]["schema"] == SCHEMA_V2 || v3 || v4;
-    // The linear base is valid under tfp-runtime-0.12 (and 0.13). Decided from the file's label alone, before any
+    // The linear base is valid under tfp-runtime-0.12, 0.13 and 0.14. Decided from the file's label alone, before any
     // key, array or section is read: its manifest key or its array under an older label refuses the file with the reason.
     if (m.get(LINEAR_BASE_KEY).is_some() || h["arrays"].get(SECTION_BASE_ARRAY).is_some())
-        && !matches!(m["serving"]["runtime_api"].as_str(), Some(API_V12 | API_V13))
+        && !matches!(m["serving"]["runtime_api"].as_str(), Some(API_V12 | API_V13 | API_V14))
     {
         return Err(err(LINEAR_BASE_NEEDS));
     }
-    // Derived features under serving/4 are valid only under tfp-runtime-0.13.
-    if m.get(DERIVED_FEATURES_KEY).is_some() && m["serving"]["runtime_api"] != API_V13 {
+    // Derived features under serving/4 are valid under tfp-runtime-0.13 and 0.14.
+    if m.get(DERIVED_FEATURES_KEY).is_some()
+        && !matches!(m["serving"]["runtime_api"].as_str(), Some(API_V13 | API_V14))
+    {
         return Err(err(DERIVED_FEATURES_NEEDS));
+    }
+    // Native text (`native_text` / `ntr<i>.*`) is valid strictly under tfp-runtime-0.14.
+    if (m.get(NATIVE_TEXT_KEY).is_some()
+        || h["arrays"]
+            .as_object()
+            .map_or(false, |a| a.keys().any(|k| is_native_array(k))))
+        && m["serving"]["runtime_api"] != API_V14
+    {
+        return Err(err(NATIVE_TEXT_NEEDS));
+    }
+    // PLR-DCNv2 (`plr_dcn` / `dcn.*` / `dcn<i>.*`) is valid strictly under tfp-runtime-0.14.
+    if (m.get(PLR_DCN_KEY).is_some()
+        || h["arrays"]
+            .as_object()
+            .map_or(false, |a| a.keys().any(|k| is_plr_dcn_array(k))))
+        && m["serving"]["runtime_api"] != API_V14
+    {
+        return Err(err(PLR_DCN_NEEDS));
+    }
+    // leaf_trees residual blend is valid strictly under tfp-runtime-0.14.
+    if m.get("leaf_trees")
+        .and_then(|lt| lt.get("blend"))
+        .and_then(|b| b.get("rule"))
+        .and_then(J::as_str)
+        == Some("residual")
+        && m["serving"]["runtime_api"] != API_V14
+    {
+        return Err(err(LEAF_RESIDUAL_NEEDS));
     }
     let mut keys = vec![
         "format",
@@ -1760,11 +2010,13 @@ pub fn load(bytes: &[u8], verified: bool) -> Result<Option<Contract>> {
     }
     if v4 {
         keys.push("pbld");
-        // present only under tfp-runtime-0.11+ (Contract::from_manifest; linear_base under 0.12+ and derived_features
-        // under 0.13 only, checked above); their content is checked by tfp-rt at load
+        // present only under tfp-runtime-0.11+ (Contract::from_manifest; linear_base under 0.12+, derived_features
+        // under 0.13+, native_text & plr_dcn under 0.14 only, checked above); their content is checked by tfp-rt at load
         keys.extend(SECTION_KEYS);
         keys.push(LINEAR_BASE_KEY);
         keys.push(DERIVED_FEATURES_KEY);
+        keys.push(NATIVE_TEXT_KEY);
+        keys.push(PLR_DCN_KEY);
     }
     object(m, &keys)?;
     object(
@@ -1825,6 +2077,7 @@ pub fn load(bytes: &[u8], verified: bool) -> Result<Option<Contract>> {
         return Err(err("embedded model data integrity failed"));
     }
     check_label_tokens(json)?;
+    native_readers(m)?;
     layout(&h, data)?;
     Ok(Some(Contract::from_manifest(&h["manifest"])?))
 }
@@ -2006,7 +2259,9 @@ mod vector_contract_tests {
         assert_eq!(Contract::from_manifest(&narrow).unwrap().runtime_api, API_V12);
         narrow["serving"]["runtime_api"] = json!(API_V13);
         assert_eq!(Contract::from_manifest(&narrow).unwrap().runtime_api, API_V13);
-        for api in [API_V2, API_V3, "tfp-runtime-0.14"] {
+        narrow["serving"]["runtime_api"] = json!(API_V14);
+        assert_eq!(Contract::from_manifest(&narrow).unwrap().runtime_api, API_V14);
+        for api in [API_V2, API_V3, "tfp-runtime-0.15"] {
             narrow["serving"]["runtime_api"] = json!(api);
             assert!(Contract::from_manifest(&narrow).is_err(), "serving/4 under {api}");
         }

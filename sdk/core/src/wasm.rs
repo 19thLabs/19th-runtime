@@ -62,6 +62,13 @@ impl BrowserModel {
             .predict_arrays(rows, p)
             .map_err(|e| JsValue::from_str(&e.to_string()))
     }
+    pub fn explain(&mut self, request: &str) -> std::result::Result<String, JsValue> {
+        let bytes = self
+            .session
+            .explain_json(request.as_bytes())
+            .map_err(|e| JsValue::from_str(&e.to_string()))?;
+        String::from_utf8(bytes).map_err(|e| JsValue::from_str(&e.to_string()))
+    }
     pub fn fork(&self) -> BrowserModel {
         BrowserModel {
             session: self.session.fork(),

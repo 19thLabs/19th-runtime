@@ -38,7 +38,7 @@ int main(int argc, char **argv) {
     }
     Input model = {0}, receipt = {0}, rows = {0}, columns = {0};
     TfpSession *parent = NULL, *child = NULL, *opened = NULL;
-    TfpBuffer info = {0}, answer = {0}, col_answer = {0}, arrays = {0}, child_answer = {0}, open_answer = {0}, err = {0};
+    TfpBuffer info = {0}, answer = {0}, col_answer = {0}, arrays = {0}, child_answer = {0}, open_answer = {0}, explain_out = {0}, err = {0};
     int rc = 1;
     int reject_req = !strcmp(argv[6], "reject-request");
     int reject_load = !strcmp(argv[6], "reject-load");
@@ -84,6 +84,13 @@ int main(int argc, char **argv) {
     if (open_answer.len != answer.len || (answer.len && memcmp(open_answer.data, answer.data, answer.len))) {
         fputs("tfp_open answer differs from tfp_create\n", stderr); goto done;
     }
+    /* Verify tfp_explain links and rejects empty rows cleanly in the static musl archive. */
+    {
+        const char *empty_req = "{\"rows\":[]}";
+        if (tfp_explain(parent, (const uint8_t *)empty_req, strlen(empty_req), &explain_out) != 1 || !explain_out.len) {
+            fputs("tfp_explain empty-row check failed\n", stderr); goto done;
+        }
+    }
     if (tfp_fork(parent, &child, &err)) {
         fputs("fork failed\n", stderr); goto done;
     }
@@ -113,6 +120,7 @@ done:
     tfp_buffer_free(arrays);
     tfp_buffer_free(child_answer);
     tfp_buffer_free(open_answer);
+    tfp_buffer_free(explain_out);
     if (opened) tfp_destroy(opened);
     if (child) tfp_destroy(child);
     if (parent) tfp_destroy(parent);
