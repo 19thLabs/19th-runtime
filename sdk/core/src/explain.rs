@@ -39,7 +39,7 @@ pub const MAX_PERMUTATIONS: usize = 64;
 pub const DEFAULT_PERMUTATIONS: usize = 16;
 pub const DEFAULT_SEED: u64 = 42;
 /// Hard cap on total perturbed feature-cells evaluated in a single explain call (prevents DoS/OOM).
-pub const MAX_EXPLAIN_EVAL_CELLS: usize = 16 * 1024 * 1024;
+pub const MAX_EXPLAIN_EVAL_CELLS: usize = 64 * 1024 * 1024;
 
 #[derive(Deserialize)]
 #[serde(deny_unknown_fields)]

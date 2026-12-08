@@ -1,10 +1,11 @@
-//! The optional leaf-wise trees section of a tfp-model-v5 file (manifest `leaf_trees`, spec `tfp-leaf-trees/1`;
-//! ../../FORMAT.md "The leaf-wise trees section"; reference: predict.py `LeafTrees`). Uneven (LightGBM-style) trees
-//! over the file's own columns: numbers as float64 and per-level values of a categorical column (a lookup). Each node
-//! is LightGBM's numerical split: x <= threshold goes left, with a missing rule (none: NaN reads as 0.0; zero: |x| <=
-//! 1e-35f or NaN goes the default way; NaN: NaN goes the default way). Leaves are float32, summed per output in tree
-//! order. The outputs and the blend are the rate trees' (`rate_trees::blend_classes`, `blend_mean`), so a file carries
-//! at most one of the two tree sections. The arrays (`leaf.*`) belong to no network and are never quantized.
+//! The optional leaf-wise trees section of a tfp-model-v5 file (manifest `leaf_trees`, spec `tfp-leaf-trees/1` or
+//! `tfp-leaf-trees/2`; ../../FORMAT.md "The leaf-wise trees section"; reference: predict.py `LeafTrees`). Uneven
+//! (LightGBM-style) trees over the file's own columns: numbers as float64 and per-level values of a categorical column
+//! (a lookup). Each node is LightGBM's numerical split: x <= threshold goes left, with a missing rule (none: NaN reads
+//! as 0.0; zero: |x| <= 1e-35f or NaN goes the default way; NaN: NaN goes the default way). Leaves are float32, summed
+//! per output in tree order. The outputs and the blend are the rate trees' (`rate_trees::blend_classes`, `blend_mean`,
+//! or `blend_classes_residual` under tfp-runtime-0.14+), so a file carries at most one of the two tree sections. The
+//! arrays (`leaf.*`) belong to no network and are never quantized.
 
 use crate::format::{Array, ArrayData};
 use crate::prep::{FastLevels, RowSource};
@@ -17,13 +18,16 @@ use std::collections::{BTreeMap, HashMap};
 use std::sync::OnceLock;
 
 pub const SPEC: &str = "tfp-leaf-trees/1";
+pub const SPEC_V2: &str = "tfp-leaf-trees/2";
 /// The manifest key of the section.
 pub const KEY: &str = "leaf_trees";
 /// The prefix of the section's arrays.
 pub const PREFIX: &str = "leaf.";
 pub const ARRAYS: [&str; 4] = ["leaf.doubles", "leaf.leaves", "leaf.nodes", "leaf.trees"];
-const MAX_INPUTS: usize = 1024;
-const MAX_THRESHOLDS: usize = 256;
+const MAX_INPUTS_V1: usize = 1024;
+const MAX_THRESHOLDS_V1: usize = 256;
+const MAX_INPUTS_V2: usize = 65536;
+const MAX_THRESHOLDS_V2: usize = 65536;
 const MAX_LEAVES: i64 = 1024;
 const MAX_TREES: i64 = 1 << 20;
 const MAX_DOUBLES: i64 = 1 << 26;
@@ -35,6 +39,9 @@ const FLAG_NAN: u8 = 1;
 const FLAG_ZERO: u8 = 2;
 /// The leaf-mask tables (trees of 2 to 64 leaves; predict.py LT_TABLE_BYTES) stay below this, or are not built.
 const TABLE_BYTES: usize = 64 << 20;
+/// QuickScorer does O(active_inputs * n_trees) mask ANDs per row; above 128 active inputs the 8-lane lockstep
+/// walker (O(n_trees * depth)) is strictly faster and stays in L1/L2 cache.
+const TABLE_MAX_ACTIVE_INPUTS: usize = 128;
 
 /// An array of the section (`leaf.` prefix).
 pub fn is_leaf_array(name: &str) -> bool {
@@ -82,21 +89,77 @@ struct Input {
     thresholds: Vec<f64>,
 }
 
-/// A validated `tfp-leaf-trees/1` section.
+/// Preorder node storage for `tfp-leaf-trees/1` (1 × u32/node) and `tfp-leaf-trees/2` (2 × u32/node packed into u64).
+enum Nodes {
+    /// `tfp-leaf-trees/1`: bits 0–9 input, 10–17 threshold, 18–19 missing, 20 default_left, 21 right_is_leaf, 22–31 left_internal.
+    V1(Vec<u32>),
+    /// `tfp-leaf-trees/2`: low 32 bits `w0` = input (0–15) | threshold (16–31);
+    /// high 32 bits `w1` = missing (0–1) | default_left (2) | right_is_leaf (3) | left_internal (4–31).
+    V2(Vec<u64>),
+}
+
+impl Nodes {
+    #[inline]
+    fn len(&self) -> usize {
+        match self {
+            Nodes::V1(v) => v.len(),
+            Nodes::V2(v) => v.len(),
+        }
+    }
+
+    #[inline]
+    fn bytes(&self) -> usize {
+        match self {
+            Nodes::V1(v) => v.len() * 4,
+            Nodes::V2(v) => v.len() * 8,
+        }
+    }
+
+    /// Unpack node `idx` into `(inp, thr, missing, default_left, right_is_leaf, left_internal)`.
+    #[inline]
+    fn fields(&self, idx: usize) -> (usize, u32, u32, bool, bool, usize) {
+        match self {
+            Nodes::V1(v) => {
+                let w = v[idx];
+                (
+                    (w & 1023) as usize,
+                    (w >> 10) & 255,
+                    (w >> 18) & 3,
+                    (w >> 20) & 1 == 1,
+                    (w >> 21) & 1 == 1,
+                    (w >> 22) as usize,
+                )
+            }
+            Nodes::V2(v) => {
+                let nw = v[idx];
+                let w0 = nw as u32;
+                let w1 = (nw >> 32) as u32;
+                (
+                    (w0 & 0xFFFF) as usize,
+                    (w0 >> 16) & 0xFFFF,
+                    w1 & 3,
+                    (w1 >> 2) & 1 == 1,
+                    (w1 >> 3) & 1 == 1,
+                    (w1 >> 4) as usize,
+                )
+            }
+        }
+    }
+}
+
+/// A validated `tfp-leaf-trees/1` or `tfp-leaf-trees/2` section.
 pub struct LeafTrees {
     pub task: Task,
     /// D: the outputs per row (1 for binary and regression, the class count for multiclass).
     pub outputs: usize,
     /// w: the file's share of the blend; the trees get 1 - w (or 1.0 when `residual` is true).
     pub weight: f64,
-    /// tfp-runtime-0.14 (`blend.rule == "residual"`): pure additive residual (`z/T + tree`, `mean + tree`, `w = 1.0`).
+    /// tfp-runtime-0.14+ (`blend.rule == "residual"`): pure additive residual (`z/T + tree`, `mean + tree`, `w = 1.0`).
     pub residual: bool,
     inputs: Vec<Input>,
-    /// Preorder node words, trees concatenated (bits: input 0-9, threshold 10-17, missing 18-19, default left 20,
-    /// right is a leaf 21, internal nodes of the left subtree 22-31).
-    nodes: Vec<u32>,
+    nodes: Nodes,
     leaves: Vec<f32>,
-    /// Per tree: (output, first node, first leaf, leaves).
+    /// Per tree: (output, first node index, first leaf index, leaves).
     trees: Vec<(u32, u32, u32, u32)>,
     bias: Vec<f64>,
     /// Built at the first request (None: over TABLE_BYTES, or no tree of 2 to 64 leaves).
@@ -104,17 +167,19 @@ pub struct LeafTrees {
 }
 
 /// QuickScorer leaf masks (predict.py `LeafTrees._leaf_tables`): for the trees of 2 to 64 leaves (their columns `col`),
-/// per input a table [thresholds + 2][trees] of u64 masks: row r (rank r) is the AND, over the input's nodes that send
-/// rank r right, of the mask clearing the node's left subtree's leaves; the last row is a NaN value's. A row's leaf in
-/// a tree is the lowest bit left after ANDing its inputs' rows. A zero value on an input with zero-rule nodes walks.
+/// per active input a table [thresholds + 2][trees] of u64 masks: row r (rank r) is the AND, over the input's nodes
+/// that send rank r right, of the mask clearing the node's left subtree's leaves; the last row is a NaN value's. A
+/// row's leaf in a tree is the lowest bit left after ANDing its inputs' rows. A zero value on an input with zero-rule
+/// nodes walks.
 struct Tables {
     /// Per tree: its column, or u32::MAX (walked).
     col: Vec<u32>,
     n: usize,
-    /// Per input: (offset in data, NaN row) when a table exists.
-    at: Vec<Option<(usize, usize)>>,
+    /// Active inputs (those used by >= 1 table tree): (input_idx, offset in data, NaN row).
+    active: Vec<(usize, usize, usize)>,
     data: Vec<u64>,
-    zero_nodes: Vec<bool>,
+    /// Input indices that have at least one MISSING_ZERO node in a table tree.
+    zero_inputs: Vec<usize>,
 }
 
 /// Where each input's column is read from in one header (the last of equal names), or absent (missing).
@@ -136,9 +201,18 @@ impl LeafTrees {
     /// Parse and check the section. `m`: the manifest (it has `leaf_trees`); `arrays`: the file's `leaf.*` arrays.
     pub fn from_model(m: &Json, task: Task, arrays: &BTreeMap<String, Array>) -> Result<LeafTrees> {
         let s = m.get(KEY).filter(|s| s.is_object()).ok_or_else(|| err("leaf trees: the section must be an object"))?;
-        req(s.get("spec").and_then(|v| v.as_str()) == Some(SPEC), format!("the section needs spec {SPEC:?}"))?;
+        let is_v2 = match s.get("spec").and_then(|v| v.as_str()) {
+            Some(SPEC) => false,
+            Some(SPEC_V2) => true,
+            _ => return Err(err(format!("leaf trees: the section needs spec {SPEC:?} or {SPEC_V2:?}"))),
+        };
+        let (max_inputs, max_thresholds) = if is_v2 {
+            (MAX_INPUTS_V2, MAX_THRESHOLDS_V2)
+        } else {
+            (MAX_INPUTS_V1, MAX_THRESHOLDS_V1)
+        };
         req(m.get("format").and_then(|v| v.as_str()) == Some(crate::FORMAT_V5), "the section needs format tfp-model-v5")?;
-        req(m.get(crate::rate_trees::KEY).is_none(), "a file carries at most one of rate_trees and leaf_trees")?;
+        // tfp-runtime-0.15 allows `rate_trees` + `leaf_trees` coexistence (gated in sdk/core/src/serving.rs).
         req(m.get(crate::linear_base::KEY).is_none(), "a file carries the linear base or leaf trees, not both")?;
         let tname = m.get("task").and_then(|v| v.as_str());
         let ok_task = matches!((task, tname), (Task::Binary, Some("binary")) | (Task::Multiclass, Some("multiclass"))
@@ -186,7 +260,19 @@ impl LeafTrees {
             n_nodes += l as usize - 1;
             n_leaves += l as usize;
         }
-        let nodes: Vec<u32> = blob(arrays.get("leaf.nodes"), i32_data, n_nodes, "leaf.nodes")?.iter().map(|&w| w as u32).collect();
+        let nodes = if is_v2 {
+            let n_words = n_nodes.checked_mul(2).ok_or_else(|| err("leaf trees: node count overflow"))?;
+            let raw = blob(arrays.get("leaf.nodes"), i32_data, n_words, "leaf.nodes")?;
+            let mut v = Vec::with_capacity(n_nodes);
+            for i in 0..n_nodes {
+                let w0 = raw[2 * i] as u32 as u64;
+                let w1 = raw[2 * i + 1] as u32 as u64;
+                v.push(w0 | (w1 << 32));
+            }
+            Nodes::V2(v)
+        } else {
+            Nodes::V1(blob(arrays.get("leaf.nodes"), i32_data, n_nodes, "leaf.nodes")?.iter().map(|&w| w as u32).collect())
+        };
         let leaves = blob(arrays.get("leaf.leaves"), f32_data, n_leaves, "leaf.leaves")?.to_vec();
         req(leaves.iter().all(|x| x.is_finite()), "leaves must be finite")?;
 
@@ -195,8 +281,8 @@ impl LeafTrees {
         let dw = blob(arrays.get("leaf.doubles"), i32_data, 2 * n_doubles, "leaf.doubles")?;
         let dbl: Vec<f64> = (0..n_doubles).map(|i| f64::from_bits((dw[2 * i] as u32 as u64) | ((dw[2 * i + 1] as u32 as u64) << 32))).collect();
         let mcols = m.get("columns").and_then(|c| c.as_array()).map(|c| c.as_slice()).unwrap_or(&[]);
-        let ins = s.get("inputs").and_then(|v| v.as_array()).filter(|v| (1..=MAX_INPUTS).contains(&v.len()))
-            .ok_or_else(|| err(format!("leaf trees: inputs: 1 to {MAX_INPUTS} entries")))?;
+        let ins = s.get("inputs").and_then(|v| v.as_array()).filter(|v| (1..=max_inputs).contains(&v.len()))
+            .ok_or_else(|| err(format!("leaf trees: inputs: 1 to {max_inputs} entries")))?;
         let mut inputs = Vec::with_capacity(ins.len());
         for (i, e) in ins.iter().enumerate() {
             let o = e.as_object().ok_or_else(|| err(format!("leaf trees: input {i}: an object")))?;
@@ -211,7 +297,7 @@ impl LeafTrees {
             req(mk == Some(if lookup { "categorical" } else { "numeric" }),
                 format!("input {i}: a {} input reads a {} column", kind.unwrap(), if lookup { "categorical" } else { "numeric" }))?;
             let name = mcols[j].get("name").and_then(|v| v.as_str()).ok_or_else(|| err(format!("leaf trees: input {i}: the column has no name")))?.to_string();
-            let nthr = int(o.get("thresholds"), 0, MAX_THRESHOLDS as i64);
+            let nthr = int(o.get("thresholds"), 0, max_thresholds as i64);
             let at = int(o.get("at"), 0, MAX_DOUBLES);
             let (nthr, at) = match (nthr, at) {
                 (Some(n), Some(a)) if (a + n) as usize <= n_doubles => (n as usize, a as usize),
@@ -238,11 +324,11 @@ impl LeafTrees {
         }
 
         // ---- nodes: fields in range; each tree's nodes one preorder tree
-        for &w in &nodes {
-            let inp = (w & 1023) as usize;
+        for idx in 0..nodes.len() {
+            let (inp, thr, mt, _, _, _) = nodes.fields(idx);
             req(inp < inputs.len(), "a node's input is out of range")?;
-            req((((w >> 10) & 255) as usize) < inputs[inp].thresholds.len(), "a node's threshold index is past its input's thresholds")?;
-            req((w >> 18) & 3 <= MISSING_NAN, "a node's missing rule must be 0 (none), 1 (zero) or 2 (NaN)")?;
+            req((thr as usize) < inputs[inp].thresholds.len(), "a node's threshold index is past its input's thresholds")?;
+            req(mt <= MISSING_NAN, "a node's missing rule must be 0 (none), 1 (zero) or 2 (NaN)")?;
         }
         let mut stack: Vec<(usize, usize)> = Vec::new();
         for (t, &(_, off, _, l)) in trees.iter().enumerate() {
@@ -251,19 +337,26 @@ impl LeafTrees {
             stack.clear();
             stack.push((0, n));
             while let Some((i, end)) = stack.pop() {
-                let w = nodes[off + i];
-                let (c, r) = ((w >> 22) as usize, (w >> 21) & 1 == 1);
-                req(i + 1 + c <= end, format!("tree {t}: a left subtree runs past its tree"))?;
-                if c > 0 { stack.push((i + 1, i + 1 + c)); }
+                let (_, _, _, _, r, c) = nodes.fields(off + i);
+                let next = i.checked_add(1).and_then(|v| v.checked_add(c));
+                let Some(next) = next.filter(|&v| v <= end) else {
+                    return Err(err(format!("leaf trees: tree {t}: a left subtree runs past its tree")));
+                };
+                if c > 0 { stack.push((i + 1, next)); }
                 if r {
-                    req(i + 1 + c == end, format!("tree {t}: nodes left over after a right leaf"))?;
+                    req(next == end, format!("tree {t}: nodes left over after a right leaf"))?;
                 } else {
-                    req(i + 1 + c < end, format!("tree {t}: a right child that is no node"))?;
-                    stack.push((i + 1 + c, end));
+                    req(next < end, format!("tree {t}: a right child that is no node"))?;
+                    stack.push((next, end));
                 }
             }
         }
         Ok(LeafTrees { task, outputs: d, weight, residual, inputs, nodes, leaves, trees, bias, tables: OnceLock::new() })
+    }
+
+    /// Whether this section uses the `tfp-leaf-trees/2` (2 × u32 per node, up to 65,536 inputs) format.
+    pub fn is_v2(&self) -> bool {
+        matches!(self.nodes, Nodes::V2(_))
     }
 
     pub fn describe(&self) -> String {
@@ -273,7 +366,7 @@ impl LeafTrees {
 
     /// Bytes the section holds in memory.
     pub fn bytes(&self) -> usize {
-        self.nodes.len() * 4 + self.leaves.len() * 4 + self.trees.len() * 16
+        self.nodes.bytes() + self.leaves.len() * 4 + self.trees.len() * 16
             + self.inputs.iter().map(|x| x.thresholds.len() * 8 + match &x.kind {
                 InputKind::Lookup { values, .. } => values.len() * 8,
                 InputKind::Number => 0,
@@ -301,9 +394,8 @@ impl LeafTrees {
         for (t, &(_, _, _, l)) in self.trees.iter().enumerate() {
             if (2..=64).contains(&l) { col[t] = n as u32; n += 1; }
         }
-        let rows: usize = self.inputs.iter().map(|x| x.thresholds.len() + 2).sum();
-        if n == 0 || rows.checked_mul(n * 8).map_or(true, |b| b > TABLE_BYTES) { return None; }
-        // each node of a table tree: (input, threshold index, rule, default left, column, mask)
+        if n == 0 { return None; }
+        // each node of a table tree: (threshold index, rule, default left, column, mask)
         let mut on: Vec<Vec<(u32, u32, bool, usize, u64)>> = vec![Vec::new(); self.inputs.len()];
         let mut stack: Vec<(usize, usize, usize)> = Vec::new();
         for (t, &(_, off, _, l)) in self.trees.iter().enumerate() {
@@ -311,19 +403,25 @@ impl LeafTrees {
             stack.clear();
             stack.push((0, l as usize - 1, 0));
             while let Some((i, end, b)) = stack.pop() {
-                let w = self.nodes[off as usize + i];
-                let c = (w >> 22) as usize;
+                let (inp, thr, mt, dl, rl, c) = self.nodes.fields(off as usize + i);
                 let mask = !((((1u64 << (c + 1)) - 1)) << b);
-                on[(w & 1023) as usize].push(((w >> 10) & 255, (w >> 18) & 3, (w >> 20) & 1 == 1, col[t] as usize, mask));
+                on[inp].push((thr, mt, dl, col[t] as usize, mask));
                 if c > 0 { stack.push((i + 1, i + 1 + c, b)); }
-                if (w >> 21) & 1 == 0 { stack.push((i + 1 + c, end, b + c + 1)); }
+                if !rl { stack.push((i + 1 + c, end, b + c + 1)); }
             }
         }
+        let active_count = on.iter().filter(|v| !v.is_empty()).count();
+        if active_count == 0 || active_count > TABLE_MAX_ACTIVE_INPUTS { return None; }
+        let rows: usize = self.inputs.iter().enumerate()
+            .filter(|(i, _)| !on[*i].is_empty())
+            .map(|(_, x)| x.thresholds.len() + 2)
+            .sum();
+        if rows == 0 || rows.checked_mul(n.checked_mul(8)?).map_or(true, |b| b > TABLE_BYTES) { return None; }
         let mut data = Vec::with_capacity(rows * n);
-        let mut at = Vec::with_capacity(self.inputs.len());
-        let mut zero_nodes = vec![false; self.inputs.len()];
+        let mut active = Vec::new();
+        let mut zero_inputs = Vec::new();
         for (i, x) in self.inputs.iter().enumerate() {
-            if on[i].is_empty() { at.push(None); continue; }
+            if on[i].is_empty() { continue; }
             let nt = x.thresholds.len();
             let o = data.len();
             data.resize(o + (nt + 2) * n, !0u64);
@@ -337,20 +435,23 @@ impl LeafTrees {
                 }
             }
             let r0 = x.thresholds.partition_point(|&t| t < 0.0) as u32;
+            let mut has_zero = false;
             for &(k, mt, dl, c, m) in &on[i] {
                 let right = if mt == 0 { r0 > k } else { !dl };
                 if right { data[o + (nt + 1) * n + c] &= m; }
-                zero_nodes[i] |= mt == MISSING_ZERO;
+                has_zero |= mt == MISSING_ZERO;
             }
-            at.push(Some((o, nt + 1)));
+            if has_zero { zero_inputs.push(i); }
+            active.push((i, o, nt + 1));
         }
-        Some(Tables { col, n, at, data, zero_nodes })
+        Some(Tables { col, n, active, data, zero_inputs })
     }
 
     /// One row's inputs -> lane l: per input the rank (#thresholds below the value; NaN reads as 0.0) and flags.
     fn lane(&self, plan: &LeafPlan, rows: &dyn RowSource, r: usize, s: &mut LeafScratch, l: usize) {
         let ni = self.inputs.len();
         for (i, x) in self.inputs.iter().enumerate() {
+            if x.thresholds.is_empty() { continue; }
             let cell = plan.cols[i].map_or(Cell::Missing, |c| rows.cell(r, c));
             let v = match &x.kind {
                 InputKind::Number => num(cell),
@@ -384,17 +485,16 @@ impl LeafTrees {
             let mut odd = [true; LANES];
             if let Some(tb) = tab {
                 s.mask.resize(tb.n, 0);
+                let nt = self.trees.len();
                 for l in 0..w {
-                    odd[l] = (0..ni).any(|i| tb.zero_nodes[i] && s.flags[l * ni + i] & (FLAG_ZERO | FLAG_NAN) == FLAG_ZERO);
+                    odd[l] = tb.zero_inputs.iter().any(|&i| s.flags[l * ni + i] & (FLAG_ZERO | FLAG_NAN) == FLAG_ZERO);
                     if odd[l] { continue; }
                     s.mask.iter_mut().for_each(|m| *m = !0u64);
-                    for (i, a) in tb.at.iter().enumerate() {
-                        let Some((o, nan_row)) = *a else { continue };
+                    for &(i, o, nan_row) in &tb.active {
                         let r = if s.flags[l * ni + i] & FLAG_NAN != 0 { nan_row } else { s.rank[l * ni + i] as usize };
                         let row = &tb.data[o + r * tb.n..o + (r + 1) * tb.n];
                         for (m, &v) in s.mask.iter_mut().zip(row) { *m &= v; }
                     }
-                    let nt = self.trees.len();
                     for (t, &c) in tb.col.iter().enumerate() {
                         if c != u32::MAX { s.leaf[l * nt + t] = s.mask[c as usize].trailing_zeros(); }
                     }
@@ -411,26 +511,56 @@ impl LeafTrees {
                 for l in 0..w {
                     if nl > 1 && !(tabled && !odd[l]) { done[l] = false; open += 1; } else if nl == 1 { s.leaf[l * nt + t] = 0; }
                 }
+                if open == 0 { continue; }
                 let mut pos = [0usize; LANES];
                 let mut base = [0usize; LANES];
-                while open > 0 {
-                    for l in 0..LANES {
-                        let act = !done[l] as usize;
-                        let nw = self.nodes[off + pos[l]];
-                        let inp = (nw & 1023) as usize;
-                        let mt = (nw >> 18) & 3;
-                        let f = s.flags[l * ni + inp] as u32;
-                        let dflt = ((mt == MISSING_ZERO) as u32 & (f >> 1)) | ((mt == MISSING_NAN) as u32 & f & FLAG_NAN as u32);
-                        let cmp = (s.rank[l * ni + inp] <= (nw >> 10) & 255) as u32;
-                        let gl = ((dflt & (nw >> 20)) | ((dflt ^ 1) & cmp)) & 1;
-                        let cl = (nw >> 22) as usize;
-                        let right = (gl ^ 1) as usize;
-                        let fin = ((gl == 1) & (cl == 0)) | ((gl == 0) & ((nw >> 21) & 1 == 1));
-                        pos[l] += act * (1 - fin as usize) * (1 + right * cl);
-                        base[l] += act * right * (cl + 1);
-                        open -= act * fin as usize;
-                        if act == 1 && fin { s.leaf[l * nt + t] = base[l] as u32; }
-                        done[l] |= fin;
+                match &self.nodes {
+                    Nodes::V1(nodes) => {
+                        while open > 0 {
+                            for l in 0..LANES {
+                                let act = !done[l] as usize;
+                                let nw = nodes[off + pos[l]];
+                                let inp = (nw & 1023) as usize;
+                                let mt = (nw >> 18) & 3;
+                                let f = s.flags[l * ni + inp] as u32;
+                                let dflt = ((mt == MISSING_ZERO) as u32 & (f >> 1)) | ((mt == MISSING_NAN) as u32 & f & FLAG_NAN as u32);
+                                let cmp = (s.rank[l * ni + inp] <= ((nw >> 10) & 255)) as u32;
+                                let gl = ((dflt & (nw >> 20)) | ((dflt ^ 1) & cmp)) & 1;
+                                let cl = (nw >> 22) as usize;
+                                let right = (gl ^ 1) as usize;
+                                let fin = ((gl == 1) & (cl == 0)) | ((gl == 0) & (((nw >> 21) & 1) == 1));
+                                pos[l] += act * (1 - fin as usize) * (1 + right * cl);
+                                base[l] += act * right * (cl + 1);
+                                open -= act * fin as usize;
+                                if act == 1 && fin { s.leaf[l * nt + t] = base[l] as u32; }
+                                done[l] |= fin;
+                            }
+                        }
+                    }
+                    Nodes::V2(nodes) => {
+                        while open > 0 {
+                            for l in 0..LANES {
+                                let act = !done[l] as usize;
+                                let nw = nodes[off + pos[l]];
+                                let w0 = nw as u32;
+                                let w1 = (nw >> 32) as u32;
+                                let inp = (w0 & 0xFFFF) as usize;
+                                let thr = (w0 >> 16) & 0xFFFF;
+                                let mt = w1 & 3;
+                                let f = s.flags[l * ni + inp] as u32;
+                                let dflt = ((mt == MISSING_ZERO) as u32 & (f >> 1)) | ((mt == MISSING_NAN) as u32 & f & FLAG_NAN as u32);
+                                let cmp = (s.rank[l * ni + inp] <= thr) as u32;
+                                let gl = ((dflt & (w1 >> 2)) | ((dflt ^ 1) & cmp)) & 1;
+                                let cl = (w1 >> 4) as usize;
+                                let right = (gl ^ 1) as usize;
+                                let fin = ((gl == 1) & (cl == 0)) | ((gl == 0) & (((w1 >> 3) & 1) == 1));
+                                pos[l] += act * (1 - fin as usize) * (1 + right * cl);
+                                base[l] += act * right * (cl + 1);
+                                open -= act * fin as usize;
+                                if act == 1 && fin { s.leaf[l * nt + t] = base[l] as u32; }
+                                done[l] |= fin;
+                            }
+                        }
                     }
                 }
             }

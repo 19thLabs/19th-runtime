@@ -12,7 +12,7 @@ pub const MAX_HEADER_BYTES: usize = 64 * 1024 * 1024;
 /// Prediction output bound, independent of model admission.
 pub const MAX_OUTPUT_ELEMENTS: usize = 16 * 1024 * 1024;
 pub const MAX_DIM: usize = 65536;
-pub const MAX_FEATURES: usize = 4096;
+pub const MAX_FEATURES: usize = 16384;
 /// tfp-model-v3.1 sums the first dimension of `knot_list` and of each network's `spline`, `table` and `fold` over the
 /// inputs, so a wide table can pass MAX_DIM there; those row counts are capped at 16 Mi (hosted verifier's array element cap).
 pub const MAX_FOLDED_ROWS: usize = 16 * 1024 * 1024;

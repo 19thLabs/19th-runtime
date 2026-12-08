@@ -8,6 +8,7 @@ use tfp_rt::{
 #[derive(Default)]
 pub struct Sections {
     pub rate: Option<Vec<f64>>,
+    pub leaf: Option<Vec<f64>>,
     pub pattern: Option<Vec<f64>>,
     pub base: Option<Vec<f64>>,
 }
@@ -111,7 +112,7 @@ impl Native {
         sections: Sections,
     ) -> Result<Output> {
         match self {
-            Self::Float(m) => m.answer_base(z, p, g, sections.rate, sections.pattern, sections.base),
+            Self::Float(m) => m.answer_full(z, p, g, sections.rate, sections.leaf, sections.pattern, sections.base),
             Self::Integer(m) => m.answer(s, p, g),
         }
     }
@@ -122,11 +123,13 @@ impl Native {
         Ok(match r {
             Some(r) => Sections {
                 rate: m.rate_outputs(r, Threads::One)?,
+                leaf: m.leaf_outputs(r, Threads::One)?,
                 pattern: m.pattern_outputs(r, Threads::One)?,
                 base: m.base_outputs(r, Threads::One)?,
             },
             None => Sections {
                 rate: (m.rate.is_some() || m.leaf.is_some()).then(Vec::new),
+                leaf: (m.rate.is_some() && m.leaf.is_some()).then(Vec::new),
                 pattern: m.patterns.as_ref().map(|_| Vec::new()),
                 base: m.base.as_ref().map(|_| Vec::new()),
             },

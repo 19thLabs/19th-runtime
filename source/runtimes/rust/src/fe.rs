@@ -1,13 +1,17 @@
-//! Derived features, spec versions tfp-fe-v1 and tfp-fe-v2 (tfp/predict.py fe_spec / derive_one): each feature is
-//! computed from the row's own raw values (or earlier derived features).
+//! Derived features, spec versions tfp-fe-v1, tfp-fe-v2, and tfp-fe-v3 (tfp/predict.py fe_spec / derive_one):
+//! each feature is computed from the row's own raw values (or earlier derived features).
 
 use crate::dates::{date_part, parse_datetime, Part, DATE_FORMATS};
 use crate::text::{canon, num, py_strip, Cell};
 use crate::{err, Result};
 use serde_json::Value as Json;
+use std::collections::HashMap;
 
 pub const FE_VERSION: &str = "tfp-fe-v1";
 pub const FE_VERSION_V2: &str = "tfp-fe-v2";
+pub const FE_VERSION_V3: &str = "tfp-fe-v3";
+/// Upper bound on lookup table entries per `lookup_te` / `split_prefix_lookup` op.
+pub const MAX_LOOKUP_ENTRIES: usize = 250_000;
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum RowStatKind {
@@ -60,6 +64,9 @@ pub enum Op {
     SignedLog1p { scale: f64 },
     EqTol { value: f64, tol: f64 },
     RowStat { stat: RowStatKind, med: Vec<f64>, iqr: Vec<f64> },
+    YeoJohnson { lambda: f64 },
+    LookupTe { table: HashMap<String, f64>, default: f64, missing: f64 },
+    SplitPrefixLookup { delimiter: String, table: HashMap<String, f64>, default: f64, missing: f64, right: bool },
 }
 
 #[derive(Clone, Debug)]
@@ -101,6 +108,23 @@ fn parse_num_vec(v: &Json, expected_len: usize, positive: bool, where_: &str, ke
     Ok(out)
 }
 
+fn parse_lookup_table(v: &Json, where_: &str, op: &str) -> Result<HashMap<String, f64>> {
+    let obj = v
+        .as_object()
+        .ok_or_else(|| err(format!("{where_}: {op} table must be a JSON object mapping text to finite numbers")))?;
+    if obj.len() > MAX_LOOKUP_ENTRIES {
+        return Err(err(format!("{where_}: {op} table exceeds {MAX_LOOKUP_ENTRIES} entries")));
+    }
+    let mut table = HashMap::with_capacity(obj.len());
+    for (k, val) in obj {
+        let Some(x) = finite_number(val) else {
+            return Err(err(format!("{where_}: {op} table value for {k:?} must be a finite number")));
+        };
+        table.insert(k.clone(), x);
+    }
+    Ok(table)
+}
+
 /// fe_spec(): check a spec ({"version", "features"} or a bare list) and return it parsed.
 pub fn parse_spec(spec: &Json) -> Result<FeSpec> {
     let (ver, feats) = match spec {
@@ -110,9 +134,10 @@ pub fn parse_spec(spec: &Json) -> Result<FeSpec> {
     let ver_str = match ver.as_str() {
         Some(FE_VERSION) => FE_VERSION,
         Some(FE_VERSION_V2) => FE_VERSION_V2,
+        Some(FE_VERSION_V3) => FE_VERSION_V3,
         _ => {
             return Err(err(format!(
-                "derived-feature spec version {ver}; this code reads {FE_VERSION:?} or {FE_VERSION_V2:?}"
+                "derived-feature spec version {ver}; this code reads {FE_VERSION:?}, {FE_VERSION_V2:?} or {FE_VERSION_V3:?}"
             )));
         }
     };
@@ -143,20 +168,35 @@ pub fn parse_spec(spec: &Json) -> Result<FeSpec> {
             Some(Json::Object(o)) => o.clone(),
             Some(_) => return Err(err(format!("{where_}: params must be an object"))),
         };
-        let (n_in, allowed, v2_only): (Option<usize>, &[(&str, bool)], bool) = match op {
-            "add" | "sub" | "mul" | "div" => (Some(2), &[], false),
-            "log1p" | "abs" | "is_missing" | "str_len" => (Some(1), &[], false),
-            "clip" => (Some(1), &[("lo", false), ("hi", false)], false),
-            "eq" | "gt" | "lt" | "str_contains" => (Some(1), &[("value", true)], false),
-            "date_part" => (Some(1), &[("part", true), ("formats", false)], false),
-            "date_diff_days" => (Some(2), &[("formats", false)], false),
-            "signed_log1p" => (Some(1), &[("scale", true)], true),
-            "eq_tol" => (Some(1), &[("value", true), ("tol", true)], true),
-            "row_stat" => (None, &[("stat", true), ("med", false), ("iqr", false)], true),
+        // min_ver: 1 = v1+, 2 = v2+, 3 = v3+
+        let (n_in, allowed, min_ver): (Option<usize>, &[(&str, bool)], u8) = match op {
+            "add" | "sub" | "mul" | "div" => (Some(2), &[], 1),
+            "log1p" | "abs" | "is_missing" | "str_len" => (Some(1), &[], 1),
+            "clip" => (Some(1), &[("lo", false), ("hi", false)], 1),
+            "eq" | "gt" | "lt" | "str_contains" => (Some(1), &[("value", true)], 1),
+            "date_part" => (Some(1), &[("part", true), ("formats", false)], 1),
+            "date_diff_days" => (Some(2), &[("formats", false)], 1),
+            "signed_log1p" => (Some(1), &[("scale", true)], 2),
+            "eq_tol" => (Some(1), &[("value", true), ("tol", true)], 2),
+            "row_stat" => (None, &[("stat", true), ("med", false), ("iqr", false)], 2),
+            "yeo_johnson" => (Some(1), &[("lambda", true)], 3),
+            "lookup_te" => (Some(1), &[("table", true), ("default", true), ("missing", false)], 3),
+            "split_prefix_lookup" => (
+                Some(1),
+                &[("delimiter", true), ("table", true), ("default", true), ("missing", false), ("direction", false)],
+                3,
+            ),
             _ => return Err(err(format!("{where_}: unknown op {op:?}"))),
         };
-        if v2_only && ver_str == FE_VERSION {
-            return Err(err(format!("{where_}: op {op:?} requires spec version {FE_VERSION_V2:?}")));
+        let cur_ver: u8 = match ver_str {
+            FE_VERSION => 1,
+            FE_VERSION_V2 => 2,
+            FE_VERSION_V3 => 3,
+            _ => unreachable!(),
+        };
+        if cur_ver < min_ver {
+            let need = if min_ver == 2 { FE_VERSION_V2 } else { FE_VERSION_V3 };
+            return Err(err(format!("{where_}: op {op:?} requires spec version {need:?}")));
         }
         let inputs: Vec<String> = inputs.iter().filter_map(|v| v.as_str().filter(|s| !s.is_empty()).map(String::from)).collect();
         let raw_n = match f.get("inputs") {
@@ -280,6 +320,51 @@ pub fn parse_spec(spec: &Json) -> Result<FeSpec> {
                     None => Vec::new(),
                 };
                 Op::RowStat { stat, med, iqr }
+            }
+            "yeo_johnson" => {
+                let lambda = params
+                    .get("lambda")
+                    .and_then(finite_number)
+                    .ok_or_else(|| err(format!("{where_}: yeo_johnson needs a finite lambda")))?;
+                Op::YeoJohnson { lambda }
+            }
+            "lookup_te" => {
+                let table = parse_lookup_table(&params["table"], &where_, op)?;
+                let default = finite_number(&params["default"])
+                    .ok_or_else(|| err(format!("{where_}: lookup_te needs a finite default")))?;
+                let missing = match params.get("missing") {
+                    None | Some(Json::Null) => default,
+                    Some(v) => finite_number(v)
+                        .ok_or_else(|| err(format!("{where_}: lookup_te missing must be a finite number")))?,
+                };
+                Op::LookupTe { table, default, missing }
+            }
+            "split_prefix_lookup" => {
+                let delimiter = params
+                    .get("delimiter")
+                    .and_then(|v| v.as_str())
+                    .filter(|s| !s.is_empty())
+                    .ok_or_else(|| err(format!("{where_}: split_prefix_lookup needs a non-empty delimiter")))?
+                    .to_string();
+                let table = parse_lookup_table(&params["table"], &where_, op)?;
+                let default = finite_number(&params["default"])
+                    .ok_or_else(|| err(format!("{where_}: split_prefix_lookup needs a finite default")))?;
+                let missing = match params.get("missing") {
+                    None | Some(Json::Null) => default,
+                    Some(v) => finite_number(v)
+                        .ok_or_else(|| err(format!("{where_}: split_prefix_lookup missing must be a finite number")))?,
+                };
+                let right = match params.get("direction") {
+                    None | Some(Json::Null) => false,
+                    Some(Json::String(s)) if s == "left" => false,
+                    Some(Json::String(s)) if s == "right" => true,
+                    Some(_) => {
+                        return Err(err(format!(
+                            "{where_}: split_prefix_lookup direction must be \"left\" or \"right\""
+                        )));
+                    }
+                };
+                Op::SplitPrefixLookup { delimiter, table, default, missing, right }
             }
             _ => unreachable!(),
         };
@@ -468,6 +553,49 @@ pub fn eval(op: &Op, xs: &[Cell]) -> f64 {
                     }
                     sq.sqrt()
                 }
+            }
+        },
+        Op::YeoJohnson { lambda } => {
+            let a = num(xs[0]);
+            if !a.is_finite() {
+                nan
+            } else if a >= 0.0 {
+                if lambda.abs() < 1e-12 {
+                    a.ln_1p()
+                } else {
+                    ((a + 1.0).powf(*lambda) - 1.0) / *lambda
+                }
+            } else if (*lambda - 2.0).abs() < 1e-12 {
+                -(-a).ln_1p()
+            } else {
+                -((1.0 - a).powf(2.0 - *lambda) - 1.0) / (2.0 - *lambda)
+            }
+        }
+        Op::LookupTe { table, default, missing } => match canon(xs[0]) {
+            None => *missing,
+            Some(s) => table.get(s.as_ref()).copied().unwrap_or(*default),
+        },
+        Op::SplitPrefixLookup { delimiter, table, default, missing, right } => match canon(xs[0]) {
+            None => *missing,
+            Some(s) => {
+                let mut cur: &str = s.as_ref();
+                let mut hit = None;
+                loop {
+                    if let Some(&val) = table.get(cur) {
+                        hit = Some(val);
+                        break;
+                    }
+                    let next = if *right {
+                        cur.split_once(delimiter.as_str()).map(|(_, rest)| py_strip(rest))
+                    } else {
+                        cur.rsplit_once(delimiter.as_str()).map(|(pref, _)| py_strip(pref))
+                    };
+                    match next {
+                        Some(p) if !p.is_empty() => cur = p,
+                        _ => break,
+                    }
+                }
+                hit.unwrap_or(*default)
             }
         },
     };

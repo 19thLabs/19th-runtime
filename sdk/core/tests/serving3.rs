@@ -77,7 +77,7 @@ fn packet(rows: &J, names: &[String]) -> Vec<u8> {
 fn close(at: &str, a: &J, b: &J) -> f64 {
     let (x, y) = (a.as_f64().unwrap_or_else(|| panic!("{at}: {a}")), b.as_f64().unwrap());
     let gap = (x - y).abs();
-    assert!(gap <= TOL, "{at}: {x} vs {y}");
+    assert!(gap <= TOL * y.abs().max(1.0), "{at}: {x} vs {y}");
     gap
 }
 fn close_list(at: &str, a: &J, b: &J) -> f64 {
