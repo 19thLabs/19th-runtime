@@ -102,13 +102,44 @@ impl Layer {
     }
 }
 
+/// Maximum number of BatchEnsemble rank-1 heads (`networks.nets[i].ensemble_k`, tfp-runtime-0.15).
+pub const MAX_ENSEMBLE_K: usize = 32;
+
 /// tfp-model-v5: one network's layout (manifest `networks.nets[i]`), checked by the caller (`tfp_rt::network_layouts`).
-#[derive(Clone, Debug, Default)]
+#[derive(Clone, Debug)]
 pub struct Layout {
     /// One entry per hidden layer: true = Kronecker-factored ("kron"), false = dense. The first is always dense.
     pub kron: Vec<bool>,
     /// The file's periodic-encoding settings when this network uses the encoding (`"pbld": true`).
     pub pbld: Option<PbldSpec>,
+    /// tfp-runtime-0.15 TabM-style BatchEnsemble head count (1 = standard single network; 2..=32 = rank-1 adapters).
+    pub ensemble_k: usize,
+}
+
+impl Default for Layout {
+    fn default() -> Self {
+        Self { kron: Vec::new(), pbld: None, ensemble_k: 1 }
+    }
+}
+
+/// Per-layer rank-1 BatchEnsemble adapter: `y_k = (W (x_k * r_k)) * s_k + (bias + be_b_k)`.
+struct BeLayer {
+    r: Vec<f32>,
+    s: Vec<f32>,
+    b: Vec<f32>,
+}
+
+struct BatchEnsemble {
+    k: usize,
+    layers: Vec<BeLayer>,
+    head: BeLayer,
+}
+
+impl BatchEnsemble {
+    fn weight_bytes(&self) -> usize {
+        let one = |l: &BeLayer| (l.r.len() + l.s.len() + l.b.len()) * 4;
+        self.layers.iter().map(one).sum::<usize>() + one(&self.head)
+    }
 }
 
 /// The manifest `pbld` block: H frequencies, O outputs per input, the clip bound, and which input squash the spec
@@ -208,6 +239,26 @@ pub struct Net {
     /// tfp-model-v5: the periodic encoding (None: the network has none) and its width F * (O + 1).
     pbld: Option<Pbld>,
     pbw: usize,
+    /// tfp-runtime-0.15: unclamped linear extrapolation past outer spline knots (`student.spline_tail == "linear"`).
+    spline_linear_tail: bool,
+    /// tfp-runtime-0.15: optional TabM-style rank-1 BatchEnsemble adapters (`ensemble_k >= 2`).
+    be: Option<BatchEnsemble>,
+    /// tfp-runtime-0.15: optional per-member stem channel scale (`[hidden0.out()]`) for `shared_stem` ensembles.
+    stem_scale: Option<Vec<f32>>,
+}
+
+/// Private deep trunk (`hidden1..hidden{D-1}` + `head`) of member `1..K-1` in a `tfp-runtime-0.15` `shared_stem` ensemble.
+pub struct StemTail {
+    pub stem_width: usize,
+    pub n_out: usize,
+    pub ld: usize,
+    pub stem_scale: Option<Vec<f32>>,
+    layers: Vec<Layer>,
+    head: Layer,
+    pub mode: Mode,
+    pub kernel: I8Kernel,
+    pub exact_gelu: bool,
+    pub quantized: Vec<String>,
 }
 
 /// Per-thread buffers for a block of rows.
@@ -227,6 +278,10 @@ pub struct NetScratch {
     frac: Vec<f32>,
     vector_projection: Vec<f32>,
     vector_qx: Vec<i8>,
+    /// tfp-runtime-0.15 BatchEnsemble: saved encoded input block `[rows, ld]` reused across K members.
+    be_enc: Vec<f32>,
+    /// tfp-runtime-0.15 Shared Input Stem: saved `GELU(hidden0(encode(X)))` block `[rows, net0.ld]` reused across K members.
+    stem: Vec<f32>,
 }
 
 fn get<'a>(a: &'a BTreeMap<String, Array>, k: &str) -> Result<&'a Array> {
@@ -264,9 +319,26 @@ fn folded_layout(counts: &[i64], sizes: &[i64], factored: &[usize]) -> (Vec<usiz
     (n, folded, start, rows)
 }
 
+fn parse_spline_linear_tail(student: &serde_json::Value) -> Result<bool> {
+    match student.get("spline_tail") {
+        None | Some(serde_json::Value::Null) => Ok(false),
+        Some(serde_json::Value::String(s)) if s == "clamp" => Ok(false),
+        Some(serde_json::Value::String(s)) if s == "linear" => Ok(true),
+        Some(_) => Err(err("network spline_tail must be \"clamp\" or \"linear\"")),
+    }
+}
+
 /// Validate the complete network before indexing any shape, slicing blocks or packing weights.
 fn validate_with(arrays: &BTreeMap<String, Array>, student: &serde_json::Value, factored: Option<&[usize]>,
                  vectors: &[crate::vector_field::VectorField], layout: Option<&Layout>) -> Result<()> {
+    parse_spline_linear_tail(student)?;
+    let ens_k = layout.map_or(1, |l| l.ensemble_k);
+    if !(1..=MAX_ENSEMBLE_K).contains(&ens_k) {
+        return Err(err(format!("ensemble_k must be 1..={MAX_ENSEMBLE_K}")));
+    }
+    if ens_k > 1 && (factored.is_some() || !vectors.is_empty()) {
+        return Err(err("batch ensemble networks do not support folded layer1 or vector fields"));
+    }
     let rank = |name: &str, n: usize| -> Result<&Array> {
         let a = get(arrays, name)?;
         if a.shape.len() != n { return Err(err(format!("{name}: expected rank {n}, got {}", a.shape.len()))); }
@@ -354,7 +426,7 @@ fn validate_with(arrays: &BTreeMap<String, Array>, student: &serde_json::Value, 
         prev = prev.checked_add(field.input_width() + usize::from(field.missing_indicator)).filter(|v| *v <= crate::format::MAX_DIM).ok_or_else(|| err("vector first layer width exceeds limit"))?;
     }
     for (i, name) in (0..depth).map(|i| format!("hidden{i}")).chain(std::iter::once("head".into())).enumerate() {
-        if i < depth && kron[i] {
+        let out_dim = if i < depth && kron[i] {
             let a = rank(&format!("{name}.kron_a"), 3)?;
             let b = rank(&format!("{name}.kron_b"), 3)?;
             let bias = rank(&format!("{name}.bias"), 1)?;
@@ -363,15 +435,26 @@ fn validate_with(arrays: &BTreeMap<String, Array>, student: &serde_json::Value, 
                 || bias.shape != [m * m] || m * m != prev {
                 return Err(err(format!("{name}: invalid Kronecker layer dimensions")));
             }
-            continue;
+            m * m
+        } else {
+            let w = rank(&format!("{name}.weight"), 2)?;
+            let b = rank(&format!("{name}.bias"), 1)?;
+            if w.shape[0] == 0 || w.shape[1] != prev || b.shape[0] != w.shape[0] { return Err(err(format!("{name}: layer widths/bias disagree"))); }
+            let allocation = w.shape[0].div_ceil(PANEL).checked_mul(PANEL).and_then(|v| v.checked_mul(prev.div_ceil(16)*16)).and_then(|v| v.checked_mul(4))
+                .ok_or_else(|| err("packed weight overflow"))?;
+            packed_bytes = packed_bytes.checked_add(allocation).ok_or_else(|| err("packed weight allocation overflow"))?;
+            w.shape[0]
+        };
+        if ens_k > 1 {
+            let br = rank(&format!("{name}.be_r"), 2)?;
+            let bs = rank(&format!("{name}.be_s"), 2)?;
+            let bb = rank(&format!("{name}.be_b"), 2)?;
+            if br.shape != [ens_k, prev] || bs.shape != [ens_k, out_dim] || bb.shape != [ens_k, out_dim]
+                || !matches!(br.data, ArrayData::F32(_)) || !matches!(bs.data, ArrayData::F32(_)) || !matches!(bb.data, ArrayData::F32(_)) {
+                return Err(err(format!("{name}: invalid BatchEnsemble adapter shapes or dtype")));
+            }
         }
-        let w = rank(&format!("{name}.weight"), 2)?;
-        let b = rank(&format!("{name}.bias"), 1)?;
-        if w.shape[0] == 0 || w.shape[1] != prev || b.shape[0] != w.shape[0] { return Err(err(format!("{name}: layer widths/bias disagree"))); }
-        let allocation = w.shape[0].div_ceil(PANEL).checked_mul(PANEL).and_then(|v| v.checked_mul(prev.div_ceil(16)*16)).and_then(|v| v.checked_mul(4))
-            .ok_or_else(|| err("packed weight overflow"))?;
-        packed_bytes = packed_bytes.checked_add(allocation).ok_or_else(|| err("packed weight allocation overflow"))?;
-        prev = w.shape[0];
+        prev = out_dim;
     }
     Ok(())
 }
@@ -568,8 +651,15 @@ fn make_layer(w: &Array, b: &Array, mode: Mode, name: &str, file_int8: bool, qua
 
 /// Hidden layer i of a network: dense (`hidden<i>.weight`) or, in a v5 layout, Kronecker-factored.
 fn make_hidden(arrays: &BTreeMap<String, Array>, i: usize, kron: bool, mode: Mode, file_int8: bool,
-               quantized: &mut Vec<String>) -> Result<Layer> {
-    let bias = get(arrays, &format!("hidden{i}.bias"))?;
+               quantized: &mut Vec<String>, zero_bias: bool) -> Result<Layer> {
+    let raw_bias = get(arrays, &format!("hidden{i}.bias"))?;
+    let zero_arr;
+    let bias = if zero_bias {
+        zero_arr = Array { shape: raw_bias.shape.clone(), data: ArrayData::F32(vec![0.0; raw_bias.len()]) };
+        &zero_arr
+    } else {
+        raw_bias
+    };
     if !kron {
         let name = format!("hidden{i}.weight");
         return make_layer(get(arrays, &name)?, bias, mode, &name, file_int8, quantized);
@@ -642,6 +732,23 @@ fn make_pbld(arrays: &BTreeMap<String, Array>, layout: Option<&Layout>, f: usize
     }
     let pb = Pbld { h, o, clip: p.clip, log_tails: p.log_tails, centre, scale, w1, b1, w2, w2_t, b2 };
     Ok((Some(pb), f * (p.outputs + 1)))
+}
+
+fn make_be_layer(arrays: &BTreeMap<String, Array>, name: &str, k: usize, inp: usize, out: usize) -> Result<BeLayer> {
+    let r = get(arrays, &format!("{name}.be_r"))?.to_f32()?;
+    let s = get(arrays, &format!("{name}.be_s"))?.to_f32()?;
+    let bb = get(arrays, &format!("{name}.be_b"))?.to_f32()?;
+    let base_bias = get(arrays, &format!("{name}.bias"))?.to_f32()?;
+    if r.len() != k * inp || s.len() != k * out || bb.len() != k * out || base_bias.len() != out {
+        return Err(err(format!("{name}: BatchEnsemble adapter length mismatch")));
+    }
+    let mut b = vec![0f32; k * out];
+    for m in 0..k {
+        for o in 0..out {
+            b[m * out + o] = base_bias[o] + bb[m * out + o];
+        }
+    }
+    Ok(BeLayer { r, s, b })
 }
 
 fn f32_layer(w: &[f32], out: usize, inp: usize, bias: Vec<f32>) -> Layer {
@@ -762,7 +869,7 @@ impl Net {
         let mut layers = Vec::new();
         for i in 0..depth {
             let kron = layout.map_or(false, |l| l.kron.get(i) == Some(&true));
-            layers.push(make_hidden(arrays, i, kron, mode, file_int8, &mut quantized)?);
+            layers.push(make_hidden(arrays, i, kron, mode, file_int8, &mut quantized, false)?);
         }
         let head = make_layer(get(arrays, "head.weight")?, get(arrays, "head.bias")?, mode, "head.weight", file_int8, &mut quantized)?;
         let mut prev = width0;
@@ -777,11 +884,12 @@ impl Net {
         }
         let widest = layers.iter().chain(std::iter::once(&head)).map(|l| l.out()).chain(std::iter::once(width0)).max().unwrap();
         let ld = widest.div_ceil(PANEL) * PANEL;
+        let spline_linear_tail = parse_spline_linear_tail(student)?;
         Ok(Net {
             f, k: 0, ke: 0, d, knots: Vec::new(), cmpk: Vec::new(), lo, hi, maxleft, single, spline, cont, coded, cats,
             offsets: Vec::new(), table, td, width0, ordinary_width: width0, vectors: Vec::new(), n_out: head.out(), layers, head, ld, mode, kernel: I8Kernel::detect(),
             exact_gelu: false, quantized, folded: true, kn, kstart, kcount, fac_c, fold_c, fac_d, fold_d, start, fold, w1,
-            pbld: None, pbw: 0,
+            pbld: None, pbw: 0, spline_linear_tail, be: None, stem_scale: None,
         })
     }
 
@@ -842,12 +950,22 @@ impl Net {
             };
             vectors.push((projection, field.dimension, field.missing_indicator));
         }
+        let ens_k = layout.map_or(1, |l| l.ensemble_k);
+        let is_be = ens_k > 1;
         let mut layers = Vec::new();
         for i in 0..depth as usize {
             let kron = layout.map_or(false, |l| l.kron.get(i) == Some(&true));
-            layers.push(make_hidden(arrays, i, kron, mode, file_int8, &mut quantized)?);
+            layers.push(make_hidden(arrays, i, kron, mode, file_int8, &mut quantized, is_be)?);
         }
-        let head = make_layer(get(arrays, "head.weight")?, get(arrays, "head.bias")?, mode, "head.weight", file_int8, &mut quantized)?;
+        let head_bias_raw = get(arrays, "head.bias")?;
+        let head_zero;
+        let head_bias = if is_be {
+            head_zero = Array { shape: head_bias_raw.shape.clone(), data: ArrayData::F32(vec![0.0; head_bias_raw.len()]) };
+            &head_zero
+        } else {
+            head_bias_raw
+        };
+        let head = make_layer(get(arrays, "head.weight")?, head_bias, mode, "head.weight", file_int8, &mut quantized)?;
         let mut prev = width0;
         for l in layers.iter().chain(std::iter::once(&head)) {
             if l.inp() != prev {
@@ -855,31 +973,78 @@ impl Net {
             }
             prev = l.out();
         }
+        let be = if is_be {
+            let mut be_layers = Vec::with_capacity(layers.len());
+            for (i, l) in layers.iter().enumerate() {
+                be_layers.push(make_be_layer(arrays, &format!("hidden{i}"), ens_k, l.inp(), l.out())?);
+            }
+            let be_head = make_be_layer(arrays, "head", ens_k, head.inp(), head.out())?;
+            Some(BatchEnsemble { k: ens_k, layers: be_layers, head: be_head })
+        } else {
+            None
+        };
+        let stem_scale = if let Some(sc) = arrays.get("stem_scale") {
+            let sw = layers.first().ok_or_else(|| err("stem_scale requires hidden0"))?.out();
+            if !matches!(sc.data, ArrayData::F32(_)) || sc.shape != [sw] {
+                return Err(err(format!("stem_scale must be f32 [{sw}]")));
+            }
+            Some(sc.to_f32()?)
+        } else {
+            None
+        };
+        let spline_linear_tail = parse_spline_linear_tail(student)?;
         let widest = layers.iter().chain(std::iter::once(&head)).map(|l| l.out()).chain(std::iter::once(width0)).max().unwrap();
         let ld = widest.div_ceil(PANEL) * PANEL;
         Ok(Net {
             f, k, ke, d, knots, cmpk, lo, hi, maxleft, single, spline, cont, coded, cats, offsets, table, td, width0,
-            n_out: head.out(), layers, vectors, ordinary_width, head, ld, mode, kernel: I8Kernel::detect(), exact_gelu: !vector_fields.is_empty(), quantized,
+            n_out: head.out(), layers, vectors, ordinary_width, head, ld, mode, kernel: I8Kernel::detect(), exact_gelu: false, quantized,
             folded: false, kn: Vec::new(), kstart: Vec::new(), kcount: Vec::new(), fac_c: Vec::new(), fold_c: Vec::new(),
-            fac_d: Vec::new(), fold_d: Vec::new(), start: Vec::new(), fold: Vec::new(), w1: 0, pbld, pbw,
+            fac_d: Vec::new(), fold_d: Vec::new(), start: Vec::new(), fold: Vec::new(), w1: 0, pbld, pbw, spline_linear_tail, be, stem_scale,
         })
     }
 
     pub fn weight_bytes(&self) -> usize {
-        self.layers.iter().map(|l| l.weight_bytes()).sum::<usize>() + self.vectors.iter().filter_map(|(l, _, _)| l.as_ref()).map(|l| l.weight_bytes()).sum::<usize>() + self.head.weight_bytes()
+        self.layers.iter().map(|l| l.weight_bytes()).sum::<usize>()
+            + self.vectors.iter().filter_map(|(l, _, _)| l.as_ref()).map(|l| l.weight_bytes()).sum::<usize>()
+            + self.head.weight_bytes()
+            + self.be.as_ref().map_or(0, |b| b.weight_bytes())
+            + self.stem_scale.as_ref().map_or(0, |s| s.len() * 4)
+    }
+
+    /// Output width of `hidden0` (the shared stem width for `shared_stem` ensembles).
+    pub fn stem_width(&self) -> Option<usize> {
+        self.layers.first().map(|l| l.out())
     }
 
     pub fn scratch(&self, rows: usize) -> NetScratch {
-        self.scratch_shared(rows, &[])
+        self.scratch_shared_stem(rows, &[], &[])
     }
 
     /// One workspace for networks evaluated sequentially, sized for every participating network.
     pub fn scratch_shared(&self, rows: usize, others: &[Net]) -> NetScratch {
+        self.scratch_shared_stem(rows, others, &[])
+    }
+
+    /// One workspace for networks and/or shared-stem tail members evaluated sequentially.
+    pub fn scratch_shared_stem(&self, rows: usize, others: &[Net], tails: &[StemTail]) -> NetScratch {
         let all = || std::iter::once(self).chain(others.iter());
-        let ld = all().map(|n| n.ld).max().unwrap();
+        let ld = all().map(|n| n.ld).chain(tails.iter().map(|t| t.ld)).max().unwrap();
         let w1 = all().map(|n| n.w1).max().unwrap();
         let pos = all().filter(|n| n.folded).map(|n| n.f + n.coded.len()).max().unwrap_or(0);
         let frac = all().filter(|n| n.folded).map(|n| n.f).max().unwrap_or(0);
+        let has_be = all().any(|n| n.be.is_some());
+        let max_vp = all()
+            .flat_map(|n| n.vectors.iter())
+            .filter_map(|(l, _, _)| l.as_ref())
+            .map(|l| l.out().div_ceil(PANEL) * PANEL)
+            .max()
+            .unwrap_or(0);
+        let max_vqx = all()
+            .flat_map(|n| n.vectors.iter())
+            .filter_map(|(l, _, _)| l.as_ref())
+            .map(|l| l.inp().div_ceil(16) * 16)
+            .max()
+            .unwrap_or(0);
         NetScratch {
             h: vec![0f32; rows * ld],
             g: vec![0f32; rows * ld],
@@ -888,42 +1053,25 @@ impl Net {
             sx: vec![0f32; rows],
             x0: vec![0f32; rows],
             rows,
-            vector_projection: vec![0.0; rows * self.vectors.iter().filter_map(|(l, _, _)| l.as_ref()).map(|l| l.out()).max().unwrap_or(0)],
-            vector_qx: vec![0; rows * self.vectors.iter().filter_map(|(l, _, _)| l.as_ref()).map(|l| l.inp().div_ceil(16)*16).max().unwrap_or(0)],
+            vector_projection: vec![0.0; rows * max_vp],
+            vector_qx: vec![0; rows * max_vqx],
             acc: vec![0f64; w1],
             acc32: vec![0f32; w1],
             pos: vec![0u32; rows * pos],
             frac: vec![0f32; rows * frac],
+            be_enc: if has_be { vec![0f32; rows * ld] } else { Vec::new() },
+            stem: if !tails.is_empty() { vec![0f32; rows * self.ld] } else { Vec::new() },
         }
     }
 
     /// Spline + table encoding of one X_enc row into h[0..width0] (predict.py's float32 steps).
     #[inline]
     fn encode_row(&self, x: &[f32], h: &mut [f32]) {
-        let (k, ke, d) = (self.k, self.ke, self.d);
+        let (ke, d) = (self.ke, self.d);
         let mut pos = 0;
         for (j, &xi) in self.cont.iter().enumerate() {
             let v = x[xi];
-            let xc = if v.is_nan() {
-                f32::NAN
-            } else if v < self.lo[j] {
-                self.lo[j]
-            } else if v > self.hi[j] {
-                self.hi[j]
-            } else {
-                v
-            };
-            let kb = j * k;
-            let cnt = self.cmpk[kb..kb + k].iter().filter(|&&c| xc >= c).count() as isize;
-            let left = (cnt - 1).min(self.maxleft[j] as isize).max(0) as usize;
-            let kl = self.knots[kb + left];
-            let kr = self.knots[kb + (left + 1).min(k - 1)];
-            let frac = if self.single[j] {
-                0f32
-            } else {
-                let den = kr - kl;
-                (xc - kl) / if den == 0.0 { 1.0 } else { den }
-            };
+            let (left, frac) = self.locate_plain(j, v);
             let one = 1f32 - frac;
             let e0 = (j * ke + left) * d;
             let e1 = (j * ke + (left + 1).min(ke - 1)) * d;
@@ -1085,12 +1233,15 @@ impl Net {
         }
     }
 
-    /// v3.1: continuous input j's (left row, blend weight), exactly as encode_row (clamp, count the knots <= x,
-    /// predict.py's float32 steps), on the knots without padding.
+    /// v3.1: continuous input j's (left row, blend weight), on the knots without padding.
+    /// When `spline_linear_tail` is true (tfp-runtime-0.15), values outside `[lo[j], hi[j]]` extrapolate linearly
+    /// along the first / last knot interval instead of clamping.
     #[inline]
     fn locate(&self, j: usize, v: f32) -> (usize, f32) {
         let xc = if v.is_nan() {
             f32::NAN
+        } else if self.spline_linear_tail {
+            v
         } else if v < self.lo[j] {
             self.lo[j]
         } else if v > self.hi[j] {
@@ -1112,13 +1263,16 @@ impl Net {
         (left, frac)
     }
 
-    /// 0.4.5: continuous input j's (left knot, blend weight) on the padded knots of a v1 / v2 / v3 file, exactly as
-    /// encode_row finds them (clamp, count the knots <= x, predict.py's float32 steps).
+    /// 0.4.5: continuous input j's (left knot, blend weight) on the padded knots of a v1 / v2 / v3 / v5 file.
+    /// When `spline_linear_tail` is true (tfp-runtime-0.15), values outside `[lo[j], hi[j]]` extrapolate linearly
+    /// along the first / last knot interval instead of clamping.
     #[inline]
     fn locate_plain(&self, j: usize, v: f32) -> (usize, f32) {
         let k = self.k;
         let xc = if v.is_nan() {
             f32::NAN
+        } else if self.spline_linear_tail {
+            v
         } else if v < self.lo[j] {
             self.lo[j]
         } else if v > self.hi[j] {
@@ -1145,7 +1299,7 @@ impl Net {
     /// their encoder arrays, so this holds there by construction; it is checked anyway.
     pub fn same_positions(&self, o: &Net) -> bool {
         let bits = |a: &[f32], b: &[f32]| a.len() == b.len() && a.iter().zip(b).all(|(x, y)| x.to_bits() == y.to_bits());
-        self.folded == o.folded && self.f == o.f && self.k == o.k && self.cont == o.cont && self.coded == o.coded
+        self.folded == o.folded && self.spline_linear_tail == o.spline_linear_tail && self.f == o.f && self.k == o.k && self.cont == o.cont && self.coded == o.coded
             && bits(&self.lo, &o.lo) && bits(&self.hi, &o.hi) && self.maxleft == o.maxleft && self.single == o.single
             && self.cats.len() == o.cats.len() && self.cats.iter().zip(&o.cats).all(|(a, b)| bits(a, b))
             && if self.folded {
@@ -1295,143 +1449,101 @@ impl Net {
     fn apply_layer<const GELU: bool, const SYMM: bool>(
         &self, l: &Layer, s_in: &[f32], n: usize, y: &mut [f32], qx: &mut [i8], ux: &mut [u8], sx: &mut [f32], x0: &mut [f32],
     ) {
-        let ld = self.ld;
-        let fused_gelu = GELU && !self.exact_gelu;
-        match l {
-            Layer::F32 { inp, packed, bias, .. } => {
-                if fused_gelu {
-                    gemm_f32_gelu(self.kernel, s_in, ld, n, *inp, packed, bias, y, ld);
-                } else {
-                    gemm_f32(self.kernel, s_in, ld, n, *inp, packed, bias, y, ld);
-                    if GELU {
-                        let o = l.out();
-                        for r in 0..n { gelu_rows(self.kernel, &mut y[r * ld..r * ld + o], true); }
-                    }
-                }
-            }
-            Layer::I8W { inp, packed, scale, bias, .. } => {
-                if fused_gelu {
-                    gemm_i8w_gelu(self.kernel, s_in, ld, n, *inp, packed, scale, bias, y, ld);
-                } else {
-                    gemm_i8w(self.kernel, s_in, ld, n, *inp, packed, scale, bias, y, ld);
-                    if GELU {
-                        let o = l.out();
-                        for r in 0..n { gelu_rows(self.kernel, &mut y[r * ld..r * ld + o], true); }
-                    }
-                }
-            }
-            Layer::I8 { inp, in_pad, out, q, scale, bias, pk4, sw_pad, csum_s, cs128, bias_pad, has_neg128 } => {
-                if has_avx512_vnni(self.kernel) {
-                    for r in 0..n {
-                        sx[r] = quantize_act_s8_bias128(
-                            &s_in[r * ld..r * ld + *inp],
-                            &mut ux[r * *in_pad..(r + 1) * *in_pad],
-                            *in_pad,
-                        );
-                    }
-                    if fused_gelu {
-                        gemm_i8_s8_vnni_opt::<true>(self.kernel, ux, sx, n, *in_pad, pk4, sw_pad, cs128, bias_pad, y, ld);
-                    } else {
-                        gemm_i8_s8_vnni_opt::<false>(self.kernel, ux, sx, n, *in_pad, pk4, sw_pad, cs128, bias_pad, y, ld);
-                        if GELU {
-                            for r in 0..n { gelu_rows(self.kernel, &mut y[r * ld..r * ld + *out], true); }
-                        }
-                    }
-                    return;
-                }
-                #[cfg(target_arch = "x86_64")]
-                let fast_i8 = self.kernel.avx2() && is_x86_feature_detected!("fma");
-                #[cfg(not(target_arch = "x86_64"))]
-                let fast_i8 = false;
-                if fast_i8 {
-                    if SYMM && !*has_neg128 {
-                        // Exact 8-bit symmetric [-127, 127] via vpsignb + vpmaddubsw + vpmaddwd (bit-exact to ref_int8.py)
-                        for r in 0..n {
-                            sx[r] = quantize_act_s8(
-                                &s_in[r * ld..r * ld + *inp],
-                                &mut qx[r * *in_pad..(r + 1) * *in_pad],
-                                &mut ux[r * *in_pad..(r + 1) * *in_pad],
-                                *in_pad,
-                            );
-                        }
-                        if fused_gelu {
-                            gemm_i8_s8_opt::<true>(self.kernel, qx, ux, sx, n, *in_pad, pk4, sw_pad, bias_pad, y, ld);
-                        } else {
-                            gemm_i8_s8_opt::<false>(self.kernel, qx, ux, sx, n, *in_pad, pk4, sw_pad, bias_pad, y, ld);
-                            if GELU {
-                                for r in 0..n { gelu_rows(self.kernel, &mut y[r * ld..r * ld + *out], true); }
-                            }
-                        }
-                        return;
-                    }
-                    // Hidden GELU layers (>= -0.17): 120+ GMAC/s asymmetric [0, 127] u7 kernel
-                    for r in 0..n {
-                        let (s, m) = quantize_act_u7(
-                            &s_in[r * ld..r * ld + *inp],
-                            &mut ux[r * *in_pad..(r + 1) * *in_pad],
-                            *in_pad,
-                        );
-                        sx[r] = s;
-                        x0[r] = m;
-                    }
-                    if fused_gelu {
-                        gemm_i8_u7_opt::<true>(self.kernel, ux, sx, x0, n, *in_pad, pk4, sw_pad, csum_s, bias_pad, y, ld);
-                    } else {
-                        gemm_i8_u7_opt::<false>(self.kernel, ux, sx, x0, n, *in_pad, pk4, sw_pad, csum_s, bias_pad, y, ld);
-                        if GELU {
-                            for r in 0..n { gelu_rows(self.kernel, &mut y[r * ld..r * ld + *out], true); }
-                        }
-                    }
-                    return;
-                }
-                for r in 0..n {
-                    let row = &mut qx[r * in_pad..(r + 1) * in_pad];
-                    sx[r] = quantize_act(&s_in[r * ld..r * ld + inp], row);
-                    row[*inp..].fill(0);
-                }
-                gemm_i8(self.kernel, qx, sx, n, *in_pad, q, scale, bias, *out, y, ld);
-                if GELU {
-                    for r in 0..n { gelu_rows(self.kernel, &mut y[r * ld..r * ld + *out], self.exact_gelu); }
-                }
-            }
-            Layer::Kron { m, r, a, bt, bias } => {
-                kron_layer(self.kernel, *m, *r, a, bt, bias, s_in, ld, n, y);
-                if GELU {
-                    let o = m * m;
-                    for row in 0..n { gelu_rows(self.kernel, &mut y[row * ld..row * ld + o], self.exact_gelu); }
-                }
-            }
-        }
+        apply_layer_with::<GELU, SYMM>(self.kernel, self.exact_gelu, self.ld, l, s_in, n, y, qx, ux, sx, x0);
     }
 
-    /// tfp-model-v4 affine arithmetic: ordered f64 dot of f32 operands, round the dot to f32, then add the f32 bias
-    /// (predict.py's portable_vector_linear). 8-bit products are unchanged.
-    fn apply_vector(&self, l: &Layer, x: &[f32], ldx: usize, n: usize, y: &mut [f32], ldy: usize,
-                    qx: &mut [i8], sx: &mut [f32]) -> Result<()> {
-        match l {
-            Layer::F32 { .. } | Layer::I8W { .. } => {
-                // the panel weight (an int8 panel's as F32 would have dequantised it at load, float32(q) * scale)
-                let (inp, out, bias) = match l {
-                    Layer::F32 { inp, out, bias, .. } | Layer::I8W { inp, out, bias, .. } => (*inp, *out, bias),
-                    _ => unreachable!(),
-                };
-                let weight = |j: usize, k: usize| match l {
-                    Layer::F32 { packed, .. } => packed[((j / PANEL) * inp + k) * PANEL + j % PANEL],
-                    Layer::I8W { packed, scale, .. } => packed[((j / PANEL) * inp + k) * PANEL + j % PANEL] as f32 * scale[j],
-                    _ => unreachable!(),
-                };
-                for r in 0..n {
-                    for j in 0..out {
-                        let mut dot = 0.0_f64;
-                        for k in 0..inp {
-                            let w = weight(j, k);
-                            dot += x[r * ldx + k] as f64 * w as f64;
+    /// `tfp-runtime-0.15` Shared Input Stem: compute `s.stem = GELU(hidden0(encode(X) [+ vec_proj(V)]))` once per block.
+    pub(crate) fn forward_stem(
+        &self, x: &[f32], width: usize, blocks: &[Vec<f32>], n: usize, s: &mut NetScratch,
+    ) -> Result<()> {
+        let ld = self.ld;
+        if self.folded || self.layers.len() < 2 || n > s.rows
+            || n.checked_mul(width).map_or(true, |v| x.len() < v)
+            || n.checked_mul(ld).map_or(true, |v| s.h.len() < v || s.stem.len() < v || s.qx.len() < v || s.ux.len() < v)
+            || s.sx.len() < n || s.x0.len() < n
+        {
+            return Err(err("shared_stem forward shape mismatch"));
+        }
+        if self.ordinary_width > 0 {
+            for r in 0..n {
+                self.encode_row(&x[r * width..(r + 1) * width], &mut s.h[r * ld..r * ld + self.ordinary_width]);
+            }
+        }
+        if !self.vectors.is_empty() {
+            if blocks.len() != self.vectors.len() {
+                return Err(err("vector forward shape mismatch"));
+            }
+            let mut offset = self.ordinary_width;
+            for ((layer, w, indicator), block) in self.vectors.iter().zip(blocks) {
+                let w = *w;
+                let p = match layer {
+                    Some(layer) => {
+                        let p = layer.out();
+                        let p_pad = p.div_ceil(PANEL) * PANEL;
+                        self.apply_vector_proj(layer, block, w + 1, n, &mut s.vector_projection, p_pad, &mut s.vector_qx, &mut s.sx)?;
+                        for r in 0..n {
+                            s.h[r * ld + offset..r * ld + offset + p].copy_from_slice(&s.vector_projection[r * p_pad..r * p_pad + p]);
                         }
-                        let dot = dot as f32;
-                        if !dot.is_finite() { return Err(err("nonfinite vector-model affine dot")); }
-                        y[r * ldy + j] = dot + bias[j];
+                        p
                     }
+                    None => {
+                        for r in 0..n {
+                            s.h[r * ld + offset..r * ld + offset + w].copy_from_slice(&block[r * (w + 1)..r * (w + 1) + w]);
+                        }
+                        w
+                    }
+                };
+                if *indicator {
+                    for r in 0..n { s.h[r * ld + offset + p] = block[r * (w + 1) + w]; }
                 }
+                offset += p + usize::from(*indicator);
+            }
+        }
+        self.apply_layer::<true, true>(&self.layers[0], &s.h, n, &mut s.stem, &mut s.qx, &mut s.ux, &mut s.sx, &mut s.x0);
+        if !self.vectors.is_empty() {
+            let sw = self.layers[0].out();
+            if (0..n).any(|r| s.stem[r * ld..r * ld + sw].iter().any(|v| !v.is_finite())) {
+                return Err(err("nonfinite vector-model activation"));
+            }
+        }
+        Ok(())
+    }
+
+    /// `tfp-runtime-0.15` Shared Input Stem: run member 0's private trunk (`hidden1..head`) from `s.stem`.
+    pub(crate) fn forward_from_stem(&self, n: usize, s: &mut NetScratch, out: &mut [f32]) -> Result<()> {
+        let ld = self.ld;
+        let sw = self.layers[0].out();
+        let check_finite = !self.vectors.is_empty();
+        copy_stem_scaled(&s.stem, ld, &mut s.h, ld, sw, n, self.stem_scale.as_deref());
+        for layer in &self.layers[1..] {
+            self.apply_layer::<true, true>(layer, &s.h, n, &mut s.g, &mut s.qx, &mut s.ux, &mut s.sx, &mut s.x0);
+            if check_finite {
+                let o = layer.out();
+                if (0..n).any(|r| s.g[r * ld..r * ld + o].iter().any(|v| !v.is_finite())) {
+                    return Err(err("nonfinite vector-model activation"));
+                }
+            }
+            std::mem::swap(&mut s.h, &mut s.g);
+        }
+        self.apply_layer::<false, true>(&self.head, &s.h, n, &mut s.g, &mut s.qx, &mut s.ux, &mut s.sx, &mut s.x0);
+        if check_finite && (0..n).any(|r| s.g[r * ld..r * ld + self.n_out].iter().any(|v| !v.is_finite())) {
+            return Err(err("nonfinite vector-model affine output"));
+        }
+        for r in 0..n {
+            out[r * self.n_out..(r + 1) * self.n_out].copy_from_slice(&s.g[r * ld..r * ld + self.n_out]);
+        }
+        Ok(())
+    }
+
+    /// SIMD affine layer for vector-field projections (arbitrary `ldx` / `ldy`, with finiteness validation).
+    fn apply_vector_proj(&self, l: &Layer, x: &[f32], ldx: usize, n: usize, y: &mut [f32], ldy: usize,
+                         qx: &mut [i8], sx: &mut [f32]) -> Result<()> {
+        match l {
+            Layer::F32 { inp, packed, bias, .. } => {
+                gemm_f32(self.kernel, x, ldx, n, *inp, packed, bias, y, ldy);
+            }
+            Layer::I8W { inp, packed, scale, bias, .. } => {
+                gemm_i8w(self.kernel, x, ldx, n, *inp, packed, scale, bias, y, ldy);
             }
             Layer::I8 { inp, in_pad, out, q, scale, bias, .. } => {
                 for r in 0..n {
@@ -1442,12 +1554,8 @@ impl Net {
                 gemm_i8(self.kernel, qx, sx, n, *in_pad, q, scale, bias, *out, y, ldy);
             }
             Layer::Kron { m, r, a, bt, bias } => {
-                // the ordered float64 product of the float32 factors, rounded to float32, plus the float32 bias
-                // (predict.portable_vector_linear on KronT.apply(rows, float64))
-                kron_apply_f64(*m, *r, a, bt, bias, x, ldx, n, y, ldy);
-                if (0..n).any(|row| y[row * ldy..row * ldy + m * m].iter().any(|v| !v.is_finite())) {
-                    return Err(err("nonfinite vector-model affine dot"));
-                }
+                debug_assert_eq!(ldx, ldy);
+                kron_layer(self.kernel, *m, *r, a, bt, bias, x, ldx, n, y);
             }
         }
         if (0..n).any(|r| y[r * ldy..r * ldy + l.out()].iter().any(|v| !v.is_finite())) {
@@ -1460,26 +1568,47 @@ impl Net {
     /// stride W+1, with a 0/1 missing flag even when the model does not append it.
     pub fn forward_vectors(&self, x: &[f32], width: usize, blocks: &[Vec<f32>], n: usize,
                            s: &mut NetScratch, out: &mut [f32]) -> Result<()> {
+        self.forward_vectors_pos_pbld(x, width, blocks, None, None, true, n, s, out)
+    }
+
+    /// Fast vector-model forward pass, optionally reusing precomputed shared spline/table positions
+    /// and shared PBLD `v` values across ensemble networks.
+    #[allow(clippy::too_many_arguments)]
+    pub(crate) fn forward_vectors_pos_pbld(
+        &self, x: &[f32], width: usize, blocks: &[Vec<f32>],
+        pos_frac: Option<(&[u32], &[f32])>, pbld_v: Option<&[f32]>, check_carriers: bool,
+        n: usize, s: &mut NetScratch, out: &mut [f32],
+    ) -> Result<()> {
+        let need_vp = self.vectors.iter().filter_map(|(l, _, _)| l.as_ref()).map(|l| l.out().div_ceil(PANEL) * PANEL).max().unwrap_or(0);
         if self.folded || self.vectors.is_empty() || n > s.rows || blocks.len() != self.vectors.len()
             || n.checked_mul(width).map_or(true, |v| x.len() < v) || n.checked_mul(self.n_out) != Some(out.len())
             || self.cont.iter().chain(&self.coded).any(|&i| i >= width)
-            || n.checked_mul(self.ld).map_or(true, |v| s.h.len() < v || s.g.len() < v || s.qx.len() < v)
-            || s.sx.len() < n || n.checked_mul(self.vectors.iter().filter_map(|(l, _, _)| l.as_ref()).map(|l| l.out()).max().unwrap_or(0)).map_or(true, |v| s.vector_projection.len() < v)
+            || n.checked_mul(self.ld).map_or(true, |v| s.h.len() < v || s.g.len() < v || s.qx.len() < v || s.ux.len() < v)
+            || s.sx.len() < n || s.x0.len() < n
+            || n.checked_mul(need_vp).map_or(true, |v| s.vector_projection.len() < v)
             || self.vectors.iter().filter_map(|(l, _, _)| l.as_ref()).any(|l| n.checked_mul(l.inp().div_ceil(16)*16).map_or(true, |v| s.vector_qx.len() < v)) {
             return Err(err("vector forward shape mismatch"));
         }
-        for ((_, w, _), block) in self.vectors.iter().zip(blocks) {
-            let w = *w;
-            if n.checked_mul(w + 1).map_or(true, |v| block.len() < v) { return Err(err("vector carrier length mismatch")); }
-            for row in block.chunks_exact(w + 1).take(n) {
-                let flag = row[w];
-                if row.iter().any(|v| !v.is_finite()) || !(flag == 0.0 || flag == 1.0)
-                    || (flag == 1.0 && row[..w].iter().any(|v| v.to_bits() != 0)) { return Err(err("invalid normalized vector carrier")); }
+        if check_carriers {
+            for ((_, w, _), block) in self.vectors.iter().zip(blocks) {
+                let w = *w;
+                if n.checked_mul(w + 1).map_or(true, |v| block.len() < v) { return Err(err("vector carrier length mismatch")); }
+                for row in block.chunks_exact(w + 1).take(n) {
+                    let flag = row[w];
+                    if row.iter().any(|v| !v.is_finite()) || !(flag == 0.0 || flag == 1.0)
+                        || (flag == 1.0 && row[..w].iter().any(|v| v.to_bits() != 0)) { return Err(err("invalid normalized vector carrier")); }
+                }
             }
         }
         let ld = self.ld;
-        for r in 0..n {
-            self.encode_row(&x[r * width..(r + 1) * width], &mut s.h[r * ld..r * ld + self.ordinary_width]);
+        if self.ordinary_width > 0 {
+            if let Some((pos, frac)) = pos_frac {
+                self.encode_block_pos(x, width, pos, frac, pbld_v, n, &mut s.h);
+            } else {
+                for r in 0..n {
+                    self.encode_row(&x[r * width..(r + 1) * width], &mut s.h[r * ld..r * ld + self.ordinary_width]);
+                }
+            }
         }
         let mut offset = self.ordinary_width;
         for ((layer, w, indicator), block) in self.vectors.iter().zip(blocks) {
@@ -1487,9 +1616,10 @@ impl Net {
             let p = match layer {
                 Some(layer) => {
                     let p = layer.out();
-                    self.apply_vector(layer, block, w + 1, n, &mut s.vector_projection, p, &mut s.vector_qx, &mut s.sx)?;
+                    let p_pad = p.div_ceil(PANEL) * PANEL;
+                    self.apply_vector_proj(layer, block, w + 1, n, &mut s.vector_projection, p_pad, &mut s.vector_qx, &mut s.sx)?;
                     for r in 0..n {
-                        s.h[r * ld + offset..r * ld + offset + p].copy_from_slice(&s.vector_projection[r * p..(r + 1) * p]);
+                        s.h[r * ld + offset..r * ld + offset + p].copy_from_slice(&s.vector_projection[r * p_pad..r * p_pad + p]);
                     }
                     p
                 }
@@ -1507,15 +1637,17 @@ impl Net {
             offset += p + usize::from(*indicator);
         }
         for layer in &self.layers {
-            self.apply_vector(layer, &s.h, ld, n, &mut s.g, ld, &mut s.qx, &mut s.sx)?;
-            for r in 0..n {
-                let row = &mut s.g[r * ld..r * ld + layer.out()];
-                gelu_rows(self.kernel, row, self.exact_gelu);
-                if row.iter().any(|v| !v.is_finite()) { return Err(err("nonfinite vector-model activation")); }
+            self.apply_layer::<true, true>(layer, &s.h, n, &mut s.g, &mut s.qx, &mut s.ux, &mut s.sx, &mut s.x0);
+            let o = layer.out();
+            if (0..n).any(|r| s.g[r * ld..r * ld + o].iter().any(|v| !v.is_finite())) {
+                return Err(err("nonfinite vector-model activation"));
             }
             std::mem::swap(&mut s.h, &mut s.g);
         }
-        self.apply_vector(&self.head, &s.h, ld, n, &mut s.g, ld, &mut s.qx, &mut s.sx)?;
+        self.apply_layer::<false, true>(&self.head, &s.h, n, &mut s.g, &mut s.qx, &mut s.ux, &mut s.sx, &mut s.x0);
+        if (0..n).any(|r| s.g[r * ld..r * ld + self.n_out].iter().any(|v| !v.is_finite())) {
+            return Err(err("nonfinite vector-model affine output"));
+        }
         for r in 0..n { out[r * self.n_out..(r + 1) * self.n_out].copy_from_slice(&s.g[r * ld..r * ld + self.n_out]); }
         Ok(())
     }
@@ -1724,8 +1856,11 @@ impl Net {
         self.layers_plain(h, g, n, s, out);
     }
 
-    /// The GELU layers and the head on encoded rows h (v1 / v2 / v3), into out; hands the buffers back to s.
+    /// The GELU layers and the head on encoded rows h (v1 / v2 / v3 / v5), into out; hands the buffers back to s.
     fn layers_plain(&self, mut h: Vec<f32>, mut g: Vec<f32>, n: usize, s: &mut NetScratch, out: &mut [f32]) {
+        if let Some(be) = &self.be {
+            return self.layers_be(be, h, g, n, s, out);
+        }
         let ld = self.ld;
         for (li, l) in self.layers.iter().enumerate() {
             if li == 0 {
@@ -1741,6 +1876,335 @@ impl Net {
         }
         s.h = h;
         s.g = g;
+    }
+
+    /// tfp-runtime-0.15 TabM-style BatchEnsemble forward pass: runs K rank-1 modulated members over the shared weights
+    /// (`y_k = (W (x_k * r_k)) * s_k + (bias + be_b_k)`) and averages their K head logit vectors in float32.
+    fn layers_be(
+        &self,
+        be: &BatchEnsemble,
+        mut h: Vec<f32>,
+        mut g: Vec<f32>,
+        n: usize,
+        s: &mut NetScratch,
+        out: &mut [f32],
+    ) {
+        let ld = self.ld;
+        let w0 = self.width0;
+        let no = self.n_out;
+        let need = n * ld;
+        if s.be_enc.len() < need {
+            s.be_enc.resize(need, 0.0);
+        }
+        for r in 0..n {
+            s.be_enc[r * ld..r * ld + w0].copy_from_slice(&h[r * ld..r * ld + w0]);
+        }
+        out[..n * no].fill(0.0);
+        for m in 0..be.k {
+            for r in 0..n {
+                h[r * ld..r * ld + w0].copy_from_slice(&s.be_enc[r * ld..r * ld + w0]);
+            }
+            for (li, l) in self.layers.iter().enumerate() {
+                let bl = &be.layers[li];
+                let (inp, out_d) = (l.inp(), l.out());
+                let rr = &bl.r[m * inp..(m + 1) * inp];
+                for r in 0..n {
+                    let row = &mut h[r * ld..r * ld + inp];
+                    for j in 0..inp {
+                        row[j] *= rr[j];
+                    }
+                }
+                self.apply_layer::<false, true>(l, &h, n, &mut g, &mut s.qx, &mut s.ux, &mut s.sx, &mut s.x0);
+                let sr = &bl.s[m * out_d..(m + 1) * out_d];
+                let br = &bl.b[m * out_d..(m + 1) * out_d];
+                for r in 0..n {
+                    let row = &mut g[r * ld..r * ld + out_d];
+                    for o in 0..out_d {
+                        row[o] = row[o] * sr[o] + br[o];
+                    }
+                    gelu_rows(self.kernel, row, self.exact_gelu);
+                }
+                std::mem::swap(&mut h, &mut g);
+            }
+            let bh = &be.head;
+            let hinp = self.head.inp();
+            let rr = &bh.r[m * hinp..(m + 1) * hinp];
+            for r in 0..n {
+                let row = &mut h[r * ld..r * ld + hinp];
+                for j in 0..hinp {
+                    row[j] *= rr[j];
+                }
+            }
+            self.apply_layer::<false, true>(&self.head, &h, n, &mut g, &mut s.qx, &mut s.ux, &mut s.sx, &mut s.x0);
+            let sr = &bh.s[m * no..(m + 1) * no];
+            let br = &bh.b[m * no..(m + 1) * no];
+            for r in 0..n {
+                let src = &g[r * ld..r * ld + no];
+                let dst = &mut out[r * no..(r + 1) * no];
+                for o in 0..no {
+                    dst[o] += src[o] * sr[o] + br[o];
+                }
+            }
+        }
+        let inv_k = be.k as f32;
+        for v in &mut out[..n * no] {
+            *v /= inv_k;
+        }
+        s.h = h;
+        s.g = g;
+    }
+}
+
+#[inline]
+fn copy_stem_scaled(
+    stem: &[f32], stem_ld: usize, dst: &mut [f32], dst_ld: usize, sw: usize, n: usize, scale: Option<&[f32]>,
+) {
+    match scale {
+        Some(sc) => {
+            for r in 0..n {
+                let srow = &stem[r * stem_ld..r * stem_ld + sw];
+                let drow = &mut dst[r * dst_ld..r * dst_ld + sw];
+                for j in 0..sw {
+                    drow[j] = srow[j] * sc[j];
+                }
+            }
+        }
+        None => {
+            for r in 0..n {
+                dst[r * dst_ld..r * dst_ld + sw].copy_from_slice(&stem[r * stem_ld..r * stem_ld + sw]);
+            }
+        }
+    }
+}
+
+#[allow(clippy::too_many_arguments)]
+fn apply_layer_with<const GELU: bool, const SYMM: bool>(
+    kernel: I8Kernel, exact_gelu: bool, ld: usize, l: &Layer, s_in: &[f32], n: usize, y: &mut [f32],
+    qx: &mut [i8], ux: &mut [u8], sx: &mut [f32], x0: &mut [f32],
+) {
+    let fused_gelu = GELU && !exact_gelu;
+    match l {
+        Layer::F32 { inp, packed, bias, .. } => {
+            if fused_gelu {
+                gemm_f32_gelu(kernel, s_in, ld, n, *inp, packed, bias, y, ld);
+            } else {
+                gemm_f32(kernel, s_in, ld, n, *inp, packed, bias, y, ld);
+                if GELU {
+                    let o = l.out();
+                    for r in 0..n { gelu_rows(kernel, &mut y[r * ld..r * ld + o], true); }
+                }
+            }
+        }
+        Layer::I8W { inp, packed, scale, bias, .. } => {
+            if fused_gelu {
+                gemm_i8w_gelu(kernel, s_in, ld, n, *inp, packed, scale, bias, y, ld);
+            } else {
+                gemm_i8w(kernel, s_in, ld, n, *inp, packed, scale, bias, y, ld);
+                if GELU {
+                    let o = l.out();
+                    for r in 0..n { gelu_rows(kernel, &mut y[r * ld..r * ld + o], true); }
+                }
+            }
+        }
+        Layer::I8 { inp, in_pad, out, q, scale, bias, pk4, sw_pad, csum_s, cs128, bias_pad, has_neg128 } => {
+            if has_avx512_vnni(kernel) {
+                for r in 0..n {
+                    sx[r] = quantize_act_s8_bias128(
+                        &s_in[r * ld..r * ld + *inp],
+                        &mut ux[r * *in_pad..(r + 1) * *in_pad],
+                        *in_pad,
+                    );
+                }
+                if fused_gelu {
+                    gemm_i8_s8_vnni_opt::<true>(kernel, ux, sx, n, *in_pad, pk4, sw_pad, cs128, bias_pad, y, ld);
+                } else {
+                    gemm_i8_s8_vnni_opt::<false>(kernel, ux, sx, n, *in_pad, pk4, sw_pad, cs128, bias_pad, y, ld);
+                    if GELU {
+                        for r in 0..n { gelu_rows(kernel, &mut y[r * ld..r * ld + *out], true); }
+                    }
+                }
+                return;
+            }
+            #[cfg(target_arch = "x86_64")]
+            let fast_i8 = kernel.avx2() && is_x86_feature_detected!("fma");
+            #[cfg(not(target_arch = "x86_64"))]
+            let fast_i8 = false;
+            if fast_i8 {
+                if SYMM && !*has_neg128 {
+                    for r in 0..n {
+                        sx[r] = quantize_act_s8(
+                            &s_in[r * ld..r * ld + *inp],
+                            &mut qx[r * *in_pad..(r + 1) * *in_pad],
+                            &mut ux[r * *in_pad..(r + 1) * *in_pad],
+                            *in_pad,
+                        );
+                    }
+                    if fused_gelu {
+                        gemm_i8_s8_opt::<true>(kernel, qx, ux, sx, n, *in_pad, pk4, sw_pad, bias_pad, y, ld);
+                    } else {
+                        gemm_i8_s8_opt::<false>(kernel, qx, ux, sx, n, *in_pad, pk4, sw_pad, bias_pad, y, ld);
+                        if GELU {
+                            for r in 0..n { gelu_rows(kernel, &mut y[r * ld..r * ld + *out], true); }
+                        }
+                    }
+                    return;
+                }
+                for r in 0..n {
+                    let (s, m) = quantize_act_u7(
+                        &s_in[r * ld..r * ld + *inp],
+                        &mut ux[r * *in_pad..(r + 1) * *in_pad],
+                        *in_pad,
+                    );
+                    sx[r] = s;
+                    x0[r] = m;
+                }
+                if fused_gelu {
+                    gemm_i8_u7_opt::<true>(kernel, ux, sx, x0, n, *in_pad, pk4, sw_pad, csum_s, bias_pad, y, ld);
+                } else {
+                    gemm_i8_u7_opt::<false>(kernel, ux, sx, x0, n, *in_pad, pk4, sw_pad, csum_s, bias_pad, y, ld);
+                    if GELU {
+                        for r in 0..n { gelu_rows(kernel, &mut y[r * ld..r * ld + *out], true); }
+                    }
+                }
+                return;
+            }
+            for r in 0..n {
+                let row = &mut qx[r * in_pad..(r + 1) * in_pad];
+                sx[r] = quantize_act(&s_in[r * ld..r * ld + inp], row);
+                row[*inp..].fill(0);
+            }
+            gemm_i8(kernel, qx, sx, n, *in_pad, q, scale, bias, *out, y, ld);
+            if GELU {
+                for r in 0..n { gelu_rows(kernel, &mut y[r * ld..r * ld + *out], exact_gelu); }
+            }
+        }
+        Layer::Kron { m, r, a, bt, bias } => {
+            kron_layer(kernel, *m, *r, a, bt, bias, s_in, ld, n, y);
+            if GELU {
+                let o = m * m;
+                for row in 0..n { gelu_rows(kernel, &mut y[row * ld..row * ld + o], exact_gelu); }
+            }
+        }
+    }
+}
+
+impl StemTail {
+    /// Validate and build one private trunk (`hidden1..hidden{D-1}` + `head` + optional `stem_scale`)
+    /// for member `1..K-1` of a `shared_stem` ensemble.
+    pub fn build(
+        arrays: &BTreeMap<String, Array>, depth: usize, stem_width: usize, n_out: usize, mode: Mode, layout: &Layout,
+    ) -> Result<StemTail> {
+        if depth < 2 {
+            return Err(err("shared_stem requires network depth >= 2"));
+        }
+        if layout.ensemble_k != 1 {
+            return Err(err("shared_stem does not support BatchEnsemble"));
+        }
+        for (name, a) in arrays {
+            let len = a.shape.iter().try_fold(1usize, |n, &d| n.checked_mul(d)).ok_or_else(|| err("shape overflow"))?;
+            let actual = match &a.data { ArrayData::F32(v) => v.len(), ArrayData::I32(v) => v.len(), ArrayData::I8 { q, .. } => q.len() };
+            if len != actual { return Err(err(format!("{name}: shape/data length mismatch"))); }
+            match &a.data {
+                ArrayData::F32(v) => {
+                    if v.iter().any(|x| !x.is_finite()) { return Err(err(format!("{name}: nonfinite parameter"))); }
+                }
+                ArrayData::I8 { q, scale } => {
+                    let kron = a.shape.len() == 3 && (name.ends_with(".kron_a") || name.ends_with(".kron_b"));
+                    let cols = a.shape.last().copied().unwrap_or(0);
+                    if !(a.shape.len() == 2 || kron) || a.shape.contains(&0) || q.len() != a.len() || scale.len() != a.len() / cols
+                        || scale.iter().any(|x| !x.is_finite() || *x < 0.0) { return Err(err(format!("{name}: invalid int8 matrix"))); }
+                    if q.chunks_exact(cols).zip(scale).any(|(row, &sc)| {
+                        let (min, max) = row.iter().fold((0i8, 0i8), |(lo, hi), &v| (lo.min(v), hi.max(v)));
+                        min == -128 || !((min as f32).abs().max(max as f32) * sc).is_finite()
+                    }) {
+                        return Err(err(format!("{name}: invalid symmetric int8/dequantized parameter")));
+                    }
+                    if !kron && !name.ends_with(".weight") { return Err(err("int8 is only supported for layer weights")); }
+                }
+                ArrayData::I32(_) => return Err(err(format!("{name}: requires floating weights"))),
+            }
+        }
+        let stem_scale = if let Some(sc) = arrays.get("stem_scale") {
+            if !matches!(sc.data, ArrayData::F32(_)) || sc.shape != [stem_width] {
+                return Err(err(format!("stem_scale must be f32 [{stem_width}]")));
+            }
+            Some(sc.to_f32()?)
+        } else {
+            None
+        };
+        let file_int8 = arrays.values().any(|a| matches!(a.data, ArrayData::I8 { .. }));
+        let mut quantized = Vec::new();
+        let mut layers = Vec::with_capacity(depth - 1);
+        let mut prev = stem_width;
+        for i in 1..depth {
+            let kron = layout.kron.get(i) == Some(&true);
+            if kron {
+                let ka = get(arrays, &format!("hidden{i}.kron_a"))?;
+                let kb = get(arrays, &format!("hidden{i}.kron_b"))?;
+                let b = get(arrays, &format!("hidden{i}.bias"))?;
+                if ka.shape.len() != 3 || kb.shape.len() != 3 || b.shape.len() != 1
+                    || ka.shape != kb.shape || ka.shape[0] == 0 || ka.shape[1] == 0 || ka.shape[1] != ka.shape[2]
+                    || ka.shape[1].checked_mul(ka.shape[1]) != Some(b.shape[0])
+                {
+                    return Err(err(format!("hidden{i}: invalid kronecker shapes")));
+                }
+            } else {
+                let w = get(arrays, &format!("hidden{i}.weight"))?;
+                let b = get(arrays, &format!("hidden{i}.bias"))?;
+                if w.shape.len() != 2 || b.shape.len() != 1 || w.shape[0] == 0 || w.shape[0] != b.shape[0] {
+                    return Err(err(format!("hidden{i}: invalid dense shapes")));
+                }
+            }
+            let l = make_hidden(arrays, i, kron, mode, file_int8, &mut quantized, false)?;
+            if l.inp() != prev {
+                return Err(err(format!("hidden{i}: input width {} does not match {prev}", l.inp())));
+            }
+            prev = l.out();
+            layers.push(l);
+        }
+        let hw = get(arrays, "head.weight")?;
+        let hb = get(arrays, "head.bias")?;
+        if hw.shape.len() != 2 || hb.shape.len() != 1 || hw.shape[0] != n_out || hb.shape[0] != n_out || hw.shape[1] != prev {
+            return Err(err("head: invalid shapes for shared_stem member"));
+        }
+        let head = make_layer(hw, hb, mode, "head.weight", file_int8, &mut quantized)?;
+        let widest = layers.iter().chain(std::iter::once(&head)).map(|l| l.out()).chain(std::iter::once(stem_width)).max().unwrap();
+        let ld = widest.div_ceil(PANEL) * PANEL;
+        Ok(StemTail {
+            stem_width, n_out, ld, stem_scale, layers, head, mode, kernel: I8Kernel::detect(), exact_gelu: false, quantized,
+        })
+    }
+
+    pub fn weight_bytes(&self) -> usize {
+        self.layers.iter().map(|l| l.weight_bytes()).sum::<usize>()
+            + self.head.weight_bytes()
+            + self.stem_scale.as_ref().map_or(0, |s| s.len() * 4)
+    }
+
+    /// Run this member's private trunk (`hidden1..head`) from `s.stem` (stride `stem_ld`) -> `out`.
+    pub(crate) fn forward_from_stem(
+        &self, stem_ld: usize, check_finite: bool, n: usize, s: &mut NetScratch, out: &mut [f32],
+    ) -> Result<()> {
+        let ld = self.ld;
+        copy_stem_scaled(&s.stem, stem_ld, &mut s.h, ld, self.stem_width, n, self.stem_scale.as_deref());
+        for layer in &self.layers {
+            apply_layer_with::<true, true>(self.kernel, self.exact_gelu, ld, layer, &s.h, n, &mut s.g, &mut s.qx, &mut s.ux, &mut s.sx, &mut s.x0);
+            if check_finite {
+                let o = layer.out();
+                if (0..n).any(|r| s.g[r * ld..r * ld + o].iter().any(|v| !v.is_finite())) {
+                    return Err(err("nonfinite vector-model activation"));
+                }
+            }
+            std::mem::swap(&mut s.h, &mut s.g);
+        }
+        apply_layer_with::<false, true>(self.kernel, self.exact_gelu, ld, &self.head, &s.h, n, &mut s.g, &mut s.qx, &mut s.ux, &mut s.sx, &mut s.x0);
+        if check_finite && (0..n).any(|r| s.g[r * ld..r * ld + self.n_out].iter().any(|v| !v.is_finite())) {
+            return Err(err("nonfinite vector-model affine output"));
+        }
+        for r in 0..n {
+            out[r * self.n_out..(r + 1) * self.n_out].copy_from_slice(&s.g[r * ld..r * ld + self.n_out]);
+        }
+        Ok(())
     }
 }
 
@@ -2024,33 +2488,11 @@ fn kron_any(m: usize, r: usize, a: &[f32], bt: &[f32], bias: &[f32], x: &[f32], 
     }
 }
 
-/// The Kronecker layer for a file with embedding columns: the product in float64 from the float32 factors, rounded
-/// to float32, then the float32 bias (predict.portable_vector_linear).
-#[allow(clippy::too_many_arguments)]
-fn kron_apply_f64(m: usize, r: usize, a: &[f32], bt: &[f32], bias: &[f32], x: &[f32], ldx: usize, n: usize, y: &mut [f32], ldy: usize) {
-    let mm = m * m;
-    let (mut t, mut acc) = (vec![0f64; mm], vec![0f64; mm]);
-    for row in 0..n {
-        let xr = &x[row * ldx..row * ldx + mm];
-        acc.fill(0.0);
-        for q in 0..r {
-            let (aq, bq) = (&a[q * mm..(q + 1) * mm], &bt[q * mm..(q + 1) * mm]);
-            t.fill(0.0);
-            for i in 0..m { for k in 0..m { let xv = xr[i * m + k] as f64; for j in 0..m { t[i * m + j] += xv * bq[k * m + j] as f64; } } }
-            for i in 0..m { for k in 0..m { let av = aq[i * m + k] as f64; for j in 0..m { acc[i * m + j] += av * t[k * m + j]; } } }
-        }
-        let yr = &mut y[row * ldy..row * ldy + mm];
-        for u in 0..mm {
-            yr[u] = acc[u] as f32 + bias[u];
-        }
-    }
-}
-
 #[cfg(test)]
 mod kron_tests {
     use super::*;
 
-    /// Every Kronecker kernel (the fixed m = 16 / 8 / 4 loops and the general one; float32 and float64) against the
+    /// Every Kronecker kernel (the fixed m = 16 / 8 / 4 loops and the general one) against the
     /// dense matrix W = sum_q kron(A_q, B_q) applied as an ordinary float64 matrix-vector product.
     #[test]
     fn kron_kernels_equal_the_dense_matrix() {
@@ -2078,13 +2520,10 @@ mod kron_tests {
             }
             let mut y = vec![f32::NAN; n * ld];
             kron_apply(m, r, &a, &bt, &bias, &x, ld, n, &mut y);
-            let mut y64 = vec![f32::NAN; n * ld];
-            kron_apply_f64(m, r, &a, &bt, &bias, &x, ld, n, &mut y64, ld);
             for row in 0..n {
                 for i in 0..mm {
                     let w = want[row * mm + i];
                     assert!((y[row * ld + i] as f64 - w).abs() < 2e-5, "m {m} r {r}: {} vs {w}", y[row * ld + i]);
-                    assert!((y64[row * ld + i] as f64 - w).abs() < 1e-6, "f64 m {m} r {r}: {} vs {w}", y64[row * ld + i]);
                 }
             }
         }

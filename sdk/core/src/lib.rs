@@ -79,7 +79,7 @@ pub struct Session {
     /// This handle's answer option bits (0: the default answers); a fork starts with its source's.
     answer_options: u32,
 }
-const DATETIME_V1_APIS: [&str; 8] = [
+const DATETIME_V1_APIS: [&str; 9] = [
     serving::API_V2,
     serving::API_V3,
     serving::API_V4,
@@ -88,6 +88,7 @@ const DATETIME_V1_APIS: [&str; 8] = [
     serving::API_V12,
     serving::API_V13,
     serving::API_V14,
+    serving::API_V15,
 ];
 impl Session {
     /// Open a standalone `.tfpb` model without an external integrity receipt.
@@ -133,6 +134,7 @@ impl Session {
                             | "tfp-runtime-0.12"
                             | "tfp-runtime-0.13"
                             | "tfp-runtime-0.14"
+                            | "tfp-runtime-0.15"
                     )
                 )
             {

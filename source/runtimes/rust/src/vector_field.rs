@@ -112,9 +112,42 @@ impl VectorField {
         self.normalize(&ParsedVector { values, missing })
     }
     pub fn normalize(&self, raw: &ParsedVector) -> Result<Vec<f32>> {
-        let mut v = vector_v1::normalize_vector(raw, &self.mu, &self.sd).map_err(|e| err(format!("{}: {e}", self.name)))?;
-        v.values.push(if v.missing { 1.0 } else { 0.0 });
-        Ok(v.values)
+        let mut dst = Vec::with_capacity(self.dimension + 1);
+        self.normalize_into(raw, &mut dst)?;
+        Ok(dst)
+    }
+    /// Normalize `raw` into an existing carrier buffer `dst` (length `dimension + 1`) without reallocating.
+    pub fn normalize_into(&self, raw: &ParsedVector, dst: &mut Vec<f32>) -> Result<()> {
+        let d = self.dimension;
+        if raw.values.len() != d {
+            return Err(err(format!("{}: {}", self.name, vector_v1::VectorError::Length)));
+        }
+        dst.resize(d + 1, 0.0);
+        if raw.missing {
+            if raw.values.iter().any(|v| v.to_bits() != 0) {
+                return Err(err(format!("{}: {}", self.name, vector_v1::VectorError::NotNumeric)));
+            }
+            dst[..d].fill(0.0);
+            dst[d] = 1.0;
+            return Ok(());
+        }
+        for i in 0..d {
+            let v = raw.values[i];
+            if !v.is_finite() {
+                return Err(err(format!("{}: {}", self.name, vector_v1::VectorError::NotNumeric)));
+            }
+            let diff = (v as f64 - self.mu[i] as f64) as f32;
+            if !diff.is_finite() {
+                return Err(err(format!("{}: {}", self.name, vector_v1::VectorError::NotNumeric)));
+            }
+            let z = (diff as f64 / self.sd[i].max(vector_v1::SD_FLOOR) as f64) as f32;
+            if !z.is_finite() {
+                return Err(err(format!("{}: {}", self.name, vector_v1::VectorError::NotNumeric)));
+            }
+            dst[i] = z;
+        }
+        dst[d] = 0.0;
+        Ok(())
     }
 }
 
@@ -225,13 +258,13 @@ pub fn cell_missing(cell: VectorCell<'_>) -> bool {
 }
 
 /// One entry of a raw field's descriptive `encoder` metadata: name, revision and instruction are strings; tool
-/// 0.11.12 / SDK 0.13.1 (the file describes its hosted text encoder in full) adds pooling ("last_token" | "mean"),
+/// 0.11.12 / SDK 0.13.1 adds pooling ("last_token" | "mean"; SDK 0.15.0 adds "cls" | "cls_mean"),
 /// max_tokens (a whole number 1 ..= 1,048,576: the tokens the column was encoded with) and reduce ("mrl" | "pca" | "none").
 /// Every key is optional, so files with only the first three still load; older readers refuse the new keys.
 pub fn encoder_entry_ok(key: &str, value: &Json) -> bool {
     match key {
         "name" | "revision" | "instruction" => value.is_string(),
-        "pooling" => matches!(value.as_str(), Some("last_token" | "mean")),
+        "pooling" => matches!(value.as_str(), Some("last_token" | "mean" | "cls" | "cls_mean")),
         "reduce" => matches!(value.as_str(), Some("mrl" | "pca" | "none")),
         "max_tokens" => value.as_u64().is_some_and(|n| (1..=1 << 20).contains(&n)),
         _ => false,

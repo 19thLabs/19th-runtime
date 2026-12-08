@@ -380,7 +380,7 @@ fn native_text_v1_and_v2_cjk_serving_and_strict_014_gating() {
         let mut s_open = Session::open(&model_bytes).unwrap();
         let mut s_load = Session::load(&model_bytes, &receipt(&model_bytes, API_14)).unwrap();
         assert_eq!(s_open.info()["runtime_api"], API_14);
-        assert_eq!(s_open.info()["sdk_version"], "0.14.0");
+        assert_eq!(s_open.info()["sdk_version"], env!("CARGO_PKG_VERSION"));
         let cols: Vec<String> = s_open.info()["columns"]
             .as_array()
             .unwrap()

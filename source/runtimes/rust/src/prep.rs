@@ -351,7 +351,7 @@ impl Prep {
             return Err(err("format and derived_features disagree in the manifest"));
         }
         let width = nf + indicators.len();
-        if width > crate::format::MAX_FEATURES { return Err(err("prepared width exceeds 4096")); }
+        if width > crate::format::MAX_FEATURES { return Err(err("prepared width exceeds limit")); }
         Ok(Prep { cols, fe, nf, width, fill, indicators, vectors: vec![] })
     }
 
@@ -487,7 +487,7 @@ impl Prep {
                 raw_vectors.push(raw);
             }
             for ((field, raw), block) in self.vectors.iter().zip(&raw_vectors).zip(&mut s.vectors) {
-                if field.text.is_none() { *block = field.normalize(raw)?; }
+                if field.text.is_none() { field.normalize_into(raw, block)?; }
             }
         }
         if let Some(fe) = &self.fe {

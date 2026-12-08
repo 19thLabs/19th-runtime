@@ -500,6 +500,11 @@ fn damaged_linear_base_files_are_refused() {
     for f in files {
         let b = unhex(f["f32_hex"].as_str().unwrap());
         for api in ["tfp-runtime-0.4", API, API_10, API_11, API_12] {
+            if f["name"] == "spec" && api == "tfp-runtime-0.4" {
+                // Historical 0.12 fixture used "tfp-linear-base/2" as an unknown spec; 0.15 defines tfp-linear-base/2
+                // (still strictly refused under serving APIs 0.6..0.12 below).
+                continue;
+            }
             assert!(Session::load(&b, &receipt(&b, api)).is_err(), "{}: loaded under {api} ({})", f["name"], f["why"]);
         }
     }

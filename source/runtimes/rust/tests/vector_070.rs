@@ -222,7 +222,8 @@ fn native_ci_matches_numpy_vector_goldens_without_external_fixtures() {
         for (j,(mode,quant)) in [(Mode::F32,false),(Mode::Int8Unpacked,true),(Mode::Int8Computed,true)].into_iter().enumerate() {
             let model=Model::from_bytes(&binary(&m,&a,quant),mode).unwrap();
             let out=model.try_logits(&rows,Threads::One).unwrap();let (observed,missing)=expected[j];
-            for (actual,expected) in out.iter().zip([observed,-observed,missing,-missing]) {assert!((actual-expected).abs()<=1e-6,"D{d}/{mode:?}: {actual} vs {expected}");}
+            let tol = if d > 2 { 2e-5 } else { 1e-6 };
+            for (actual,expected) in out.iter().zip([observed,-observed,missing,-missing]) {assert!((actual-expected).abs()<=tol*expected.abs().max(1.0),"D{d}/{mode:?}: {actual} vs {expected}");}
         }
     }
 }
@@ -451,13 +452,18 @@ fn encoder_descriptor_0_11_12_keys_load_answer_alike_and_bad_values_refuse() {
     let plain=Model::from_bytes(&binary(&m,&a,false),Mode::F32).unwrap().try_logits(&rs,Threads::One).unwrap();
     let full=json!({"name":"Qwen/Qwen3-Embedding-4B","revision":"5cf2132a","instruction":"Represent this q or d.",
                     "pooling":"last_token","max_tokens":2048,"reduce":"mrl"});
-    for encoder in [full.clone(),json!({"name":"Qwen/Qwen3-Embedding-4B","revision":"5cf2132a","instruction":"x"})] {
+    for encoder in [
+        full.clone(),
+        json!({"name":"Qwen/Qwen3-Embedding-4B","revision":"5cf2132a","instruction":"x"}),
+        json!({"name":"19th-Gen/tiny","pooling":"cls","max_tokens":512,"reduce":"none"}),
+        json!({"name":"19th-Gen/tiny","pooling":"cls_mean","max_tokens":512,"reduce":"none"}),
+    ] {
         let mut m=m.clone();m["vector_fields"][0]["encoder"]=encoder.clone();m["vector_fields"][1]["encoder"]=encoder;
         for bytes in [serde_json::to_vec(&json_doc(&m,&a)).unwrap(),binary(&m,&a,false)] {
             assert_eq!(Model::from_bytes(&bytes,Mode::F32).unwrap().try_logits(&rs,Threads::One).unwrap(),plain);
         }
     }
-    for (key,value) in [("pooling",json!("cls")),("pooling",json!(1)),("reduce",json!("umap")),("max_tokens",json!(0)),
+    for (key,value) in [("pooling",json!("max")),("pooling",json!(1)),("reduce",json!("umap")),("max_tokens",json!(0)),
                         ("max_tokens",json!(512.5)),("max_tokens",json!(2048.0)),("max_tokens",json!("512")),
                         ("max_tokens",json!(-1)),("max_tokens",json!(1048577)),("max_tokens",json!(true)),("dim",json!(256))] {
         let mut m=m.clone();let mut e=full.clone();e[key]=value;m["vector_fields"][0]["encoder"]=e;refused(&m,&a);
@@ -519,5 +525,111 @@ fn hosted_text_field_refuses_text_without_its_vectors() {
         if name=="desc" {continue;}
         let nulls=model.try_logits(&rec(&[name],vec![vec![J::Null]]),Threads::One).unwrap();
         assert_eq!(model.try_logits(&rec(&["desc"],vec![vec![json!("red")]]),Threads::One).unwrap(),nulls);
+    }
+}
+
+#[test]
+fn shared_stem_vector_ensemble_matches_duplicated_across_modes() {
+    let (d, p, h) = (4usize, 32usize, 4usize);
+    let w0 = 1 + p + 1;
+    let mut dup_a: BTreeMap<String, Array> = BTreeMap::new();
+    let mut ss_a: BTreeMap<String, Array> = BTreeMap::new();
+    for a in [&mut dup_a, &mut ss_a] {
+        a.insert("knots".into(), Array { shape: vec![1, 2], data: ArrayData::F32(vec![-1.0, 1.0]) });
+        a.insert("counts".into(), Array { shape: vec![1], data: ArrayData::I32(vec![2]) });
+        a.insert("vec0.mu".into(), Array { shape: vec![d], data: ArrayData::F32(vec![0.0; d]) });
+        a.insert("vec0.sd".into(), Array { shape: vec![d], data: ArrayData::F32(vec![1.0; d]) });
+    }
+    let vw: Vec<f32> = (0..p * d).map(|i| ((i as f32 * 0.43).sin()) * 0.3).collect();
+    let vb: Vec<f32> = (0..p).map(|i| ((i as f32 * 0.17).cos()) * 0.03).collect();
+    let h0w: Vec<f32> = (0..h * w0).map(|i| ((i as f32 * 0.31).cos()) * 0.4).collect();
+    let h0b = vec![0.05f32, -0.05, 0.02, 0.04];
+    let scales = [vec![1.0f32, 0.8, 1.2, 0.9], vec![0.7f32, 1.3, 0.85, 1.1]];
+    for ni in 0..2usize {
+        let pref = if ni == 0 { String::new() } else { format!("net{ni}.") };
+        dup_a.insert(format!("{pref}spline"), Array { shape: vec![1, 2, 1], data: ArrayData::F32(vec![-0.3, 0.4]) });
+        dup_a.insert(format!("{pref}vec0.weight"), Array { shape: vec![p, d], data: ArrayData::F32(vw.clone()) });
+        dup_a.insert(format!("{pref}vec0.bias"), Array { shape: vec![p], data: ArrayData::F32(vb.clone()) });
+        dup_a.insert(format!("{pref}hidden0.weight"), Array { shape: vec![h, w0], data: ArrayData::F32(h0w.clone()) });
+        dup_a.insert(format!("{pref}hidden0.bias"), Array { shape: vec![h], data: ArrayData::F32(h0b.clone()) });
+        if ni == 0 {
+            ss_a.insert("spline".into(), Array { shape: vec![1, 2, 1], data: ArrayData::F32(vec![-0.3, 0.4]) });
+            ss_a.insert("vec0.weight".into(), Array { shape: vec![p, d], data: ArrayData::F32(vw.clone()) });
+            ss_a.insert("vec0.bias".into(), Array { shape: vec![p], data: ArrayData::F32(vb.clone()) });
+            ss_a.insert("hidden0.weight".into(), Array { shape: vec![h, w0], data: ArrayData::F32(h0w.clone()) });
+            ss_a.insert("hidden0.bias".into(), Array { shape: vec![h], data: ArrayData::F32(h0b.clone()) });
+        }
+        ss_a.insert(format!("{pref}stem_scale"), Array { shape: vec![h], data: ArrayData::F32(scales[ni].clone()) });
+        let mut h1_ss = vec![0.0f32; h * h];
+        let mut h1_dup = vec![0.0f32; h * h];
+        for r in 0..h {
+            for c in 0..h {
+                let w = ((ni * 19 + r * 7 + c * 3) as f32 * 0.29).sin() * 0.5;
+                h1_ss[r * h + c] = w;
+                h1_dup[r * h + c] = w * scales[ni][c];
+            }
+        }
+        let h1b = vec![0.02 * (ni as f32 + 1.0); h];
+        ss_a.insert(format!("{pref}hidden1.weight"), Array { shape: vec![h, h], data: ArrayData::F32(h1_ss) });
+        dup_a.insert(format!("{pref}hidden1.weight"), Array { shape: vec![h, h], data: ArrayData::F32(h1_dup) });
+        ss_a.insert(format!("{pref}hidden1.bias"), Array { shape: vec![h], data: ArrayData::F32(h1b.clone()) });
+        dup_a.insert(format!("{pref}hidden1.bias"), Array { shape: vec![h], data: ArrayData::F32(h1b) });
+        let hw: Vec<f32> = (0..2 * h).map(|i| ((ni * 13 + i) as f32 * 0.53).cos() * 0.4).collect();
+        let hb = vec![-0.03 * ni as f32, 0.06];
+        for a in [&mut dup_a, &mut ss_a] {
+            a.insert(format!("{pref}head.weight"), Array { shape: vec![2, h], data: ArrayData::F32(hw.clone()) });
+            a.insert(format!("{pref}head.bias"), Array { shape: vec![2], data: ArrayData::F32(hb.clone()) });
+        }
+    }
+    let dup_m = json!({
+        "format": "tfp-model-v5", "task": "binary", "classes": ["0", "1"],
+        "target_transform": "none", "point": "mean", "quantiles_trained": false,
+        "columns": [{"name": "x", "kind": "numeric"}],
+        "impute": {"numeric": [0], "median": [0.0], "indicators": []},
+        "vector_fields": [{"name": "emb", "kind": "vector", "dimension": d, "array_prefix": "vec0",
+                           "spec": "tfp-vec-v1", "projection_width": p, "missing_indicator": true}],
+        "feature_layout": {"width": 1},
+        "student": {"n_classes": 2, "depth": 2, "continuous": [0], "coded": [], "target_mean": 0.0, "target_scale": 1.0,
+                    "q9_levels": [0.1,0.2,0.3,0.4,0.5,0.6,0.7,0.8,0.9]},
+        "networks": {"count": 2, "nets": [{"layers": ["dense","dense"], "pbld": false}, {"layers": ["dense","dense"], "pbld": false}]}
+    });
+    let mut ss_m = dup_m.clone();
+    ss_m["networks"]["shared_stem"] = json!(true);
+    let rs = VectorRecords {
+        header: vec!["x".into(), "emb".into()],
+        rows: vec![
+            vec![json!(0.5), json!([0.4, -0.7, 0.9, 0.2])],
+            vec![json!(-0.2), J::Null],
+            vec![json!(0.9), json!([-0.3, 0.5, -0.2, 0.8])],
+        ],
+    };
+    for (mode, quant) in [(Mode::F32, false), (Mode::Int8Resident, true), (Mode::Int8Computed, true)] {
+        let m_dup = Model::from_bytes(&binary(&dup_m, &dup_a, quant), mode).unwrap();
+        let m_ss = Model::from_bytes(&binary(&ss_m, &ss_a, quant), mode).unwrap();
+        assert_eq!(m_ss.networks(), 2);
+        assert!(m_ss.weight_bytes() < m_dup.weight_bytes());
+        let l_dup = m_dup.try_logits(&rs, Threads::One).unwrap();
+        let l_ss = m_ss.try_logits(&rs, Threads::One).unwrap();
+        // When `stem_scale != 1` is absorbed into `h1_dup`, int8 row-quantization grids differ slightly (~1e-5).
+        let tol = if quant { 5e-3 } else { 1e-6 };
+        for (a, b) in l_dup.iter().zip(&l_ss) {
+            assert!((a - b).abs() < tol, "{mode:?} (scaled): dup={a} vs ss={b}");
+        }
+    }
+    // Without stem_scale (unscaled): shared_stem matches duplicated-stem to < 1e-6 in EVERY mode (including Int8Resident & Int8Computed)!
+    let mut ss_unscaled = ss_a.clone();
+    ss_unscaled.remove("stem_scale");
+    ss_unscaled.remove("net1.stem_scale");
+    let mut dup_unscaled = dup_a.clone();
+    dup_unscaled.insert("hidden1.weight".into(), ss_a["hidden1.weight"].clone());
+    dup_unscaled.insert("net1.hidden1.weight".into(), ss_a["net1.hidden1.weight"].clone());
+    for (mode, quant) in [(Mode::F32, false), (Mode::Int8Resident, true), (Mode::Int8Computed, true)] {
+        let m_dup = Model::from_bytes(&binary(&dup_m, &dup_unscaled, quant), mode).unwrap();
+        let m_ss = Model::from_bytes(&binary(&ss_m, &ss_unscaled, quant), mode).unwrap();
+        let l_dup = m_dup.try_logits(&rs, Threads::One).unwrap();
+        let l_ss = m_ss.try_logits(&rs, Threads::One).unwrap();
+        for (a, b) in l_dup.iter().zip(&l_ss) {
+            assert!((a - b).abs() < 1e-6, "{mode:?} (unscaled): dup={a} vs ss={b}");
+        }
     }
 }

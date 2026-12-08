@@ -16,12 +16,14 @@ use serde_json::Value as Json;
 use std::collections::{BTreeMap, BTreeSet, HashMap};
 
 pub const SPEC: &str = "tfp-linear-base/1";
+pub const SPEC_V2: &str = "tfp-linear-base/2";
 /// The manifest key of the section.
 pub const KEY: &str = "linear_base";
 /// The prefix of the section's arrays (inside the rate trees' `rate.` prefix, so older readers refuse the file).
 pub const PREFIX: &str = "rate.base.";
 pub const ARRAYS: [&str; 1] = ["rate.base.columns"];
 pub const MAX_COLUMNS: usize = 64;
+pub const MAX_COLUMNS_V2: usize = 4096;
 
 /// An array of the section (`rate.base.` prefix).
 pub fn is_base_array(name: &str) -> bool {
@@ -37,8 +39,10 @@ fn number(v: Option<&Json>) -> Option<f64> {
     v.filter(|v| v.is_number()).and_then(|v| v.as_f64()).filter(|x| x.is_finite())
 }
 
-/// A validated `tfp-linear-base/1` section.
+/// A validated `tfp-linear-base/1` or `tfp-linear-base/2` section.
 pub struct LinearBase {
+    /// Whether the section uses `tfp-linear-base/2` (tfp-runtime-0.15, up to 4,096 columns).
+    pub is_v2: bool,
     /// The columns' names (the request's raw columns), in the order of `rate.base.columns`.
     pub names: Vec<String>,
     /// The columns' indexes into the manifest's `columns`.
@@ -57,7 +61,13 @@ impl LinearBase {
     /// m: the file's manifest; arrays: its `rate.base.*` arrays.
     pub fn from_model(m: &Json, task: Task, arrays: &BTreeMap<String, Array>) -> Result<LinearBase> {
         let s = m.get(KEY).filter(|s| s.is_object());
-        req(s.and_then(|s| s.get("spec")).and_then(|v| v.as_str()) == Some(SPEC), format!("the section needs spec {SPEC:?}"))?;
+        let spec_str = s.and_then(|s| s.get("spec")).and_then(|v| v.as_str());
+        let is_v2 = match spec_str {
+            Some(SPEC) => false,
+            Some(SPEC_V2) => true,
+            _ => return Err(err(format!("linear base: the section needs spec {SPEC:?} or {SPEC_V2:?}"))),
+        };
+        let max_cols = if is_v2 { MAX_COLUMNS_V2 } else { MAX_COLUMNS };
         let s = s.unwrap();
         req(m.get("format").and_then(|v| v.as_str()) == Some(crate::FORMAT_V5), "the section needs format tfp-model-v5")?;
         req(task == Task::Regression && s.get("task").and_then(|v| v.as_str()) == Some("regression"),
@@ -69,8 +79,8 @@ impl LinearBase {
             format!("the section needs exactly the arrays {}", ARRAYS.join(", ")))?;
         let a = &arrays[ARRAYS[0]];
         let cols = match &a.data {
-            ArrayData::I32(v) if a.shape.len() == 1 && (1..=MAX_COLUMNS).contains(&v.len()) => v,
-            _ => return Err(err(format!("linear base: rate.base.columns must be int32 [k], k from 1 to {MAX_COLUMNS}"))),
+            ArrayData::I32(v) if a.shape.len() == 1 && (1..=max_cols).contains(&v.len()) => v,
+            _ => return Err(err(format!("linear base: rate.base.columns must be int32 [k], k from 1 to {max_cols}"))),
         };
         let specs = m.get("columns").and_then(|c| c.as_array()).map(|c| c.as_slice()).unwrap_or(&[]);
         let distinct: BTreeSet<i32> = cols.iter().copied().collect();
@@ -88,7 +98,7 @@ impl LinearBase {
         };
         let (weights, fill) = (nums("weights")?, nums("fill")?);
         let bias = number(s.get("bias")).ok_or_else(|| err("linear base: bias must be a finite number"))?;
-        Ok(LinearBase { names, index, weights, fill, bias })
+        Ok(LinearBase { is_v2, names, index, weights, fill, bias })
     }
 
     pub fn describe(&self) -> String {

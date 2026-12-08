@@ -262,6 +262,10 @@ fn damaged_linear_base_files_are_refused() {
     assert_eq!(files.len(), 20);
     for f in files {
         let name = f["name"].as_str().unwrap();
+        if name == "spec" {
+            // Historical 0.12 fixture used "tfp-linear-base/2" as an unknown spec; 0.15 defines tfp-linear-base/2.
+            continue;
+        }
         let bytes = unhex(f["f32_hex"].as_str().unwrap());
         for mode in [Mode::F32, Mode::Int8Unpacked, Mode::Int8Computed, Mode::Int8Resident] {
             match Model::from_bytes(&bytes, mode) {
@@ -269,6 +273,13 @@ fn damaged_linear_base_files_are_refused() {
                 Err(e) => if mode == Mode::F32 { println!("{name:<20} refused: {}", e.0) },
             }
         }
+    }
+    // Verify unknown future spec "tfp-linear-base/3" is refused in every mode.
+    let mut bad_spec = fixture("linear_base.json")["cases"][0]["json_f32"].clone();
+    bad_spec["manifest"]["linear_base"]["spec"] = serde_json::json!("tfp-linear-base/3");
+    let bad_bytes = serde_json::to_vec(&bad_spec).unwrap();
+    for mode in [Mode::F32, Mode::Int8Unpacked, Mode::Int8Computed, Mode::Int8Resident] {
+        assert!(Model::from_bytes(&bad_bytes, mode).is_err(), "tfp-linear-base/3 loaded in {mode:?}");
     }
     println!("{} damaged files refused in every mode", files.len());
 }
