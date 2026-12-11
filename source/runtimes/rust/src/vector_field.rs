@@ -6,6 +6,7 @@ use crate::vector_v1::{self, ParsedVector};
 use crate::{err, Result};
 use serde_json::Value as Json;
 use std::collections::{BTreeMap, BTreeSet};
+use std::sync::Arc;
 
 pub const PROJECTION_WIDTH: usize = 32;
 /// 0.10.0: multi-label models may project a field wider than 32, up to its own length and this cap.
@@ -85,8 +86,15 @@ pub struct VectorField {
     /// Native text block field (kind "text"): the reader's projection inputs and missing flag's feature index.
     pub text: Option<(Vec<usize>, usize)>,
     /// Tool 0.11.12 / SDK 0.13.1: a hosted-text field's raw text column (`<col>` of `<col>__emb`, hosted_text_column);
-    /// None for every other field. A row that sends that text without the vector is refused (Prep::try_row, TEXT_VECTOR_MISSING).
+    /// None for every other field. A row that sends that text without the vector is refused (Prep::try_row, TEXT_VECTOR_MISSING)
+    /// unless an embedded `text_encoder` (SDK 0.16) is attached, in which case raw text is encoded in-process.
     pub hosted_text: Option<String>,
+    /// SDK 0.16: optional embedded pure-Rust text encoder bound to this field (`manifest.vector_fields[j].embedded_encoder`).
+    pub text_encoder: Option<Arc<crate::text_enc::TextEncoder>>,
+    /// SDK 0.16: max BPE tokens for `text_encoder` (0 = use encoder config default).
+    pub text_max_tokens: usize,
+    /// SDK 0.16: optional per-column prefix (e.g. `"[title] "`) so one shared encoder serves multiple text columns.
+    pub text_prefix: Option<String>,
     mu: Vec<f32>,
     sd: Vec<f32>,
 }
@@ -112,9 +120,42 @@ impl VectorField {
         self.normalize(&ParsedVector { values, missing })
     }
     pub fn normalize(&self, raw: &ParsedVector) -> Result<Vec<f32>> {
-        let mut v = vector_v1::normalize_vector(raw, &self.mu, &self.sd).map_err(|e| err(format!("{}: {e}", self.name)))?;
-        v.values.push(if v.missing { 1.0 } else { 0.0 });
-        Ok(v.values)
+        let mut dst = Vec::with_capacity(self.dimension + 1);
+        self.normalize_into(raw, &mut dst)?;
+        Ok(dst)
+    }
+    /// Normalize `raw` into an existing carrier buffer `dst` (length `dimension + 1`) without reallocating.
+    pub fn normalize_into(&self, raw: &ParsedVector, dst: &mut Vec<f32>) -> Result<()> {
+        let d = self.dimension;
+        if raw.values.len() != d {
+            return Err(err(format!("{}: {}", self.name, vector_v1::VectorError::Length)));
+        }
+        dst.resize(d + 1, 0.0);
+        if raw.missing {
+            if raw.values.iter().any(|v| v.to_bits() != 0) {
+                return Err(err(format!("{}: {}", self.name, vector_v1::VectorError::NotNumeric)));
+            }
+            dst[..d].fill(0.0);
+            dst[d] = 1.0;
+            return Ok(());
+        }
+        for i in 0..d {
+            let v = raw.values[i];
+            if !v.is_finite() {
+                return Err(err(format!("{}: {}", self.name, vector_v1::VectorError::NotNumeric)));
+            }
+            let diff = (v as f64 - self.mu[i] as f64) as f32;
+            if !diff.is_finite() {
+                return Err(err(format!("{}: {}", self.name, vector_v1::VectorError::NotNumeric)));
+            }
+            let z = (diff as f64 / self.sd[i].max(vector_v1::SD_FLOOR) as f64) as f32;
+            if !z.is_finite() {
+                return Err(err(format!("{}: {}", self.name, vector_v1::VectorError::NotNumeric)));
+            }
+            dst[i] = z;
+        }
+        dst[d] = 0.0;
+        Ok(())
     }
 }
 
@@ -225,13 +266,13 @@ pub fn cell_missing(cell: VectorCell<'_>) -> bool {
 }
 
 /// One entry of a raw field's descriptive `encoder` metadata: name, revision and instruction are strings; tool
-/// 0.11.12 / SDK 0.13.1 (the file describes its hosted text encoder in full) adds pooling ("last_token" | "mean"),
+/// 0.11.12 / SDK 0.13.1 adds pooling ("last_token" | "mean"; SDK 0.15.0 adds "cls" | "cls_mean"),
 /// max_tokens (a whole number 1 ..= 1,048,576: the tokens the column was encoded with) and reduce ("mrl" | "pca" | "none").
 /// Every key is optional, so files with only the first three still load; older readers refuse the new keys.
 pub fn encoder_entry_ok(key: &str, value: &Json) -> bool {
     match key {
         "name" | "revision" | "instruction" => value.is_string(),
-        "pooling" => matches!(value.as_str(), Some("last_token" | "mean")),
+        "pooling" => matches!(value.as_str(), Some("last_token" | "mean" | "cls" | "cls_mean")),
         "reduce" => matches!(value.as_str(), Some("mrl" | "pca" | "none")),
         "max_tokens" => value.as_u64().is_some_and(|n| (1..=1 << 20).contains(&n)),
         _ => false,
@@ -239,6 +280,14 @@ pub fn encoder_entry_ok(key: &str, value: &Json) -> bool {
 }
 
 pub fn from_model(m: &Json, arrays: &BTreeMap<String, Array>) -> Result<Vec<VectorField>> {
+    from_model_with_encoders(m, arrays, &BTreeMap::new())
+}
+
+pub fn from_model_with_encoders(
+    m: &Json,
+    arrays: &BTreeMap<String, Array>,
+    text_encoders: &BTreeMap<String, Arc<crate::text_enc::TextEncoder>>,
+) -> Result<Vec<VectorField>> {
     let fmt = m["format"].as_str().unwrap_or("");
     if fmt != FORMAT && fmt != crate::FORMAT_V5 {
         if m.get("vector_fields").is_some() || arrays.keys().any(|k| is_vector_array(k)) { return Err(err("vector fields require tfp-model-v4")); }
@@ -275,7 +324,12 @@ pub fn from_model(m: &Json, arrays: &BTreeMap<String, Array>) -> Result<Vec<Vect
         let object = f.as_object().ok_or_else(|| err("vector field must be an object"))?;
         let kind = f["kind"].as_str().ok_or_else(|| err("invalid vector kind"))?;
         let required = ["name", "kind", "dimension", "array_prefix", "spec", "projection_width", "missing_indicator"];
-        if required.iter().any(|k| !object.contains_key(*k)) || object.keys().any(|k| !required.contains(&k.as_str()) && !match kind { "vector" => matches!(k.as_str(), "encoder" | "columns" | "fingerprint"), "pair" => k == "sources", "text" => matches!(k.as_str(), "inputs" | "missing_input"), _ => false }) {
+        if required.iter().any(|k| !object.contains_key(*k)) || object.keys().any(|k| !required.contains(&k.as_str()) && !match kind {
+            "vector" => matches!(k.as_str(), "encoder" | "columns" | "fingerprint" | "embedded_encoder" | "text_column" | "max_tokens" | "text_prefix"),
+            "pair" => k == "sources",
+            "text" => matches!(k.as_str(), "inputs" | "missing_input"),
+            _ => false,
+        }) {
             return Err(err("invalid vector field keys"));
         }
         let name = f["name"].as_str().filter(|s| !s.is_empty() && s.chars().count() <= 4096).ok_or_else(|| err("invalid vector name"))?.to_string();
@@ -359,9 +413,63 @@ pub fn from_model(m: &Json, arrays: &BTreeMap<String, Array>) -> Result<Vec<Vect
                 Some(c)
             }
         };
-        let hosted_text = if kind == "vector" { hosted_text_column(&name, encoder) } else { None };
+        let (text_encoder, text_max_tokens, text_prefix) = if kind == "vector" {
+            match f.get("embedded_encoder") {
+                None => {
+                    if f.get("text_column").is_some()
+                        || f.get("max_tokens").is_some()
+                        || f.get("text_prefix").is_some()
+                    {
+                        return Err(err("text_column/max_tokens/text_prefix require embedded_encoder"));
+                    }
+                    (None, 0, None)
+                }
+                Some(v) => {
+                    let eid = v.as_str().filter(|s| !s.is_empty()).ok_or_else(|| err("invalid embedded_encoder id"))?;
+                    let enc = text_encoders.get(eid).ok_or_else(|| err(format!("undeclared embedded_encoder {eid:?}")))?.clone();
+                    if enc.output_dim() != dimension {
+                        return Err(err(format!("embedded_encoder {eid:?} output_dim ({}) disagrees with field dimension ({dimension})", enc.output_dim())));
+                    }
+                    if let Some(tc) = f.get("text_column") {
+                        if tc.as_str().map_or(true, |s| s.is_empty() || s.chars().count() > 4096) {
+                            return Err(err("invalid embedded text_column"));
+                        }
+                    }
+                    let max_tok = match f.get("max_tokens") {
+                        None => enc.cfg.max_tokens,
+                        Some(mt) => mt
+                            .as_u64()
+                            .filter(|&x| (1..=1 << 20).contains(&x))
+                            .ok_or_else(|| err("invalid embedded max_tokens"))? as usize,
+                    };
+                    let pfx = match f.get("text_prefix") {
+                        None => None,
+                        Some(tp) => {
+                            let s = tp
+                                .as_str()
+                                .filter(|s| !s.is_empty() && s.chars().count() <= 1024)
+                                .ok_or_else(|| err("invalid embedded text_prefix"))?;
+                            Some(s.to_string())
+                        }
+                    };
+                    (Some(enc), max_tok, pfx)
+                }
+            }
+        } else {
+            (None, 0, None)
+        };
+        let hosted_text = if kind == "vector" {
+            f.get("text_column")
+                .and_then(Json::as_str)
+                .filter(|s| !s.is_empty())
+                .map(String::from)
+                .or_else(|| hosted_text_column(&name, encoder))
+                .or_else(|| if text_encoder.is_some() { name.strip_suffix("__emb").filter(|s| !s.is_empty()).map(String::from) } else { None })
+        } else {
+            None
+        };
         names.insert(name.clone(), j); encoders.push(encoder);
-        out.push(VectorField { fingerprint, name, columns, dimension, array_prefix: p, missing_indicator, projection_width, sources, text, hosted_text, mu, sd });
+        out.push(VectorField { fingerprint, name, columns, dimension, array_prefix: p, missing_indicator, projection_width, sources, text, hosted_text, text_encoder, text_max_tokens, text_prefix, mu, sd });
     }
     if arrays.keys().any(|k| is_vector_array(k) && !declared.contains(k)) { return Err(err("undeclared vector array")); }
     Ok(out)

@@ -33,13 +33,13 @@ use serde_json::{json, Map, Value as J};
 use std::collections::{BTreeSet, HashMap};
 use tfp_rt::{err, Output, Point, Result, RowSource, Task, BLOCK};
 
-pub const MAX_EXPLAIN_ROWS: usize = 50;
+pub const MAX_EXPLAIN_ROWS: usize = 256;
 pub const MAX_BACKGROUND_ROWS: usize = 64;
 pub const MAX_PERMUTATIONS: usize = 64;
 pub const DEFAULT_PERMUTATIONS: usize = 16;
 pub const DEFAULT_SEED: u64 = 42;
 /// Hard cap on total perturbed feature-cells evaluated in a single explain call (prevents DoS/OOM).
-pub const MAX_EXPLAIN_EVAL_CELLS: usize = 16 * 1024 * 1024;
+pub const MAX_EXPLAIN_EVAL_CELLS: usize = 64 * 1024 * 1024;
 
 #[derive(Deserialize)]
 #[serde(deny_unknown_fields)]
@@ -204,7 +204,46 @@ fn feature_groups(session: &Session) -> Vec<FeatureGroup> {
         }
     }
 
-    // Map raw vector column name -> optional logical hosted-text column name.
+    // Collect SDK 0.16+ embedded-text raw column names from both `vector_fields` and `serving.preprocessing.columns`
+    // so raw text cells are ALWAYS redacted in explanations (zero PII leak), with or without a serving contract.
+    let mut embedded_text_cols: BTreeSet<String> = BTreeSet::new();
+    if let Some(vfields) = session
+        .model
+        .manifest()
+        .get("vector_fields")
+        .and_then(J::as_array)
+    {
+        for f in vfields {
+            if f["kind"] == "vector" && f.get("embedded_encoder").and_then(J::as_str).is_some() {
+                let col = f.get("text_column").and_then(J::as_str).or_else(|| {
+                    f.get("name")
+                        .and_then(J::as_str)
+                        .and_then(|n| n.strip_suffix("__emb"))
+                });
+                if let Some(c) = col.filter(|s| !s.is_empty()) {
+                    embedded_text_cols.insert(c.to_owned());
+                }
+            }
+        }
+    }
+    if let Some(pcols) = session
+        .model
+        .manifest()
+        .get("serving")
+        .and_then(|s| s.get("preprocessing"))
+        .and_then(|p| p.get("columns"))
+        .and_then(J::as_array)
+    {
+        for p in pcols {
+            if p.get("embedded_text").is_some() {
+                if let Some(col) = p.get("name").and_then(J::as_str).filter(|s| !s.is_empty()) {
+                    embedded_text_cols.insert(col.to_owned());
+                }
+            }
+        }
+    }
+
+    // Map raw vector column name -> optional logical hosted/embedded-text column name.
     let mut vector_logical_name: HashMap<&str, Option<&str>> = HashMap::new();
     for vi in session.vector_inputs.iter() {
         vector_logical_name.insert(vi.name.as_str(), vi.text.as_deref());
@@ -223,6 +262,7 @@ fn feature_groups(session: &Session) -> Vec<FeatureGroup> {
             .get(header_name.as_str())
             .and_then(|opt| *opt);
         let is_native_text = native_text_cols.contains(header_name);
+        let is_embedded_text = embedded_text_cols.contains(header_name);
         let contract_redacted = session
             .contract
             .as_ref()
@@ -231,7 +271,7 @@ fn feature_groups(session: &Session) -> Vec<FeatureGroup> {
         let logical_name = hosted_logical
             .map(str::to_owned)
             .unwrap_or_else(|| header_name.clone());
-        let redact = is_vec || is_native_text || hosted_logical.is_some() || contract_redacted;
+        let redact = is_vec || is_native_text || is_embedded_text || hosted_logical.is_some() || contract_redacted;
 
         if let Some(&existing) = group_pos_by_name.get(&logical_name) {
             // Merge `"both"` (`in_file` raw text `<col>` + `hosted` `<col>__emb`) into ONE atomic feature.

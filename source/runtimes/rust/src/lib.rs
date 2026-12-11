@@ -21,6 +21,7 @@
 //! let out = m.predict(&rows, Threads::All).unwrap();
 //! ```
 
+pub mod bpe;
 pub mod csv;
 pub mod dates;
 pub mod erf;
@@ -47,6 +48,7 @@ pub mod leaf_trees;
 /// column sets, with trees or a mean of smoothed rates, moving a binary file's logit after the rate trees.
 pub mod rate_patterns;
 pub mod text;
+pub mod text_enc;
 pub mod text_v1;
 pub mod vector_v1;
 pub mod vector_field;
@@ -119,10 +121,10 @@ pub enum Threads {
 pub const BLOCK: usize = 128;
 pub const TASK_ROWS: usize = 256;
 
-static NEXT_MODEL_ID: std::sync::atomic::AtomicU64 = std::sync::atomic::AtomicU64::new(1);
+static NEXT_MODEL_ID: std::sync::atomic::AtomicUsize = std::sync::atomic::AtomicUsize::new(1);
 
 std::thread_local! {
-    static TLS_SCRATCH: std::cell::RefCell<Option<(u64, Scratch)>> = const { std::cell::RefCell::new(None) };
+    static TLS_SCRATCH: std::cell::RefCell<Option<(usize, Scratch)>> = const { std::cell::RefCell::new(None) };
 }
 
 /// Rows per parallel task for an n-row call: TASK_ROWS, or fewer so that every thread of the pool gets work (at least
@@ -136,19 +138,80 @@ pub fn task_rows(n: usize) -> usize {
     n.div_ceil(t).clamp(16, TASK_ROWS)
 }
 
+/// tfp-runtime-0.15: per-class logit affine calibration + optional probability floor (`manifest["class_cal"]`).
+#[derive(Clone, Debug)]
+pub struct ClassCal {
+    pub scale: Vec<f64>,
+    pub bias: Vec<f64>,
+    pub prob_floor: f64,
+}
+
+/// Regression / count target transform (`manifest["target_transform"]`).
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub enum TargetTransform {
+    None,
+    Log1p,
+    /// tfp-runtime-0.15: inverse of `sign(x) * ln(1 + |x| / scale)`.
+    SignedLog1p { scale: f64 },
+    /// tfp-runtime-0.15: inverse of Yeo-Johnson power transform with parameter `lambda`.
+    YeoJohnson { lambda: f64 },
+}
+
+impl TargetTransform {
+    #[inline]
+    pub fn inverse(self, y: f64) -> f64 {
+        match self {
+            TargetTransform::None => y,
+            TargetTransform::Log1p => y.exp_m1(),
+            TargetTransform::SignedLog1p { scale } => {
+                if y == 0.0 {
+                    0.0
+                } else if y > 0.0 {
+                    scale * y.exp_m1()
+                } else {
+                    -scale * (-y).exp_m1()
+                }
+            }
+            TargetTransform::YeoJohnson { lambda } => {
+                if y >= 0.0 {
+                    if lambda.abs() < 1e-12 {
+                        y.exp_m1()
+                    } else {
+                        let base = y * lambda + 1.0;
+                        if base <= 0.0 { f64::NAN } else { base.powf(1.0 / lambda) - 1.0 }
+                    }
+                } else if (lambda - 2.0).abs() < 1e-12 {
+                    -((-y).exp_m1())
+                } else {
+                    let base = 1.0 - (2.0 - lambda) * y;
+                    if base <= 0.0 { f64::NAN } else { 1.0 - base.powf(1.0 / (2.0 - lambda)) }
+                }
+            }
+        }
+    }
+}
+
 pub struct Model {
-    model_id: u64,
+    model_id: usize,
     pub manifest: Json,
     pub header: Json,
     pub task: Task,
     pub classes: Option<Vec<String>>,
     pub temperature: Option<f32>,
+    /// tfp-runtime-0.15: optional per-class logit affine calibration + probability floor.
+    pub class_cal: Option<ClassCal>,
+    /// tfp-runtime-0.15: optional binary decision threshold in `(0.0, 1.0)` (overrides `>= 0.5` label rule; probabilities unchanged).
+    pub decision_threshold: Option<f64>,
+    decision_pos_idx: usize,
     pub prep: prep::Prep,
     /// Network 0 (the only one of a v1 / v2 file).
     pub net: net::Net,
     /// Networks 1.. of a tfp-model-v3 file (arrays `net<i>.<name>`; the encoder arrays are shared). The outputs of all
     /// networks are summed in order in float32 and divided by their count (float32), as predict.py does.
     pub more_nets: Vec<net::Net>,
+    /// tfp-runtime-0.15 `networks.shared_stem: true`: private trunks (`hidden1..head` + optional `stem_scale`) for
+    /// members `1..K-1`, sharing `self.net`'s encoder, vector projections, and `hidden0`.
+    pub stem_tails: Vec<net::StemTail>,
     /// 0.4.5: each row's knot intervals and table rows are found once per block for every network (always for v3.1;
     /// for v3 when the networks share their encoder, as they do). TFP_RT_SHARED_POSITIONS=0 at load (debug builds, or
     /// the `tuning-env` feature): per network, as 0.4.4 did for v3 (the answers are the same bit for bit either way).
@@ -158,7 +221,7 @@ pub struct Model {
     point: Point,
     target_mean: f64,
     target_scale: f64,
-    log1p: bool,
+    target_transform: TargetTransform,
     pub quantiles_trained: bool,
     pub q9_levels: Vec<f64>,
     pub file_bytes: usize,
@@ -176,7 +239,7 @@ pub struct Model {
     pub candidate_column: Option<String>,
     /// The optional rate-trees section (None for a file without it, which answers exactly as before).
     pub rate: Option<rate_trees::RateTrees>,
-    /// The optional leaf-wise trees section (None for a file without it); at most one of `rate` and `leaf` is set.
+    /// The optional leaf-wise trees section (None for a file without it); tfp-runtime-0.15 allows coexistence with `rate`.
     pub leaf: Option<leaf_trees::LeafTrees>,
     /// The optional pattern sections (None for a file without them, which answers exactly as before).
     pub patterns: Option<rate_patterns::RatePatterns>,
@@ -285,6 +348,14 @@ pub fn network_layouts(m: &Json, n: usize) -> Result<Option<Vec<net::Layout>>> {
         let layers = d.get("layers").and_then(|v| v.as_array());
         let pbld = d.get("pbld").and_then(|v| v.as_bool());
         let (Some(layers), Some(pbld)) = (layers, pbld) else { return Err(err("invalid network layout")) };
+        let ensemble_k = match d.get("ensemble_k") {
+            None | Some(Json::Null) => 1usize,
+            Some(v) => v
+                .as_u64()
+                .filter(|&k| (1..=net::MAX_ENSEMBLE_K as u64).contains(&k))
+                .ok_or_else(|| err(format!("invalid ensemble_k: must be 1..={}", net::MAX_ENSEMBLE_K)))?
+                as usize,
+        };
         let mut kron = Vec::with_capacity(layers.len());
         for k in layers {
             match k.as_str() {
@@ -297,7 +368,7 @@ pub fn network_layouts(m: &Json, n: usize) -> Result<Option<Vec<net::Layout>>> {
             return Err(err("invalid network layout: one kind per hidden layer, the first layer dense"));
         }
         uses |= pbld;
-        out.push((kron, pbld));
+        out.push((kron, pbld, ensemble_k));
     }
     let spec = if uses {
         let p = pb.ok_or_else(|| err("invalid pbld block (spec, frequencies, outputs, clip)"))?;
@@ -313,7 +384,7 @@ pub fn network_layouts(m: &Json, n: usize) -> Result<Option<Vec<net::Layout>>> {
     } else {
         None
     };
-    Ok(Some(out.into_iter().map(|(kron, pbld)| net::Layout { kron, pbld: if pbld { spec } else { None } }).collect()))
+    Ok(Some(out.into_iter().map(|(kron, pbld, ensemble_k)| net::Layout { kron, pbld: if pbld { spec } else { None }, ensemble_k }).collect()))
 }
 
 /// tfp-model-v4 / v5: the exact array inventory of one network (its arrays after split_networks, the embedding
@@ -337,6 +408,12 @@ fn expected_arrays(m: &Json, layout: Option<&net::Layout>, vectors: &[vector_fie
         } else {
             for k in ["weight", "bias"] { e.insert(format!("hidden{i}.{k}")); }
         }
+        if layout.map_or(false, |l| l.ensemble_k > 1) {
+            for k in ["be_r", "be_s", "be_b"] { e.insert(format!("hidden{i}.{k}")); }
+        }
+    }
+    if layout.map_or(false, |l| l.ensemble_k > 1) {
+        for k in ["be_r", "be_s", "be_b"] { e.insert(format!("head.{k}")); }
     }
     for f in vectors.iter().filter(|f| f.projection_width != 0) {      // 0.10.0: width 0 stores no projection
         e.insert(format!("{}.weight", f.array_prefix));
@@ -350,6 +427,30 @@ fn expected_arrays(m: &Json, layout: Option<&net::Layout>, vectors: &[vector_fie
         }
     }
     Ok(e)
+}
+
+/// tfp-runtime-0.15 `networks.shared_stem`: expected array inventory for member `i >= 1` (private trunk only,
+/// excluding optional `stem_scale`).
+fn expected_tail_arrays(m: &Json, layout: &net::Layout) -> Result<std::collections::BTreeSet<String>> {
+    let st = m.get("student").ok_or_else(|| err("manifest lacks the network block"))?;
+    let depth = st["depth"].as_u64().filter(|d| (2..=64).contains(d)).ok_or_else(|| err("shared_stem requires network depth >= 2"))? as usize;
+    let mut e: std::collections::BTreeSet<String> = ["head.weight", "head.bias"].into_iter().map(String::from).collect();
+    for i in 1..depth {
+        if layout.kron.get(i) == Some(&true) {
+            for k in ["kron_a", "kron_b", "bias"] { e.insert(format!("hidden{i}.{k}")); }
+        } else {
+            for k in ["weight", "bias"] { e.insert(format!("hidden{i}.{k}")); }
+        }
+    }
+    Ok(e)
+}
+
+fn parse_shared_stem(m: &Json) -> Result<bool> {
+    match m.get("networks").and_then(|n| n.get("shared_stem")) {
+        None | Some(Json::Null) | Some(Json::Bool(false)) => Ok(false),
+        Some(Json::Bool(true)) => Ok(true),
+        Some(_) => Err(err("networks.shared_stem must be boolean")),
+    }
 }
 pub const MAX_NETWORKS: usize = 16;
 
@@ -398,6 +499,11 @@ pub fn split_networks_with(arrays: &std::collections::BTreeMap<String, format::A
 /// split_networks_with, moving the arrays (only the shared encoder arrays are copied, once per network 1..).
 pub fn split_networks_owned(arrays: std::collections::BTreeMap<String, format::Array>, n: usize, same_shapes: bool)
     -> Result<Vec<std::collections::BTreeMap<String, format::Array>>> {
+    split_networks_owned_opts(arrays, n, same_shapes, true)
+}
+
+fn split_networks_owned_opts(arrays: std::collections::BTreeMap<String, format::Array>, n: usize, same_shapes: bool, copy_shared: bool)
+    -> Result<Vec<std::collections::BTreeMap<String, format::Array>>> {
     let net_of = |k: &str| -> Option<(usize, String)> {
         let rest = k.strip_prefix("net")?;
         let dot = rest.find('.')?;
@@ -416,9 +522,11 @@ pub fn split_networks_owned(arrays: std::collections::BTreeMap<String, format::A
             None => { out[0].insert(k, a); }
         }
     }
-    for i in 1..n {
-        for k in SHARED_ARRAYS {
-            if let Some(a) = out[0].get(k).cloned() { out[i].insert(k.to_string(), a); }
+    if copy_shared {
+        for i in 1..n {
+            for k in SHARED_ARRAYS {
+                if let Some(a) = out[0].get(k).cloned() { out[i].insert(k.to_string(), a); }
+            }
         }
     }
     // every network has network 0's arrays and shapes (predict.split_networks' rule)
@@ -483,6 +591,25 @@ impl Model {
                 Some(v as f32)
             }
         };
+        let decision_threshold = match m.get("decision_threshold") {
+            None | Some(Json::Null) => None,
+            Some(dt) => {
+                if task != Task::Binary {
+                    return Err(err("decision_threshold is defined for binary models only"));
+                }
+                let v = if dt.is_number() { dt.as_f64().unwrap_or(f64::NAN) } else { f64::NAN };
+                if !(v.is_finite() && v > 0.0 && v < 1.0) {
+                    return Err(err(format!("decision_threshold must be a finite number in (0, 1), got {dt}")));
+                }
+                Some(v)
+            }
+        };
+        let decision_pos_idx = m.get("serving")
+            .and_then(|s| s.get("positive_class_index"))
+            .and_then(|v| v.as_u64())
+            .filter(|&i| i < 2)
+            .map(|i| i as usize)
+            .unwrap_or(1);
         let st = m.get("student").ok_or_else(|| err("manifest lacks the network block"))?;
         // the rate-trees, leaf-trees, pattern and linear-base sections' arrays belong to no network; each is allowed
         // only with its manifest entry
@@ -499,6 +626,9 @@ impl Model {
             arrays.into_iter().partition(|(name, _)| rate_trees::is_rate_array(name));
         let (leaf_arrays, arrays): (Arrays, Arrays) =
             arrays.into_iter().partition(|(name, _)| leaf_trees::is_leaf_array(name));
+        let (text_enc_arrays, arrays): (Arrays, Arrays) =
+            arrays.into_iter().partition(|(name, _)| text_enc::is_text_enc_array(name));
+        let text_encoders = text_enc::from_model(&m, &text_enc_arrays, mode)?;
         let native = native_text::Native::from_model(&m, &native_arrays)?;
         let base = if m.get(linear_base::KEY).is_some() {
             Some(linear_base::LinearBase::from_model(&m, task, &base_arrays)?)
@@ -528,27 +658,46 @@ impl Model {
         } else {
             None
         };
-        let prep = prep::Prep::from_model(&m, &arrays)?;
+        let prep = prep::Prep::from_model_with_encoders(&m, &arrays, &text_encoders)?;
         let ordinary = arrays.into_iter().filter(|(name, _)| !vector_field::is_shared_array(name)).collect();
         let n_nets = network_count(&m)?;
         let layouts = network_layouts(&m, n_nets)?;
-        let per_net = split_networks_owned(ordinary, n_nets, layouts.is_none())?;
+        let shared_stem = parse_shared_stem(&m)?;
         let folded = is_folded(&m);
+        if shared_stem {
+            let depth = st.get("depth").and_then(|v| v.as_u64()).unwrap_or(0) as usize;
+            if fmt != FORMAT_V5 || n_nets < 2 || depth < 2 || folded
+                || layouts.as_ref().map_or(true, |l| l.iter().any(|x| x.ensemble_k != 1))
+                || layouts.as_ref().map_or(false, |l| l[0].pbld.is_none() && l[1..].iter().any(|x| x.pbld.is_some()))
+            {
+                return Err(err("shared_stem requires tfp-model-v5, networks.count >= 2, network depth >= 2, non-folded, and ensemble_k == 1"));
+            }
+        }
+        let per_net = split_networks_owned_opts(ordinary, n_nets, layouts.is_none(), !shared_stem)?;
         // v3.1 (and a folded v5 file): the inputs each network keeps factored (the rest are folded into its first layer)
         let layer1 = if folded {
             Some(m.get("layer1").and_then(|l| l.get("factored")).ok_or_else(|| err("tfp-model-v3.1 needs layer1.factored"))?)
         } else {
             None
         };
-        if folded && (layouts.as_ref().map_or(false, |l| l.iter().any(|x| x.pbld.is_some()))
+        if folded && (layouts.as_ref().map_or(false, |l| l.iter().any(|x| x.pbld.is_some() || x.ensemble_k > 1))
                       || m.get("pbld").map_or(false, |v| !v.is_null()) || prep.has_vectors()) {
-            return Err(err("a folded v5 file has no periodic encoding and no embedding columns"));
+            return Err(err("a folded v5 file has no periodic encoding, batch ensemble, or embedding columns"));
         }
         if fmt == vector_field::FORMAT || fmt == FORMAT_V5 {
             use std::collections::BTreeSet;
             for (i, arrays) in per_net.iter().enumerate() {
                 let lay = layouts.as_ref().map(|l| &l[i]);
-                if arrays.keys().cloned().collect::<BTreeSet<_>>() != expected_arrays(&m, lay, prep.vector_fields(), folded)? {
+                let mut got: BTreeSet<String> = arrays.keys().cloned().collect();
+                if shared_stem {
+                    got.remove("stem_scale");
+                }
+                let want = if shared_stem && i > 0 {
+                    expected_tail_arrays(&m, lay.unwrap())?
+                } else {
+                    expected_arrays(&m, lay, prep.vector_fields(), folded)?
+                };
+                if got != want {
                     return Err(err(format!("invalid {} model array inventory{}", if fmt == FORMAT_V5 { "v5" } else { "v4" },
                                            if i > 0 { format!(" (network {i})") } else { String::new() })));
                 }
@@ -568,13 +717,25 @@ impl Model {
         }
         let plr_dcn = plr_dcn::PlrDcn::from_model(&m, prep.width, net.n_out, &dcn_arrays, mode)?;
         let mut more_nets = Vec::new();
-        for (i, a) in per_net.enumerate().map(|(i, a)| (i + 1, a)) {
-            let mut x = net::Net::build_layout(&a, st, layer1, mode, prep.vector_fields(), lay(i)).map_err(|e| err(format!("network {i}: {}", e.0)))?;
-            if x.n_out != net.n_out || x.cont != net.cont || x.coded != net.coded {
-                return Err(err(format!("network {i}: outputs or inputs differ from network 0")));
+        let mut stem_tails = Vec::new();
+        if shared_stem {
+            let depth = st["depth"].as_u64().unwrap() as usize;
+            let stem_w = net.stem_width().ok_or_else(|| err("shared_stem requires hidden0"))?;
+            for (i, a) in per_net.enumerate().map(|(i, a)| (i + 1, a)) {
+                let mut t = net::StemTail::build(&a, depth, stem_w, net.n_out, mode, lay(i).unwrap())
+                    .map_err(|e| err(format!("network {i}: {}", e.0)))?;
+                t.quantized = t.quantized.iter().map(|q| format!("net{i}.{q}")).collect();
+                stem_tails.push(t);
             }
-            x.quantized = x.quantized.iter().map(|q| format!("net{i}.{q}")).collect();
-            more_nets.push(x);
+        } else {
+            for (i, a) in per_net.enumerate().map(|(i, a)| (i + 1, a)) {
+                let mut x = net::Net::build_layout(&a, st, layer1, mode, prep.vector_fields(), lay(i)).map_err(|e| err(format!("network {i}: {}", e.0)))?;
+                if x.n_out != net.n_out || x.cont != net.cont || x.coded != net.coded {
+                    return Err(err(format!("network {i}: outputs or inputs differ from network 0")));
+                }
+                x.quantized = x.quantized.iter().map(|q| format!("net{i}.{q}")).collect();
+                more_nets.push(x);
+            }
         }
         let strings = |v: &Json, what: &str| -> Result<Vec<String>> {
             v.as_array().ok_or_else(|| err(format!("{what} must be a list")))?.iter()
@@ -658,19 +819,76 @@ impl Model {
         if !quantiles_trained && (m.get("range80").map_or(false, |v| !v.is_null()) || count_mean_from_quantiles) {
             return Err(err("range80 / quantile mean need trained quantiles"));
         }
+        let class_cal = match m.get("class_cal") {
+            None | Some(Json::Null) => None,
+            Some(cc) => {
+                if !task.is_class() {
+                    return Err(err("class_cal is defined for class models only"));
+                }
+                let obj = cc.as_object().ok_or_else(|| err("class_cal must be an object"))?;
+                if obj.is_empty() || obj.keys().any(|k| !matches!(k.as_str(), "scale" | "bias" | "prob_floor")) {
+                    return Err(err("class_cal keys must be a non-empty subset of scale, bias, prob_floor"));
+                }
+                let k = net.n_out;
+                let parse_vec = |key: &str, def: f64, pos: bool| -> Result<Vec<f64>> {
+                    match obj.get(key) {
+                        None | Some(Json::Null) => Ok(vec![def; k]),
+                        Some(v) => {
+                            let arr = v.as_array().filter(|a| a.len() == k)
+                                .ok_or_else(|| err(format!("class_cal.{key} must be a list of {k} finite numbers")))?;
+                            let mut out = Vec::with_capacity(k);
+                            for x in arr {
+                                let f = x.as_f64().filter(|f| f.is_finite() && (!pos || *f > 0.0))
+                                    .ok_or_else(|| err(format!("invalid class_cal.{key} entry")))?;
+                                out.push(f);
+                            }
+                            Ok(out)
+                        }
+                    }
+                };
+                let scale = parse_vec("scale", 1.0, true)?;
+                let bias = parse_vec("bias", 0.0, false)?;
+                let prob_floor = match obj.get("prob_floor") {
+                    None | Some(Json::Null) => 0.0,
+                    Some(v) => v.as_f64()
+                        .filter(|&f| f.is_finite() && f >= 0.0 && f < 1.0 / (k as f64))
+                        .ok_or_else(|| err("class_cal.prob_floor must be finite and in [0, 1/classes)"))?,
+                };
+                Some(ClassCal { scale, bias, prob_floor })
+            }
+        };
         let target_mean = st.get("target_mean").and_then(|v| v.as_f64()).ok_or_else(|| err("missing target_mean"))?;
         let target_scale = st.get("target_scale").and_then(|v| v.as_f64()).ok_or_else(|| err("missing target_scale"))?;
         if !target_mean.is_finite() || !target_scale.is_finite() || target_scale <= 0.0 { return Err(err("invalid target location/scale")); }
-        if !matches!(m.get("target_transform").and_then(|v| v.as_str()), None | Some("none" | "log1p")) { return Err(err("unknown target_transform")); }
+        let target_transform = match m.get("target_transform").and_then(|v| v.as_str()) {
+            None | Some("none") => TargetTransform::None,
+            Some("log1p") => TargetTransform::Log1p,
+            Some("signed_log1p") => {
+                let scale = match m.get("target_transform_scale") {
+                    None | Some(Json::Null) => 1.0,
+                    Some(v) => v.as_f64().filter(|&s| s.is_finite() && s > 0.0)
+                        .ok_or_else(|| err("target_transform_scale must be a positive finite number"))?,
+                };
+                TargetTransform::SignedLog1p { scale }
+            }
+            Some("yeo_johnson") => {
+                let lambda = m.get("target_transform_lambda")
+                    .and_then(|v| v.as_f64())
+                    .filter(|l| l.is_finite())
+                    .ok_or_else(|| err("target_transform yeo_johnson needs finite target_transform_lambda"))?;
+                TargetTransform::YeoJohnson { lambda }
+            }
+            Some(_) => return Err(err("unknown target_transform")),
+        };
         let q9_levels: Vec<f64> = match st.get("q9_levels") {
             None => (1..10).map(|i| i as f64 / 10.0).collect(),
             Some(v) => v.as_array().ok_or_else(|| err("q9_levels must be a list"))?.iter().map(|v| v.as_f64().ok_or_else(|| err("invalid quantile level"))).collect::<Result<_>>()?,
         };
         if q9_levels.len() != 9 || q9_levels.iter().any(|v| !v.is_finite() || *v <= 0.0 || *v >= 1.0)
             || q9_levels.windows(2).any(|w| w[0] >= w[1]) || q9_levels[4] != 0.5 { return Err(err("invalid nine quantile levels/median")); }
-        let shared_pos = !prep.has_vectors() && (net.folded
+        let shared_pos = net.folded
             || (!more_nets.is_empty() && more_nets.iter().all(|x| net.same_positions(x))
-                && shared_positions_allowed()));
+                && shared_positions_allowed());
         let shared_pbld = if shared_pos {
             let first = std::iter::once(&net).chain(more_nets.iter()).position(|n| n.has_pbld());
             first.filter(|&idx| {
@@ -686,15 +904,19 @@ impl Model {
             task,
             classes,
             temperature,
+            class_cal,
+            decision_threshold,
+            decision_pos_idx,
             prep,
             net,
             more_nets,
+            stem_tails,
             shared_pos,
             shared_pbld,
             point,
             target_mean: target_mean,
             target_scale: target_scale,
-            log1p: m.get("target_transform").and_then(|v| v.as_str()) == Some("log1p"),
+            target_transform,
             quantiles_trained,
             q9_levels,
             file_bytes: f.bytes,
@@ -721,12 +943,13 @@ impl Model {
     }
     /// The number of networks (1 for v1 / v2 files).
     pub fn networks(&self) -> usize {
-        1 + self.more_nets.len()
+        1 + self.more_nets.len() + self.stem_tails.len()
     }
     /// The exact (fdlibm) erf in every network's GELU (bit-compatible with predict.py) or the fast one (default).
     pub fn set_exact_gelu(&mut self, exact: bool) {
         self.net.exact_gelu = exact;
         for n in &mut self.more_nets { n.exact_gelu = exact; }
+        for t in &mut self.stem_tails { t.exact_gelu = exact; }
     }
     /// Read date columns under tfp-datetime/1 (prep::Prep::set_datetime_v1); tfp-serving/2 readers call this.
     pub fn set_datetime_v1(&mut self) {
@@ -738,17 +961,20 @@ impl Model {
         assert!(kernels::I8Kernel::all_available().contains(&k), "kernel {} is not available on this CPU", k.name());
         self.net.kernel = k;
         for n in &mut self.more_nets { n.kernel = k; }
+        for t in &mut self.stem_tails { t.kernel = k; }
     }
     /// Weight bytes in memory, all networks (plus PLR-DCNv2 side-committee if present).
     pub fn weight_bytes(&self) -> usize {
         self.net.weight_bytes()
             + self.more_nets.iter().map(|n| n.weight_bytes()).sum::<usize>()
+            + self.stem_tails.iter().map(|t| t.weight_bytes()).sum::<usize>()
             + self.plr_dcn.as_ref().map_or(0, |d| d.weight_bytes())
     }
     /// The matrices run from int8 weights, all networks (network i's prefixed net<i>.).
     pub fn quantized(&self) -> Vec<String> {
         let mut v = self.net.quantized.clone();
         for n in &self.more_nets { v.extend(n.quantized.iter().cloned()); }
+        for t in &self.stem_tails { v.extend(t.quantized.iter().cloned()); }
         v
     }
     pub fn n_out(&self) -> usize {
@@ -811,8 +1037,8 @@ impl Model {
     pub fn scratch(&self) -> Scratch {
         Scratch {
             prep: self.prep.scratch(),
-            net: self.net.scratch_shared(BLOCK, &self.more_nets),
-            acc: vec![0f32; if self.more_nets.is_empty() { 0 } else { BLOCK * self.net.n_out }],
+            net: self.net.scratch_shared_stem(BLOCK, &self.more_nets, &self.stem_tails),
+            acc: vec![0f32; if self.more_nets.is_empty() && self.stem_tails.is_empty() { 0 } else { BLOCK * self.net.n_out }],
             x: vec![0f32; BLOCK * self.prep.width],
             vectors: self.prep.vector_fields().iter().map(|f| vec![0.0; BLOCK * (f.dimension + 1)]).collect(),
             fpos: vec![0u32; if self.shared_pos { BLOCK * (self.net.cont.len() + self.net.coded.len()) } else { 0 }],
@@ -867,42 +1093,69 @@ impl Model {
                 }
             }
             let o = &mut out[done * no..(done + b) * no];
-            let pbld_v_opt: Option<&[f32]> = if let Some(pidx) = self.shared_pbld {
-                let pnet = if pidx == 0 { &self.net } else { &self.more_nets[pidx - 1] };
-                pnet.pbld_values(&s.x, w, b, &mut s.pbld_v);
-                Some(&s.pbld_v)
-            } else {
-                None
-            };
-            if self.prep.has_vectors() {
-                self.net.forward_vectors(&s.x, w, &s.vectors, b, &mut s.net, o)?;
-            } else if self.shared_pos {
-                // the networks share the encoder, so each row's knot intervals and table rows are found once for all
-                // of them (tfp-model-v3.1; 0.4.5: v3 too)
-                self.net.positions(&s.x, w, b, &mut s.fpos, &mut s.ffrac);
-                self.net.forward_pos_pbld(&s.x, w, &s.fpos, &s.ffrac, pbld_v_opt, b, &mut s.net, o);
-            } else {
-                self.net.forward(&s.x, w, b, &mut s.net, o);
-            }
-            if !self.more_nets.is_empty() {
-                // tfp-model-v3: the networks' outputs summed in order in float32, then divided by their count
-                // Networks execute in order; their transient activations can use one workspace.
-                for extra in &self.more_nets {
+            if !self.stem_tails.is_empty() {
+                // tfp-runtime-0.15 Shared Input Stem: compute shared encoder + vector projections + hidden0 ONCE
+                // per block via net0, then evaluate net0's and each tail's private hidden1..head and average logits.
+                self.net.forward_stem(&s.x, w, &s.vectors, b, &mut s.net)?;
+                self.net.forward_from_stem(b, &mut s.net, o)?;
+                let check_finite = self.prep.has_vectors();
+                for tail in &self.stem_tails {
                     let acc = &mut s.acc[..b * no];
-                    if self.prep.has_vectors() {
-                        extra.forward_vectors(&s.x, w, &s.vectors, b, &mut s.net, acc)?;
-                    } else if self.shared_pos {
-                        extra.forward_pos_pbld(&s.x, w, &s.fpos, &s.ffrac, pbld_v_opt, b, &mut s.net, acc);
-                    } else {
-                        extra.forward(&s.x, w, b, &mut s.net, acc);
-                    }
+                    tail.forward_from_stem(self.net.ld, check_finite, b, &mut s.net, acc)?;
                     for (a, v) in o.iter_mut().zip(acc.iter()) {
                         *a += *v;
                     }
                 }
-                let k = (1 + self.more_nets.len()) as f32;
+                let k = (1 + self.stem_tails.len()) as f32;
                 for a in o.iter_mut() {
                     *a /= k;
+                }
+            } else {
+                let pbld_v_opt: Option<&[f32]> = if let Some(pidx) = self.shared_pbld {
+                    let pnet = if pidx == 0 { &self.net } else { &self.more_nets[pidx - 1] };
+                    pnet.pbld_values(&s.x, w, b, &mut s.pbld_v);
+                    Some(&s.pbld_v)
+                } else {
+                    None
+                };
+                let use_vec_pos = self.prep.has_vectors()
+                    && self.shared_pos
+                    && (!self.net.cont.is_empty() || !self.net.coded.is_empty());
+                if self.prep.has_vectors() {
+                    if use_vec_pos {
+                        self.net.positions(&s.x, w, b, &mut s.fpos, &mut s.ffrac);
+                    }
+                    let pos_frac = use_vec_pos.then_some((s.fpos.as_slice(), s.ffrac.as_slice()));
+                    self.net.forward_vectors_pos_pbld(&s.x, w, &s.vectors, pos_frac, pbld_v_opt, false, b, &mut s.net, o)?;
+                } else if self.shared_pos {
+                    // the networks share the encoder, so each row's knot intervals and table rows are found once for all
+                    // of them (tfp-model-v3.1; 0.4.5: v3 too)
+                    self.net.positions(&s.x, w, b, &mut s.fpos, &mut s.ffrac);
+                    self.net.forward_pos_pbld(&s.x, w, &s.fpos, &s.ffrac, pbld_v_opt, b, &mut s.net, o);
+                } else {
+                    self.net.forward(&s.x, w, b, &mut s.net, o);
+                }
+                if !self.more_nets.is_empty() {
+                    // tfp-model-v3: the networks' outputs summed in order in float32, then divided by their count
+                    // Networks execute in order; their transient activations can use one workspace.
+                    let vec_pos_frac = use_vec_pos.then_some((s.fpos.as_slice(), s.ffrac.as_slice()));
+                    for extra in &self.more_nets {
+                        let acc = &mut s.acc[..b * no];
+                        if self.prep.has_vectors() {
+                            extra.forward_vectors_pos_pbld(&s.x, w, &s.vectors, vec_pos_frac, pbld_v_opt, false, b, &mut s.net, acc)?;
+                        } else if self.shared_pos {
+                            extra.forward_pos_pbld(&s.x, w, &s.fpos, &s.ffrac, pbld_v_opt, b, &mut s.net, acc);
+                        } else {
+                            extra.forward(&s.x, w, b, &mut s.net, acc);
+                        }
+                        for (a, v) in o.iter_mut().zip(acc.iter()) {
+                            *a += *v;
+                        }
+                    }
+                    let k = (1 + self.more_nets.len()) as f32;
+                    for a in o.iter_mut() {
+                        *a /= k;
+                    }
                 }
             }
             if let (Some(dcn), Some(ds)) = (&self.plr_dcn, s.plr_dcn.as_mut()) {
@@ -968,8 +1221,9 @@ impl Model {
         self.answer_rate(logits, point, groups, None)
     }
 
-    /// The tree section's outputs (rate trees or leaf-wise trees; n x D, float64, row-major); None for a file
-    /// without one.
+    /// The rate-trees section's outputs (or leaf-wise trees' outputs when a file carries ONLY `leaf_trees`, for
+    /// backwards compatibility with callers using `answer_base`). When a file carries BOTH `rate_trees` and
+    /// `leaf_trees` (tfp-runtime-0.15), `rate_outputs` returns `rate_trees` and `leaf_outputs` returns `leaf_trees`.
     pub fn rate_outputs(&self, rows: &dyn RowSource, threads: Threads) -> Result<Option<Vec<f64>>> {
         if self.rate.is_none() && self.leaf.is_none() { return Ok(None); }
         let nr;
@@ -980,6 +1234,18 @@ impl Model {
         if let Some(rt) = &self.rate { return tree_outputs(rt, rows, threads).map(Some); }
         if let Some(lt) = &self.leaf { return tree_outputs(lt, rows, threads).map(Some); }
         Ok(None)
+    }
+
+    /// tfp-runtime-0.15: the leaf-wise trees section's outputs when a file carries BOTH `rate_trees` and `leaf_trees`
+    /// (None for files with at most one tree section, where `rate_outputs` carries it).
+    pub fn leaf_outputs(&self, rows: &dyn RowSource, threads: Threads) -> Result<Option<Vec<f64>>> {
+        let (Some(_), Some(lt)) = (&self.rate, &self.leaf) else { return Ok(None); };
+        let nr;
+        let rows: &dyn RowSource = match &self.native {
+            Some(nt) => { nr = native_text::NativeRows::new(nt, rows, 0, rows.n_rows())?; &nr }
+            None => rows,
+        };
+        tree_outputs(lt, rows, threads).map(Some)
     }
 
     /// Network outputs (and, for a file with the rate-trees section, the trees' outputs from `rate_outputs` for the
@@ -1058,12 +1324,28 @@ impl Model {
     /// network outputs.
     pub fn answer_base(&self, logits: Vec<f32>, point: Option<Point>, groups: Option<Vec<Option<String>>>,
                        rate: Option<Vec<f64>>, pattern: Option<Vec<f64>>, base: Option<Vec<f64>>) -> Result<Output> {
+        self.answer_full(logits, point, groups, rate, None, pattern, base)
+    }
+
+    /// Full tfp-runtime-0.15 answer composer supporting coexistent `rate_trees` + `leaf_trees` (`rate` + `leaf`),
+    /// `rate_patterns`, `linear_base`, `class_cal`, and `signed_log1p`/`yeo_johnson` target transforms.
+    pub fn answer_full(
+        &self,
+        logits: Vec<f32>,
+        point: Option<Point>,
+        groups: Option<Vec<Option<String>>>,
+        rate: Option<Vec<f64>>,
+        leaf: Option<Vec<f64>>,
+        pattern: Option<Vec<f64>>,
+        base: Option<Vec<f64>>,
+    ) -> Result<Output> {
         if logits.len() % self.net.n_out != 0 { return Err(err("logit row shape mismatch")); }
         if logits.iter().any(|v| !v.is_finite()) { return Err(err("nonfinite network output")); }
+        let n_rows = if self.net.n_out == 0 { 0 } else { logits.len() / self.net.n_out };
         let lb = match (&self.base, &base) {
             (None, None) => None,
             (Some(_), Some(b)) => {
-                if self.task != Task::Regression || b.len() != logits.len() / self.net.n_out || b.iter().any(|v| !v.is_finite()) {
+                if self.task != Task::Regression || b.len() != n_rows || b.iter().any(|v| !v.is_finite()) {
                     return Err(err("invalid/nonfinite linear base"));
                 }
                 Some(b.as_slice())
@@ -1073,69 +1355,165 @@ impl Model {
         let ps = match (&self.patterns, &pattern) {
             (None, None) => None,
             (Some(ps), Some(t)) => {
-                if t.len() != (logits.len() / self.net.n_out) * ps.sections.len() || t.iter().any(|v| !v.is_finite()) {
+                if t.len() != n_rows * ps.sections.len() || t.iter().any(|v| !v.is_finite()) {
                     return Err(err("invalid/nonfinite pattern-section outputs"));
                 }
                 Some((ps, t.as_slice()))
             }
             _ => return Err(err("a file with pattern sections needs their outputs (Model::pattern_outputs); other files take none")),
         };
-        let blend = self.rate.as_ref().map(|r| TreeBlend { weight: r.weight, outputs: r.outputs, residual: false })
-            .or_else(|| self.leaf.as_ref().map(|l| TreeBlend { weight: l.weight, outputs: l.outputs, residual: l.residual }));
-        let rt = match (blend, &rate) {
+        // Primary tree slot: `rate_trees` if present, else `leaf_trees` (backwards-compatible with single-section callers).
+        // Secondary tree slot: `leaf_trees` ONLY when BOTH `rate_trees` and `leaf_trees` coexist (tfp-runtime-0.15).
+        let (primary_blend, secondary_blend) = match (&self.rate, &self.leaf) {
+            (Some(r), Some(l)) => (
+                Some(TreeBlend { weight: r.weight, outputs: r.outputs, residual: false }),
+                Some(TreeBlend { weight: l.weight, outputs: l.outputs, residual: l.residual }),
+            ),
+            (Some(r), None) => (Some(TreeBlend { weight: r.weight, outputs: r.outputs, residual: false }), None),
+            (None, Some(l)) => (Some(TreeBlend { weight: l.weight, outputs: l.outputs, residual: l.residual }), None),
+            (None, None) => (None, None),
+        };
+        let rt = match (primary_blend, &rate) {
             (None, None) => None,
             (Some(rt), Some(t)) => {
-                if t.len() != (logits.len() / self.net.n_out) * rt.outputs || t.iter().any(|v| !v.is_finite()) {
+                if t.len() != n_rows * rt.outputs || t.iter().any(|v| !v.is_finite()) {
                     return Err(err("invalid/nonfinite rate-tree outputs"));
                 }
                 Some((rt, t.as_slice()))
             }
             _ => return Err(err("a rate-trees file needs its tree outputs (Model::rate_outputs); other files take none")),
         };
+        let lt2 = match (secondary_blend, &leaf) {
+            (None, None) => None,
+            (Some(lt), Some(t)) => {
+                if t.len() != n_rows * lt.outputs || t.iter().any(|v| !v.is_finite()) {
+                    return Err(err("invalid/nonfinite leaf-tree outputs"));
+                }
+                Some((lt, t.as_slice()))
+            }
+            _ => return Err(err("a dual rate+leaf file needs leaf outputs (Model::leaf_outputs); other files take none")),
+        };
         let numbers = matches!(self.task, Task::Regression | Task::Count);
         if numbers && point.unwrap_or(self.point) == Point::Median && !self.quantiles_trained {
             return Err(err("median unavailable: quantiles were not trained"));
         }
         let no = self.net.n_out;
-        let n = if no == 0 { 0 } else { logits.len() / no };
+        let n = n_rows;
         let mut o = Output { n, n_out: no, quantiles_available: numbers && self.quantiles_trained, ..Default::default() };
         if self.task.is_class() {
             o.probabilities = vec![0f32; n * no];
             o.label = vec![0; n];
+            let mut work = vec![0f64; no];
             for r in 0..n {
                 let z = &logits[r * no..(r + 1) * no];
                 let p = &mut o.probabilities[r * no..(r + 1) * no];
-                match (ps, rt) {
-                    (Some((ps, po)), _) => {
-                        // binary: the logit of classes[1] from the float32 z / T, the rate/leaf trees' blend, each section
-                        let zt = |v: f32| match self.temperature { Some(t) => v / t, None => v } as f64;
-                        let mut l = zt(z[1]) - zt(z[0]);
-                        if let Some((rt, t)) = rt {
-                            l = if rt.residual {
-                                l + t[r * rt.outputs]
+                if lt2.is_none() && self.class_cal.is_none() {
+                    // Exact 0.3..0.14 fast path (bit-identical to prior releases!)
+                    match (ps, rt) {
+                        (Some((ps, po)), _) => {
+                            let zt = |v: f32| match self.temperature { Some(t) => v / t, None => v } as f64;
+                            let mut l = zt(z[1]) - zt(z[0]);
+                            if let Some((rt, t)) = rt {
+                                l = if rt.residual {
+                                    l + t[r * rt.outputs]
+                                } else {
+                                    rt.weight * l + (1.0 - rt.weight) * t[r * rt.outputs]
+                                };
+                            }
+                            let k = ps.sections.len();
+                            rate_patterns::probabilities(ps.logit(l, &po[r * k..(r + 1) * k]), p);
+                        }
+                        (None, Some((rt, t))) => {
+                            let slice = &t[r * rt.outputs..(r + 1) * rt.outputs];
+                            if rt.residual {
+                                rate_trees::blend_classes_residual(z, self.temperature, slice, p);
                             } else {
-                                rt.weight * l + (1.0 - rt.weight) * t[r * rt.outputs]
-                            };
+                                rate_trees::blend_classes(z, self.temperature, slice, rt.weight, p);
+                            }
                         }
-                        let k = ps.sections.len();
-                        rate_patterns::probabilities(ps.logit(l, &po[r * k..(r + 1) * k]), p);
+                        (None, None) => softmax_into(z, self.temperature, p),
                     }
-                    (None, Some((rt, t))) => {
-                        let slice = &t[r * rt.outputs..(r + 1) * rt.outputs];
-                        if rt.residual {
-                            rate_trees::blend_classes_residual(z, self.temperature, slice, p);
+                } else {
+                    // tfp-runtime-0.15 path: deterministic composition order:
+                    // 1) base logits `z / T` -> 2) primary tree (`rate_trees` or `leaf_trees`)
+                    // -> 3) secondary `leaf_trees` (when coexisting) -> 4) `rate_patterns` (binary)
+                    // -> 5) `class_cal` (`scale * l + bias` -> softmax -> `prob_floor` renorm) -> f32 probs.
+                    for i in 0..no {
+                        work[i] = match self.temperature { Some(t) => z[i] / t, None => z[i] } as f64;
+                    }
+                    let apply_tree_logits = |acc: &mut [f64], tb: TreeBlend, slice: &[f64]| {
+                        if tb.residual {
+                            if slice.len() == 1 && acc.len() == 2 {
+                                acc[1] += slice[0];
+                            } else {
+                                for (a, &b) in acc.iter_mut().zip(slice) {
+                                    *a += b;
+                                }
+                            }
                         } else {
-                            rate_trees::blend_classes(z, self.temperature, slice, rt.weight, p);
+                            log_softmax_f64(acc);
+                            let mut lt_v: Vec<f64> = if slice.len() == 1 && acc.len() == 2 {
+                                vec![0.0, slice[0]]
+                            } else {
+                                slice.to_vec()
+                            };
+                            log_softmax_f64(&mut lt_v);
+                            for (a, &b) in acc.iter_mut().zip(&lt_v) {
+                                *a = tb.weight * *a + (1.0 - tb.weight) * b;
+                            }
+                        }
+                    };
+                    if let Some((tb, t)) = rt {
+                        apply_tree_logits(&mut work, tb, &t[r * tb.outputs..(r + 1) * tb.outputs]);
+                    }
+                    if let Some((tb, t)) = lt2 {
+                        apply_tree_logits(&mut work, tb, &t[r * tb.outputs..(r + 1) * tb.outputs]);
+                    }
+                    if let Some((ps, po)) = ps {
+                        let k = ps.sections.len();
+                        let l_bin = ps.logit(work[1] - work[0], &po[r * k..(r + 1) * k]);
+                        work[0] = 0.0;
+                        work[1] = l_bin;
+                    }
+                    if let Some(cc) = &self.class_cal {
+                        for i in 0..no {
+                            work[i] = work[i] * cc.scale[i] + cc.bias[i];
                         }
                     }
-                    (None, None) => softmax_into(z, self.temperature, p),
-                }
-                let mut best = 0;
-                for i in 1..no {
-                    if p[i] > p[best] {
-                        best = i;
+                    log_softmax_f64(&mut work);
+                    for v in &mut work {
+                        *v = v.exp();
+                    }
+                    if let Some(cc) = &self.class_cal {
+                        if cc.prob_floor > 0.0 {
+                            let mut s = 0.0f64;
+                            for v in &mut work {
+                                if *v < cc.prob_floor {
+                                    *v = cc.prob_floor;
+                                }
+                                s += *v;
+                            }
+                            for v in &mut work {
+                                *v /= s;
+                            }
+                        }
+                    }
+                    for (dst, &src) in p.iter_mut().zip(&work) {
+                        *dst = src as f32;
                     }
                 }
+                let best = if let Some(thr) = self.decision_threshold {
+                    let pos = self.decision_pos_idx;
+                    if (p[pos] as f64) >= thr { pos } else { 1 - pos }
+                } else {
+                    let mut b = 0;
+                    for i in 1..no {
+                        if p[i] > p[b] {
+                            b = i;
+                        }
+                    }
+                    b
+                };
                 o.label[r] = best;
                 if let Some(v) = &self.ordinal_values {
                     let (e, g) = expected_grade(p, v);
@@ -1177,9 +1555,12 @@ impl Model {
                 let z = &logits[r * no..(r + 1) * no];
                 let mut mean = z[0] as f64 * sc + mu;
                 if !self.quantiles_trained {
-                    if self.log1p { mean = mean.exp_m1(); }
-                    if let Some((rt, t)) = rt {
-                        mean = if rt.residual { mean + t[r] } else { rate_trees::blend_mean(mean, t[r], rt.weight) };
+                    mean = self.target_transform.inverse(mean);
+                    if let Some((tb, t)) = rt {
+                        mean = if tb.residual { mean + t[r] } else { rate_trees::blend_mean(mean, t[r], tb.weight) };
+                    }
+                    if let Some((tb, t)) = lt2 {
+                        mean = if tb.residual { mean + t[r] } else { rate_trees::blend_mean(mean, t[r], tb.weight) };
                     }
                     if let Some(b) = lb { mean = mean + b[r]; }   // linear base: the base plus the networks' difference
                     if count && mean.is_finite() { mean = mean.max(0.0); }
@@ -1193,15 +1574,23 @@ impl Model {
                 for i in 0..9 {
                     qd[i] = q[i] as f64 * sc + mu;
                 }
-                if self.log1p {
-                    mean = mean.exp_m1();
+                if self.target_transform != TargetTransform::None {
+                    mean = self.target_transform.inverse(mean);
                     for v in &mut qd {
-                        *v = v.exp_m1();
+                        *v = self.target_transform.inverse(*v);
                     }
                 }
-                if let Some((rt, t)) = rt {
+                if let Some((tb, t)) = rt {
                     // the mean moves to w mean + (1 - w) tree (or mean + tree for residual); the quantiles move with it
-                    let moved = if rt.residual { mean + t[r] } else { rate_trees::blend_mean(mean, t[r], rt.weight) };
+                    let moved = if tb.residual { mean + t[r] } else { rate_trees::blend_mean(mean, t[r], tb.weight) };
+                    let shift = moved - mean;
+                    mean = moved;
+                    for v in &mut qd {
+                        *v += shift;
+                    }
+                }
+                if let Some((tb, t)) = lt2 {
+                    let moved = if tb.residual { mean + t[r] } else { rate_trees::blend_mean(mean, t[r], tb.weight) };
                     let shift = moved - mean;
                     mean = moved;
                     for v in &mut qd {
@@ -1252,9 +1641,10 @@ impl Model {
         }
         let groups = if self.task == Task::Ranking { Some(self.groups(rows)) } else { None };
         let rate = self.rate_outputs(rows, threads)?;
+        let leaf = self.leaf_outputs(rows, threads)?;
         let pattern = self.pattern_outputs(rows, threads)?;
         let base = self.base_outputs(rows, threads)?;
-        self.answer_base(self.try_logits(rows, threads)?, None, groups, rate, pattern, base)
+        self.answer_full(self.try_logits(rows, threads)?, None, groups, rate, leaf, pattern, base)
     }
 }
 
@@ -1374,6 +1764,20 @@ pub fn p_zero(q: &[f64; 9], lv: &[f64]) -> f64 {
         lv[j] + (0.5 - q[j]) * (lv[j + 1] - lv[j]) / (q[j + 1] - q[j])
     };
     v.max(lo).min(hi)
+}
+
+/// In-place log-softmax in float64 (numerically stable).
+#[inline]
+fn log_softmax_f64(z: &mut [f64]) {
+    let mx = z.iter().copied().fold(f64::NEG_INFINITY, f64::max);
+    let mut s = 0f64;
+    for &v in z.iter() {
+        s += (v - mx).exp();
+    }
+    let ls = s.ln();
+    for v in z.iter_mut() {
+        *v = *v - mx - ls;
+    }
 }
 
 /// softmax(z / T) in float32 steps as NumPy: z/T, minus the max, exp, divided by the sum.

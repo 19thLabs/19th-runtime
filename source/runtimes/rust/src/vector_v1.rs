@@ -112,16 +112,23 @@ pub fn parse_le_bytes(bytes: &[u8], d: usize) -> Result<ParsedVector, VectorErro
     })
 }
 
-fn digit(byte: u8) -> Result<u8, VectorError> {
-    match byte {
-        b'A'..=b'Z' => Ok(byte - b'A'),
-        b'a'..=b'z' => Ok(byte - b'a' + 26),
-        b'0'..=b'9' => Ok(byte - b'0' + 52),
-        b'+' => Ok(62),
-        b'/' => Ok(63),
-        _ => Err(VectorError::Encoding),
+const B64_LUT: [u8; 256] = {
+    let mut t = [0xFFu8; 256];
+    let mut i = 0usize;
+    while i < 26 {
+        t[b'A' as usize + i] = i as u8;
+        t[b'a' as usize + i] = (i + 26) as u8;
+        i += 1;
     }
-}
+    let mut j = 0usize;
+    while j < 10 {
+        t[b'0' as usize + j] = (j + 52) as u8;
+        j += 1;
+    }
+    t[b'+' as usize] = 62;
+    t[b'/' as usize] = 63;
+    t
+};
 
 pub fn parse_base64(encoded: &str, d: usize) -> Result<ParsedVector, VectorError> {
     dimension(d)?;
@@ -142,41 +149,56 @@ pub fn parse_base64(encoded: &str, d: usize) -> Result<ParsedVector, VectorError
     } else {
         0
     };
-    for &byte in &bytes[..bytes.len() - padding] {
-        digit(byte)?;
-    }
-    if (padding == 2 && digit(bytes[bytes.len() - 3])? & 15 != 0)
-        || (padding == 1 && digit(bytes[bytes.len() - 2])? & 3 != 0)
-    {
-        return Err(VectorError::Encoding);
-    }
-    let decoded_len = bytes.len() / 4 * 3 - padding;
-    if decoded_len != d * 4 {
-        return Err(VectorError::Length);
-    }
+    let n = bytes.len();
+    let decoded_len = n / 4 * 3 - padding;
     let mut decoded = Vec::with_capacity(decoded_len);
-    for chunk in bytes.chunks_exact(4) {
-        let a = digit(chunk[0])?;
-        let b = digit(chunk[1])?;
-        let c = if chunk[2] == b'=' {
-            0
-        } else {
-            digit(chunk[2])?
-        };
-        let e = if chunk[3] == b'=' {
-            0
-        } else {
-            digit(chunk[3])?
-        };
-        if decoded.len() < decoded_len {
+    for chunk in bytes[..n - 4].chunks_exact(4) {
+        let a = B64_LUT[chunk[0] as usize];
+        let b = B64_LUT[chunk[1] as usize];
+        let c = B64_LUT[chunk[2] as usize];
+        let e = B64_LUT[chunk[3] as usize];
+        if (a | b | c | e) & 0x80 != 0 {
+            return Err(VectorError::Encoding);
+        }
+        decoded.push((a << 2) | (b >> 4));
+        decoded.push((b << 4) | (c >> 2));
+        decoded.push((c << 6) | e);
+    }
+    let last = &bytes[n - 4..];
+    match padding {
+        2 => {
+            let a = B64_LUT[last[0] as usize];
+            let b = B64_LUT[last[1] as usize];
+            if (a | b) & 0x80 != 0 || (b & 15) != 0 {
+                return Err(VectorError::Encoding);
+            }
             decoded.push((a << 2) | (b >> 4));
         }
-        if decoded.len() < decoded_len {
+        1 => {
+            let a = B64_LUT[last[0] as usize];
+            let b = B64_LUT[last[1] as usize];
+            let c = B64_LUT[last[2] as usize];
+            if (a | b | c) & 0x80 != 0 || (c & 3) != 0 {
+                return Err(VectorError::Encoding);
+            }
+            decoded.push((a << 2) | (b >> 4));
             decoded.push((b << 4) | (c >> 2));
         }
-        if decoded.len() < decoded_len {
+        _ => {
+            let a = B64_LUT[last[0] as usize];
+            let b = B64_LUT[last[1] as usize];
+            let c = B64_LUT[last[2] as usize];
+            let e = B64_LUT[last[3] as usize];
+            if (a | b | c | e) & 0x80 != 0 {
+                return Err(VectorError::Encoding);
+            }
+            decoded.push((a << 2) | (b >> 4));
+            decoded.push((b << 4) | (c >> 2));
             decoded.push((c << 6) | e);
         }
+    }
+    if decoded.len() != d * 4 {
+        return Err(VectorError::Length);
     }
     parse_le_bytes(&decoded, d)
 }

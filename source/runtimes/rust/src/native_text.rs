@@ -82,7 +82,9 @@ fn f32_array(a: &Array, shape: &[usize], what: &str) -> Result<Vec<f32>> {
     req(a.shape == shape, format!("{what}: shape {:?}, expected {shape:?}", a.shape))?;
     let v = match &a.data {
         ArrayData::F32(_) | ArrayData::I8 { .. } => a.to_f32()?,
-        ArrayData::I32(_) => return Err(err(format!("native_text: {what} must be float32 (or int8 in an 8-bit file)"))),
+        ArrayData::I32(_) | ArrayData::U4 { .. } | ArrayData::U8(_) => {
+            return Err(err(format!("native_text: {what} must be float32 (or int8 in an 8-bit file)")));
+        }
     };
     req(v.iter().all(|x| x.is_finite()), format!("{what}: not finite"))?;
     Ok(v)

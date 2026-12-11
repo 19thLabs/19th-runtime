@@ -259,6 +259,16 @@ impl Prep {
         Ok(prep)
     }
 
+    pub fn from_model_with_encoders(
+        m: &Json,
+        arrays: &std::collections::BTreeMap<String, crate::format::Array>,
+        text_encoders: &std::collections::BTreeMap<String, std::sync::Arc<crate::text_enc::TextEncoder>>,
+    ) -> Result<Prep> {
+        let mut prep = Self::from_manifest_core(m)?;
+        prep.vectors = crate::vector_field::from_model_with_encoders(m, arrays, text_encoders)?;
+        Ok(prep)
+    }
+
     fn from_manifest_core(m: &Json) -> Result<Prep> {
         let cols_j = m.get("columns").and_then(|c| c.as_array()).ok_or_else(|| err("manifest lacks columns"))?;
         if cols_j.len() > crate::format::MAX_FEATURES { return Err(err("too many columns")); }
@@ -351,7 +361,7 @@ impl Prep {
             return Err(err("format and derived_features disagree in the manifest"));
         }
         let width = nf + indicators.len();
-        if width > crate::format::MAX_FEATURES { return Err(err("prepared width exceeds 4096")); }
+        if width > crate::format::MAX_FEATURES { return Err(err("prepared width exceeds limit")); }
         Ok(Prep { cols, fe, nf, width, fill, indicators, vectors: vec![] })
     }
 
@@ -456,8 +466,10 @@ impl Prep {
             }
             // tool 0.11.12 / SDK 0.13.1: a hosted-text field whose vector is missing (absent, null or "") on a row
             // that sends its raw text refuses (TEXT_VECTOR_MISSING), before any cell of the row is parsed; a row with
-            // neither reads the field as missing. Tool vector_field.refuse_text_without_vectors.
+            // neither reads the field as missing. SDK 0.16: when an embedded `text_encoder` is attached, raw text is
+            // encoded in-process instead of refusing.
             for (((field, source), split), text) in self.vectors.iter().zip(&plan.vectors).zip(&plan.splits).zip(&plan.texts) {
+                if field.text_encoder.is_some() { continue; }
                 let (Some(t), Some(col)) = (text, field.hosted_text.as_ref()) else { continue };
                 if !crate::vector_field::text_sent(rows.vector_cell(r, *t)) { continue; }
                 let missing = match (source, split) {
@@ -472,8 +484,8 @@ impl Prep {
             }
             // Parse every raw vector before constructing any pair, including missing pairs.
             let mut raw_vectors = Vec::with_capacity(self.vectors.len());
-            for ((field, source), split) in self.vectors.iter().zip(&plan.vectors).zip(&plan.splits) {
-                let raw = if field.text.is_some() {
+            for (((field, source), split), text) in self.vectors.iter().zip(&plan.vectors).zip(&plan.splits).zip(&plan.texts) {
+                let mut raw = if field.text.is_some() {
                     crate::vector_v1::ParsedVector { values: vec![], missing: true } // populated from prepared features below
                 } else if let Some((a, b)) = field.sources {
                     crate::vector_v1::pair_vector(&raw_vectors[a], &raw_vectors[b]).map_err(|e| err(format!("{}: {e}", field.name)))?
@@ -484,10 +496,25 @@ impl Prep {
                     let cell = source.map(|i| rows.vector_cell(r, i)).unwrap_or(crate::vector_field::VectorCell::Absent);
                     crate::vector_field::parse(cell, field.dimension).map_err(|e| err(format!("{}: {}", field.name, e.0)))?
                 };
+                if raw.missing && field.text.is_none() {
+                    if let (Some(enc), Some(t_col)) = (&field.text_encoder, *text) {
+                        if crate::vector_field::text_sent(rows.vector_cell(r, t_col)) {
+                            if let Some(raw_text) = canon(rows.cell(r, t_col)) {
+                                let encoded_input: Cow<'_, str> = match &field.text_prefix {
+                                    Some(pfx) => Cow::Owned(format!("{pfx}{raw_text}")),
+                                    None => raw_text,
+                                };
+                                let values = enc.encode_text(&encoded_input, field.text_max_tokens)
+                                    .map_err(|e| err(format!("{}: {}", field.name, e.0)))?;
+                                raw = crate::vector_v1::ParsedVector { values, missing: false };
+                            }
+                        }
+                    }
+                }
                 raw_vectors.push(raw);
             }
             for ((field, raw), block) in self.vectors.iter().zip(&raw_vectors).zip(&mut s.vectors) {
-                if field.text.is_none() { *block = field.normalize(raw)?; }
+                if field.text.is_none() { field.normalize_into(raw, block)?; }
             }
         }
         if let Some(fe) = &self.fe {

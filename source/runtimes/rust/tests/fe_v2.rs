@@ -20,7 +20,7 @@ fn build_tfpb(manifest: &J, arrays: &BTreeMap<String, Array>) -> Vec<u8> {
         let (dt, bytes): (&str, Vec<u8>) = match &a.data {
             ArrayData::F32(v) => ("f32", v.iter().flat_map(|x| x.to_le_bytes()).collect()),
             ArrayData::I32(v) => ("i32", v.iter().flat_map(|x| x.to_le_bytes()).collect()),
-            ArrayData::I8 { .. } => panic!("unquantized test helper"),
+            ArrayData::I8 { .. } | ArrayData::U4 { .. } | ArrayData::U8(_) => panic!("unquantized test helper"),
         };
         entries.insert(
             name.clone(),
@@ -214,7 +214,7 @@ fn spec_validation_enforces_v1_compat_and_v2_rules() {
         // Bare list defaults to tfp-fe-v1, so v2 ops refused without explicit tfp-fe-v2
         json!([{"name": "h", "op": "signed_log1p", "inputs": ["a"], "params": {"scale": 1.0}}]),
         // Unknown version
-        json!({"version": "tfp-fe-v3", "features": [{"name": "x", "op": "abs", "inputs": ["a"]}]}),
+        json!({"version": "tfp-fe-v4", "features": [{"name": "x", "op": "abs", "inputs": ["a"]}]}),
         // signed_log1p bad scale / inputs
         json!({"version": "tfp-fe-v2", "features": [{"name": "h", "op": "signed_log1p", "inputs": ["a"], "params": {"scale": 0.0}}]}),
         json!({"version": "tfp-fe-v2", "features": [{"name": "h", "op": "signed_log1p", "inputs": ["a"], "params": {"scale": -2.0}}]}),

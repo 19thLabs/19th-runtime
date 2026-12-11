@@ -130,7 +130,9 @@ impl Mat {
                 req(v.iter().all(|x| x.is_finite()), format!("{name}: non-finite values"))?;
                 Ok(Mat::F32 { rows, cols, w: v })
             }
-            (ArrayData::I32(_), _) => Err(err(format!("plr_dcn: {name} must be float32 or int8"))),
+            (ArrayData::I32(_) | ArrayData::U4 { .. } | ArrayData::U8(_), _) => {
+                Err(err(format!("plr_dcn: {name} must be float32 or int8")))
+            }
         }
     }
 

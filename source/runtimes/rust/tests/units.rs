@@ -211,7 +211,7 @@ fn derived_features() {
         assert_eq!(parse_spec(&c[0]).is_ok(), want, "spec validity {}", c[0]);
     }
     assert!(parse_spec(&serde_json::json!({
-        "version": "tfp-fe-v3",
+        "version": "tfp-fe-v4",
         "features": [{"name": "x", "op": "abs", "inputs": ["a"]}]
     })).is_err());
 }

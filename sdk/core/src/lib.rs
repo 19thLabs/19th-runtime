@@ -27,9 +27,11 @@ struct VectorInput {
     dimension: usize,
     /// The split numeric columns the field was built from (manifest `columns`), or empty.
     split: Vec<String>,
-    /// A hosted-text field's raw text column (`<col>` of `<col>__emb` whose `encoder` carries the six-key descriptor,
-    /// tfp_rt::vector_field::hosted_text_column, or declared by the serving contract's `text_encoding`).
+    /// A hosted-text or embedded-text field's raw text column (`<col>` of `<col>__emb` whose `encoder` carries the
+    /// six-key descriptor, `embedded_encoder` / `text_column`, or declared by the serving contract's `text_encoding`).
     text: Option<String>,
+    /// True when the `.tfpb` bundle embeds a native text encoder for this field (SDK 0.16+).
+    has_embedded_encoder: bool,
 }
 use columns::Named;
 /// JSON request rows (objects; checked by the caller).
@@ -79,7 +81,7 @@ pub struct Session {
     /// This handle's answer option bits (0: the default answers); a fork starts with its source's.
     answer_options: u32,
 }
-const DATETIME_V1_APIS: [&str; 8] = [
+const DATETIME_V1_APIS: [&str; 10] = [
     serving::API_V2,
     serving::API_V3,
     serving::API_V4,
@@ -88,6 +90,8 @@ const DATETIME_V1_APIS: [&str; 8] = [
     serving::API_V12,
     serving::API_V13,
     serving::API_V14,
+    serving::API_V15,
+    serving::API_V16,
 ];
 impl Session {
     /// Open a standalone `.tfpb` model without an external integrity receipt.
@@ -133,6 +137,8 @@ impl Session {
                             | "tfp-runtime-0.12"
                             | "tfp-runtime-0.13"
                             | "tfp-runtime-0.14"
+                            | "tfp-runtime-0.15"
+                            | "tfp-runtime-0.16"
                     )
                 )
             {
@@ -190,6 +196,23 @@ impl Session {
                 }
             }
         }
+        // SDK 0.16+: raw text columns bound to embedded text encoders must be read from incoming rows
+        // even when the precomputed `<col>__emb` vector column is omitted (deduplicating against `native_text`).
+        if let Some(fields) = model.manifest()["vector_fields"].as_array() {
+            for f in fields.iter().filter(|f| {
+                f["kind"] == "vector"
+                    && f.get("embedded_encoder").and_then(|v| v.as_str()).is_some()
+            }) {
+                let text_col = f.get("text_column").and_then(|v| v.as_str()).or_else(|| {
+                    f["name"].as_str().and_then(|n| n.strip_suffix("__emb"))
+                });
+                if let Some(col) = text_col {
+                    if !col.is_empty() && !header.iter().any(|h| h == col) {
+                        header.push(col.to_owned());
+                    }
+                }
+            }
+        }
         let header_unique = header
             .iter()
             .collect::<std::collections::HashSet<_>>()
@@ -208,12 +231,37 @@ impl Session {
                 let name = f["name"].as_str()?.to_owned();
                 let dimension = f["dimension"].as_u64()? as usize;
                 let split = f["columns"].as_array().map_or(Vec::new(), |c| c.iter().filter_map(|c| c.as_str().map(str::to_owned)).collect());
+                let has_embedded_encoder = f
+                    .get("embedded_encoder")
+                    .and_then(|v| v.as_str())
+                    .is_some();
                 // tool tfp/text_embed.py: a hosted-text field is `<text column>__emb` with the six-key `encoder`; or
-                // one the serving contract lists as a hosted text input (its `text_encoding`, any encoder form)
-                let text = tfp_rt::vector_field::hosted_text_column(&name, f.get("encoder")).or_else(|| {
-                    contract.as_ref()?.hosted_text.iter().find(|(field, _)| *field == name).map(|(_, text)| text.clone())
-                });
-                Some(VectorInput { name, dimension, split, text })
+                // one the serving contract lists as a hosted text input (its `text_encoding`, any encoder form);
+                // SDK 0.16+: or an embedded-text field bound to `text_column` / `<col>__emb`.
+                let text = f
+                    .get("text_column")
+                    .and_then(|v| v.as_str())
+                    .filter(|s| !s.is_empty())
+                    .map(str::to_owned)
+                    .or_else(|| tfp_rt::vector_field::hosted_text_column(&name, f.get("encoder")))
+                    .or_else(|| {
+                        contract
+                            .as_ref()?
+                            .hosted_text
+                            .iter()
+                            .find(|(field, _)| *field == name)
+                            .map(|(_, text)| text.clone())
+                    })
+                    .or_else(|| {
+                        if has_embedded_encoder {
+                            name.strip_suffix("__emb")
+                                .filter(|s| !s.is_empty())
+                                .map(str::to_owned)
+                        } else {
+                            None
+                        }
+                    });
+                Some(VectorInput { name, dimension, split, text, has_embedded_encoder })
             }).collect()
         });
         let plan = model.plan(&header);
@@ -294,12 +342,20 @@ impl Session {
     pub fn info(&self) -> J {
         let m = self.model.manifest();
         let (file_bytes, weight_bytes, mode, networks) = self.model.summary();
-        let mut info = json!({"sdk_version":env!("CARGO_PKG_VERSION"),"column_packet_versions":[1,2],"runtime_version":"0.10.0","runtime_api":self.runtime_api(),"supported_runtime_apis":serving::RUNTIME_APIS,"task":format!("{:?}",self.model.task()).to_lowercase(),"columns":self.header.as_ref(),"classes":m.get("classes"),"labels":m.get("labels"),"model_bytes":file_bytes,"weight_bytes":weight_bytes,"mode":mode,"networks":networks,"manifest_format":m["format"],"output_width":self.model.n_out(),"limits":{"request_bytes":MAX_REQUEST_BYTES,"rows":MAX_ROWS,"cells":MAX_CELLS,"kernel_block_rows":BLOCK},"quantiles_available":matches!(self.model.task(),Task::Regression|Task::Count)&&m["quantiles_trained"].as_bool().unwrap_or(true)});
+        let mut info = json!({"sdk_version":env!("CARGO_PKG_VERSION"),"column_packet_versions":[1,2],"runtime_version":"0.10.0","runtime_api":self.runtime_api(),"supported_runtime_apis":serving::RUNTIME_APIS,"task":format!("{:?}",self.model.task()).to_lowercase(),"columns":self.header.as_ref(),"classes":m.get("classes"),"labels":m.get("labels"),"model_bytes":file_bytes,"weight_bytes":weight_bytes,"mode":mode,"networks":networks,"manifest_format":m["format"],"output_width":self.model.n_out(),"limits":{"request_bytes":MAX_REQUEST_BYTES,"rows":MAX_ROWS,"cells":MAX_CELLS,"kernel_block_rows":BLOCK,"explain_rows":explain::MAX_EXPLAIN_ROWS},"quantiles_available":matches!(self.model.task(),Task::Regression|Task::Count)&&m["quantiles_trained"].as_bool().unwrap_or(true)});
         info["self_contained"] = json!(self.contract.is_some());
         // Request text versions `predict_request` reads for this model; empty when it never answers for it.
         info["request_versions"] = if self.request_ok { json!([1]) } else { json!([]) };
         info["serving_contract"] = self.contract.as_ref().map_or(J::Null, |c| c.json.clone());
-        if let Some(fields) = m.get("vector_fields") { info["vector_fields"] = fields.clone(); }
+        if let Some(fields) = m.get("vector_fields") {
+            info["vector_fields"] = fields.clone();
+            if let Some(arr) = fields.as_array() {
+                let raw: Vec<J> = arr.iter().filter(|f| f["kind"] == "vector").cloned().collect();
+                let pairs: Vec<J> = arr.iter().filter(|f| f["kind"] != "vector").cloned().collect();
+                info["raw_vector_fields"] = json!(raw);
+                info["derived_vector_pairs"] = json!(pairs);
+            }
+        }
         if let Some(c) = &self.contract {
             if !c.labels.is_empty() {
                 info["classes"] = json!(c.labels);
@@ -417,6 +473,9 @@ impl Session {
                     "{}: the embedding was sent as its split columns; send it as one cell named {} (this runtime does not assemble split columns)",
                     field.name, field.name
                 )));
+            }
+            if field.has_embedded_encoder {
+                continue;
             }
             let Some(text) = field.text.as_ref() else { continue };
             let Some(t) = request.column(text) else { continue };

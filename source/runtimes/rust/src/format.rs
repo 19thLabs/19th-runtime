@@ -12,7 +12,9 @@ pub const MAX_HEADER_BYTES: usize = 64 * 1024 * 1024;
 /// Prediction output bound, independent of model admission.
 pub const MAX_OUTPUT_ELEMENTS: usize = 16 * 1024 * 1024;
 pub const MAX_DIM: usize = 65536;
-pub const MAX_FEATURES: usize = 4096;
+pub const MAX_FEATURES: usize = 16384;
+/// Maximum array inventory entries per `.tfpb` file (aligned with multi-network ensembles + embedded text encoders).
+pub const MAX_ARRAYS: usize = 4096;
 /// tfp-model-v3.1 sums the first dimension of `knot_list` and of each network's `spline`, `table` and `fold` over the
 /// inputs, so a wide table can pass MAX_DIM there; those row counts are capped at 16 Mi (hosted verifier's array element cap).
 pub const MAX_FOLDED_ROWS: usize = 16 * 1024 * 1024;
@@ -47,6 +49,11 @@ pub enum ArrayData {
     /// Symmetric int8 with one float32 scale per row of the last axis: a matrix [out, in] has one per output row; a
     /// v5 Kronecker factor stack [r, m, m] has one per factor row ([r, m]).
     I8 { q: Vec<i8>, scale: Vec<f32> },
+    /// Nibble-packed symmetric 4-bit group quantization (SDK 0.16 embedded text encoders): high nibble = even col,
+    /// low nibble = odd col; value = (nibble - 8) * scale[row * (cols / group_size) + g].
+    U4 { packed: Vec<u8>, scale: Vec<f32>, group_size: usize },
+    /// Raw byte blob (e.g., embedded tokenizer table inside `.tfpb`, verified by CRC32).
+    U8(Vec<u8>),
 }
 
 #[derive(Clone, Debug)]
@@ -83,6 +90,31 @@ impl Array {
                 }
                 Ok(out)
             }
+            ArrayData::U4 { packed, scale, group_size } => {
+                if self.shape.len() != 2 || self.shape[1] % 2 != 0 || *group_size == 0 || self.shape[1] % group_size != 0 {
+                    return Err(err("u4 data/scale shape mismatch"));
+                }
+                let (rows, cols) = (self.shape[0], self.shape[1]);
+                let half = cols / 2;
+                let ng = cols / group_size;
+                let mut out = Vec::new();
+                out.try_reserve_exact(rows * cols).map_err(|e| err(format!("weight allocation failed: {e}")))?;
+                for r in 0..rows {
+                    let prow = &packed[r * half..(r + 1) * half];
+                    let srow = &scale[r * ng..(r + 1) * ng];
+                    for g in 0..ng {
+                        let sc = srow[g];
+                        let b0 = (g * group_size) / 2;
+                        for j in 0..(group_size / 2) {
+                            let byte = prow[b0 + j];
+                            out.push(((byte >> 4) as i32 - 8) as f32 * sc);
+                            out.push(((byte & 0x0F) as i32 - 8) as f32 * sc);
+                        }
+                    }
+                }
+                Ok(out)
+            }
+            ArrayData::U8(_) => Err(err("cannot convert raw u8 blob array to f32")),
         }
     }
     /// As to_f32, borrowing a float32 array instead of copying it.
@@ -96,7 +128,9 @@ impl Array {
         match &self.data {
             ArrayData::I32(v) => try_collect(v.len(), v.iter().map(|&x| x as i64)),
             ArrayData::F32(_) => Err(err("expected i32 integer array, got float32")),
-            ArrayData::I8 { .. } => Err(err("expected an integer array, got int8 weights")),
+            ArrayData::I8 { .. } | ArrayData::U4 { .. } | ArrayData::U8(_) => {
+                Err(err("expected an integer array, got quantized/blob array"))
+            }
         }
     }
 }
@@ -229,42 +263,81 @@ pub fn parse(bytes: &[u8], verify_crc: bool) -> Result<TfpbFile> {
     }
     let mut arrays = BTreeMap::new();
     let entries = header.get("arrays").and_then(|a| a.as_object()).ok_or_else(|| err("header lacks arrays"))?;
-    if entries.len() > 1024 { return Err(err("too many model arrays")); }
+    if entries.len() > MAX_ARRAYS { return Err(err("too many model arrays")); }
     // Validate all file-proven byte ranges and representable expanded sizes before copying.
     let folded = header.get("manifest").and_then(|m| m.get("format")).and_then(|v| v.as_str()) == Some(crate::FORMAT_FOLDED);
-    let row_cap = |name: &str| if folded && folded_rows(name) { MAX_FOLDED_ROWS } else { MAX_DIM };
+    let row_cap = |name: &str, dt: &str| {
+        if dt == "u8" || (folded && folded_rows(name)) { MAX_FOLDED_ROWS } else { MAX_DIM }
+    };
     let mut expanded = 0usize;
     let mut ranges = Vec::new();
     for (name, e) in entries {
-        let shape = shape_of(e, row_cap(name))?;
+        let dt = e.get("dtype").and_then(|v| v.as_str()).unwrap_or("");
+        let shape = shape_of(e, row_cap(name, dt))?;
         let n = elements(&shape)?;
-        let item = match e.get("dtype").and_then(|v| v.as_str()) {
-            Some("i8") => 1, Some("f32" | "i32") => 4, _ => return Err(err("unsupported array dtype")),
-        };
-        slice(data, e, item, n)?;
-        expanded = expanded.checked_add(n.checked_mul(4).ok_or_else(|| err("allocation overflow"))?)
-            .ok_or_else(|| err("expanded array allocation overflow"))?;
-        let off = usize_field(e, "offset")?; let nb = usize_field(e, "nbytes")?;
-        if nb > 0 { ranges.push((off, off + nb)); }
-        if item == 1 {
-            let se = e.get("scale").ok_or_else(|| err("int8 array without scale"))?;
-            let rows = int8_scale_shape(name, &shape)?.iter().product::<usize>();
-            if shape_of(se, MAX_DIM)? != int8_scale_shape(name, &shape)? || se["dtype"] != "f32" {
-                return Err(err("int8 arrays must be nonempty matrices with one f32 scale per row"));
+        match dt {
+            "f32" | "i32" => {
+                slice(data, e, 4, n)?;
+                expanded = expanded.checked_add(n.checked_mul(4).ok_or_else(|| err("allocation overflow"))?)
+                    .ok_or_else(|| err("expanded array allocation overflow"))?;
+                let off = usize_field(e, "offset")?; let nb = usize_field(e, "nbytes")?;
+                if nb > 0 { ranges.push((off, off + nb)); }
             }
-            slice(data, se, 4, rows)?;
-            expanded = expanded.checked_add(rows.checked_mul(4).ok_or_else(|| err("scale allocation overflow"))?)
-                .ok_or_else(|| err("expanded array allocation overflow"))?;
-            let off = usize_field(se, "offset")?; let nb = usize_field(se, "nbytes")?;
-            ranges.push((off, off + nb));
+            "u8" => {
+                if shape.len() != 1 { return Err(err("u8 blob arrays must be 1D")); }
+                slice(data, e, 1, n)?;
+                expanded = expanded.checked_add(n).ok_or_else(|| err("expanded array allocation overflow"))?;
+                let off = usize_field(e, "offset")?; let nb = usize_field(e, "nbytes")?;
+                if nb > 0 { ranges.push((off, off + nb)); }
+            }
+            "i8" => {
+                slice(data, e, 1, n)?;
+                expanded = expanded.checked_add(n.checked_mul(4).ok_or_else(|| err("allocation overflow"))?)
+                    .ok_or_else(|| err("expanded array allocation overflow"))?;
+                let off = usize_field(e, "offset")?; let nb = usize_field(e, "nbytes")?;
+                if nb > 0 { ranges.push((off, off + nb)); }
+                let se = e.get("scale").ok_or_else(|| err("int8 array without scale"))?;
+                let rows = int8_scale_shape(name, &shape)?.iter().product::<usize>();
+                if shape_of(se, MAX_DIM)? != int8_scale_shape(name, &shape)? || se["dtype"] != "f32" {
+                    return Err(err("int8 arrays must be nonempty matrices with one f32 scale per row"));
+                }
+                slice(data, se, 4, rows)?;
+                expanded = expanded.checked_add(rows.checked_mul(4).ok_or_else(|| err("scale allocation overflow"))?)
+                    .ok_or_else(|| err("expanded array allocation overflow"))?;
+                let off = usize_field(se, "offset")?; let nb = usize_field(se, "nbytes")?;
+                ranges.push((off, off + nb));
+            }
+            "u4" => {
+                let gs = usize_field(e, "group_size")?;
+                if shape.len() != 2 || shape[0] == 0 || shape[1] == 0 || shape[1] % 2 != 0 || gs == 0 || gs % 2 != 0 || shape[1] % gs != 0 {
+                    return Err(err("u4 arrays must be nonempty 2D matrices with even cols divisible by even group_size"));
+                }
+                let packed_n = shape[0].checked_mul(shape[1] / 2).ok_or_else(|| err("u4 size overflow"))?;
+                slice(data, e, 1, packed_n)?;
+                expanded = expanded.checked_add(packed_n).ok_or_else(|| err("expanded array allocation overflow"))?;
+                let off = usize_field(e, "offset")?; let nb = usize_field(e, "nbytes")?;
+                if nb > 0 { ranges.push((off, off + nb)); }
+                let se = e.get("scale").ok_or_else(|| err("u4 array without scale"))?;
+                let want_ss = vec![shape[0], shape[1] / gs];
+                let sn = want_ss[0].checked_mul(want_ss[1]).ok_or_else(|| err("u4 scale overflow"))?;
+                if shape_of(se, MAX_DIM)? != want_ss || se["dtype"] != "f32" {
+                    return Err(err("u4 scale must be f32 with shape [rows, cols / group_size]"));
+                }
+                slice(data, se, 4, sn)?;
+                expanded = expanded.checked_add(sn.checked_mul(4).ok_or_else(|| err("scale allocation overflow"))?)
+                    .ok_or_else(|| err("expanded array allocation overflow"))?;
+                let off = usize_field(se, "offset")?; let nb = usize_field(se, "nbytes")?;
+                ranges.push((off, off + nb));
+            }
+            _ => return Err(err("unsupported array dtype")),
         }
     }
     ranges.sort_unstable();
     if ranges.windows(2).any(|w| w[1].0 < w[0].1) { return Err(err("overlapping model array ranges")); }
     for (name, e) in entries {
-        let shape = shape_of(e, row_cap(name))?;
-        let n = elements(&shape)?;
         let dt = e.get("dtype").and_then(|v| v.as_str()).unwrap_or("");
+        let shape = shape_of(e, row_cap(name, dt))?;
+        let n = elements(&shape)?;
         let data = match dt {
             "f32" => ArrayData::F32(
                 try_collect(n, slice(data, e, 4, n)?.chunks_exact(4).map(|c| f32::from_le_bytes([c[0], c[1], c[2], c[3]])))?,
@@ -272,6 +345,7 @@ pub fn parse(bytes: &[u8], verify_crc: bool) -> Result<TfpbFile> {
             "i32" => ArrayData::I32(
                 try_collect(n, slice(data, e, 4, n)?.chunks_exact(4).map(|c| i32::from_le_bytes([c[0], c[1], c[2], c[3]])))?,
             ),
+            "u8" => ArrayData::U8(try_collect(n, slice(data, e, 1, n)?.iter().copied())?),
             "i8" => {
                 let q: Vec<i8> = try_collect(n, slice(data, e, 1, n)?.iter().map(|&b| b as i8))?;
                 let se = e.get("scale").ok_or_else(|| err(format!("{name}: int8 array without scale")))?;
@@ -286,6 +360,19 @@ pub fn parse(bytes: &[u8], verify_crc: bool) -> Result<TfpbFile> {
                     return Err(err(format!("{name}: scales must be finite and nonnegative")));
                 }
                 ArrayData::I8 { q, scale }
+            }
+            "u4" => {
+                let gs = usize_field(e, "group_size")?;
+                let packed_n = shape[0] * (shape[1] / 2);
+                let packed: Vec<u8> = try_collect(packed_n, slice(data, e, 1, packed_n)?.iter().copied())?;
+                let se = e.get("scale").ok_or_else(|| err(format!("{name}: u4 array without scale")))?;
+                let sn = shape[0] * (shape[1] / gs);
+                let scale: Vec<f32> =
+                    try_collect(sn, slice(data, se, 4, sn)?.chunks_exact(4).map(|c| f32::from_le_bytes([c[0], c[1], c[2], c[3]])))?;
+                if scale.iter().any(|v| !v.is_finite() || *v < 0.0) {
+                    return Err(err(format!("{name}: u4 scales must be finite and nonnegative")));
+                }
+                ArrayData::U4 { packed, scale, group_size: gs }
             }
             other => return Err(err(format!("{name}: unsupported dtype {other:?}"))),
         };
@@ -327,7 +414,7 @@ pub fn parse_json(bytes: &[u8]) -> Result<TfpbFile> {
     let mut header: Json = serde_json::from_slice(bytes).map_err(|e| err(format!("bad model JSON: {e}")))?;
     if header["format"] != "tfp-json-v1" { return Err(err("unsupported JSON model format")); }
     let entries = header.get("arrays").and_then(Json::as_object).ok_or_else(|| err("JSON model lacks arrays"))?;
-    if entries.len() > 1024 { return Err(err("too many model arrays")); }
+    if entries.len() > MAX_ARRAYS { return Err(err("too many model arrays")); }
     let mut arrays = BTreeMap::new();
     for (name, entry) in entries {
         let folded = header["manifest"]["format"].as_str() == Some(crate::FORMAT_FOLDED);

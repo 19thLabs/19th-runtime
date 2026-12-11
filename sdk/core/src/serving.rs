@@ -45,29 +45,116 @@ pub const API_V13: &str = "tfp-runtime-0.13";
 /// `tfp-native-text-v1` with `tfp-text-v1` / `tfp-text-v2` CJK), `PLR-DCNv2` side-committee (`plr_dcn`,
 /// `tfp-plr-dcn/1`), and `leaf_trees` `blend.rule = "residual"`.
 pub const API_V14: &str = "tfp-runtime-0.14";
-/// The optional file sections' manifest keys (tfp-runtime-0.11 through 0.14).
+/// tfp-serving/4 under tfp-runtime-0.15: every 0.14 file plus wide leaf-wise trees (`leaf_trees`,
+/// `tfp-leaf-trees/2`: 2 x u32 per node lifting MAX_INPUTS from 1,024 to 65,536 and MAX_THRESHOLDS from 256 to
+/// 65,536). Valid strictly under 0.15+ so older readers refuse `tfp-leaf-trees/2` files cleanly.
+pub const API_V15: &str = "tfp-runtime-0.15";
+/// tfp-serving/4 under tfp-runtime-0.16: every 0.15 file plus optional embedded zero-dependency pure-Rust
+/// neural text encoders (`text_encoders` + `text_enc.*` W4/W8/TBPE1 arrays + `embedded_text` input policies),
+/// so models with free-text inputs are 100% self-contained and offline-downloadable.
+pub const API_V16: &str = "tfp-runtime-0.16";
+/// The optional file sections' manifest keys (tfp-runtime-0.11 through 0.16).
 const SECTION_KEYS: [&str; 3] = ["rate_trees", "leaf_trees", "rate_patterns"];
-/// The linear base's manifest key and its one array (tfp-runtime-0.12 through 0.14).
+/// The linear base's manifest key and its one array (tfp-runtime-0.12 through 0.16).
 const LINEAR_BASE_KEY: &str = "linear_base";
-/// The derived-features manifest key (tfp-runtime-0.13 and 0.14 under serving/4).
+/// The derived-features manifest key (tfp-runtime-0.13 through 0.16 under serving/4).
 const DERIVED_FEATURES_KEY: &str = "derived_features";
 /// Why a serving/4 file with derived_features is refused under any older API.
 const DERIVED_FEATURES_NEEDS: &str = "derived_features needs tfp-runtime-0.13";
-/// The native text section's manifest key (tfp-runtime-0.14 only).
+/// The native text section's manifest key (tfp-runtime-0.14+).
 const NATIVE_TEXT_KEY: &str = "native_text";
 /// Why a file with native_text (or its `ntr<i>.*` arrays) is refused under any older API.
 const NATIVE_TEXT_NEEDS: &str = "the native-text section needs tfp-runtime-0.14";
 /// Why a native text reader with a projection block is refused: only score-only readers are served.
 const NATIVE_BLOCK_REFUSED: &str = "the native-text block is not served";
-/// The PLR-DCNv2 side-committee manifest key (tfp-runtime-0.14 only).
+/// The PLR-DCNv2 side-committee manifest key (tfp-runtime-0.14+).
 const PLR_DCN_KEY: &str = "plr_dcn";
 /// Why a file with plr_dcn (or its `dcn.*`/`dcn<i>.*` arrays) is refused under any older API.
 const PLR_DCN_NEEDS: &str = "the plr_dcn section needs tfp-runtime-0.14";
 /// Why a leaf_trees section with `blend.rule == "residual"` is refused under older APIs.
 const LEAF_RESIDUAL_NEEDS: &str = "leaf_trees residual blend needs tfp-runtime-0.14";
+/// Why a leaf_trees section with `spec == "tfp-leaf-trees/2"` is refused under older APIs.
+const LEAF_V2_NEEDS: &str = "tfp-leaf-trees/2 needs tfp-runtime-0.15";
+/// Optional per-class logit affine calibration + probability floor manifest key (tfp-runtime-0.15+).
+const CLASS_CAL_KEY: &str = "class_cal";
+/// The embedded text-encoders manifest key (tfp-runtime-0.16 only under serving/4).
+const TEXT_ENCODERS_KEY: &str = "text_encoders";
+/// Why a serving/4 file with text_encoders is refused under any older API.
+const TEXT_ENCODERS_NEEDS: &str = "text_encoders needs tfp-runtime-0.16";
+
+/// Returns an error message if `m` uses any `tfp-runtime-0.15`-only primitive:
+/// - `tfp-leaf-trees/2` (65,536 inputs & thresholds)
+/// - `R1`: `tfp-fe-v3` (`lookup_te`, `split_prefix_lookup`, `yeo_johnson`)
+/// - `R2`: coexistent `rate_trees` + `leaf_trees`
+/// - `R3`: `class_cal` (per-class logit affine calibration + prob_floor)
+/// - `R4`: `networks.nets[i].ensemble_k > 1` (TabM-style BatchEnsemble rank-1 adapters)
+/// - `R5`: `student.spline_tail == "linear"` or `target_transform` in `("signed_log1p", "yeo_johnson")`
+/// - `R6`: `tfp-linear-base/2` (`MAX_COLUMNS = 4,096`)
+fn rt015_only_reason(m: &J) -> Option<&'static str> {
+    if m.get("leaf_trees")
+        .and_then(|lt| lt.get("spec"))
+        .and_then(J::as_str)
+        == Some(tfp_rt::leaf_trees::SPEC_V2)
+    {
+        return Some(LEAF_V2_NEEDS);
+    }
+    if m.get("rate_trees").is_some() && m.get("leaf_trees").is_some() {
+        return Some("coexistent rate_trees and leaf_trees need tfp-runtime-0.15");
+    }
+    if m.get(CLASS_CAL_KEY).map_or(false, |v| !v.is_null()) {
+        return Some("class_cal needs tfp-runtime-0.15");
+    }
+    if m.get(LINEAR_BASE_KEY)
+        .and_then(|lb| lb.get("spec"))
+        .and_then(J::as_str)
+        == Some(tfp_rt::linear_base::SPEC_V2)
+    {
+        return Some("tfp-linear-base/2 needs tfp-runtime-0.15");
+    }
+    if m.get(DERIVED_FEATURES_KEY)
+        .and_then(|df| df.get("version"))
+        .and_then(J::as_str)
+        == Some(tfp_rt::fe::FE_VERSION_V3)
+    {
+        return Some("tfp-fe-v3 needs tfp-runtime-0.15");
+    }
+    if m.get("student")
+        .and_then(|s| s.get("spline_tail"))
+        .and_then(J::as_str)
+        == Some("linear")
+        || matches!(
+            m.get("target_transform").and_then(J::as_str),
+            Some("signed_log1p" | "yeo_johnson")
+        )
+        || m.get("target_transform_scale").map_or(false, |v| !v.is_null())
+        || m.get("target_transform_lambda").map_or(false, |v| !v.is_null())
+    {
+        return Some("spline_tail/extended target_transform needs tfp-runtime-0.15");
+    }
+    if m.get("networks")
+        .and_then(|n| n.get("nets"))
+        .and_then(J::as_array)
+        .map_or(false, |nets| {
+            nets.iter().any(|net| net.get("ensemble_k").and_then(J::as_u64).unwrap_or(1) > 1)
+        })
+    {
+        return Some("batch ensemble networks need tfp-runtime-0.15");
+    }
+    if m.get("networks")
+        .and_then(|n| n.get("shared_stem"))
+        .and_then(J::as_bool)
+        == Some(true)
+    {
+        return Some("shared_stem needs tfp-runtime-0.15");
+    }
+    if m.get("decision_threshold").map_or(false, |v| !v.is_null()) {
+        return Some("decision_threshold needs tfp-runtime-0.15");
+    }
+    None
+}
 const FORMAT_V5: &str = "tfp-model-v5";
 /// Every runtime API this SDK reads (bundle receipts and info.supported_runtime_apis).
-pub const RUNTIME_APIS: [&str; 10] = [
+pub const RUNTIME_APIS: [&str; 12] = [
     "tfp-runtime-0.4",
     API,
     API_V2,
@@ -78,6 +165,8 @@ pub const RUNTIME_APIS: [&str; 10] = [
     API_V12,
     API_V13,
     API_V14,
+    API_V15,
+    API_V16,
 ];
 const SAFE_INTEGER: u64 = 9_007_199_254_740_991;
 /// tfp-datetime/1 date parts: these, optionally followed by hour.
@@ -168,13 +257,28 @@ fn error_policy(v: &J) -> Result<bool> {
 fn fitted(m: &J) -> Result<()> {
     for (key, allowed) in [
         ("point", &["mean", "median"][..]),
-        ("target_transform", &["none", "log1p"][..]),
+        ("target_transform", &["none", "log1p", "signed_log1p", "yeo_johnson"][..]),
         ("precision", &["8-bit"][..]),
     ] {
         if let Some(v) = m.get(key) {
             if !v.as_str().map_or(false, |s| allowed.contains(&s)) {
                 return Err(err(format!("invalid fitted {key}")));
             }
+        }
+    }
+    if let Some(v) = m.get("target_transform_scale").filter(|v| !v.is_null()) {
+        if !v.as_f64().map_or(false, |x| x.is_finite() && x > 0.0) {
+            return Err(err("invalid fitted target_transform_scale"));
+        }
+    }
+    if let Some(v) = m.get("target_transform_lambda").filter(|v| !v.is_null()) {
+        if !v.as_f64().map_or(false, |x| x.is_finite()) {
+            return Err(err("invalid fitted target_transform_lambda"));
+        }
+    }
+    if let Some(v) = m["student"].get("spline_tail").filter(|v| !v.is_null()) {
+        if !matches!(v.as_str(), Some("clamp" | "linear")) {
+            return Err(err("invalid fitted network spline_tail"));
         }
     }
     if m.get("quantiles_trained")
@@ -557,9 +661,10 @@ impl Contract {
         object(s, &allowed)?;
         // serving/4 is read under 0.9 (tool 0.8.0), 0.10 (tool 0.10.0: also wide projections, raw_field_inputs),
         // 0.11 (tool 0.11.7: also the optional file sections), 0.12 (tool 0.11.9: also the linear base),
-        // 0.13 (also derived_features: tfp-fe-v1 / tfp-fe-v2), or 0.14 (native_text, plr_dcn, leaf_trees residual).
+        // 0.13 (also derived_features: tfp-fe-v1 / tfp-fe-v2), 0.14 (native_text, plr_dcn, leaf_trees residual),
+        // 0.15 (tfp-leaf-trees/2, R1-R6, shared_stem, decision_threshold), or 0.16 (embedded text encoders).
         let (schema, apis): (&str, &[&'static str]) = if v4 {
-            (SCHEMA_V4, &[API_V4, API_V10, API_V11, API_V12, API_V13, API_V14])
+            (SCHEMA_V4, &[API_V4, API_V10, API_V11, API_V12, API_V13, API_V14, API_V15, API_V16])
         } else if v3 {
             (SCHEMA_V3, &[API_V3])
         } else {
@@ -572,10 +677,18 @@ impl Contract {
         let Some(api) = api.filter(|_| s["schema"] == schema && s["task"] == m["task"]) else {
             return Err(err("unsupported or contradictory serving contract"));
         };
-        if m.get(NATIVE_TEXT_KEY).is_some() && api != API_V14 {
+        if m.get(TEXT_ENCODERS_KEY).is_some() && api != API_V16 {
+            return Err(err(TEXT_ENCODERS_NEEDS));
+        }
+        if let Some(reason) = rt015_only_reason(m) {
+            if !matches!(api, API_V15 | API_V16) {
+                return Err(err(reason));
+            }
+        }
+        if m.get(NATIVE_TEXT_KEY).is_some() && !matches!(api, API_V14 | API_V15 | API_V16) {
             return Err(err(NATIVE_TEXT_NEEDS));
         }
-        if m.get(PLR_DCN_KEY).is_some() && api != API_V14 {
+        if m.get(PLR_DCN_KEY).is_some() && !matches!(api, API_V14 | API_V15 | API_V16) {
             return Err(err(PLR_DCN_NEEDS));
         }
         if m.get("leaf_trees")
@@ -583,19 +696,19 @@ impl Contract {
             .and_then(|b| b.get("rule"))
             .and_then(J::as_str)
             == Some("residual")
-            && api != API_V14
+            && !matches!(api, API_V14 | API_V15 | API_V16)
         {
             return Err(err(LEAF_RESIDUAL_NEEDS));
         }
-        if m.get(LINEAR_BASE_KEY).is_some() && !matches!(api, API_V12 | API_V13 | API_V14) {
+        if m.get(LINEAR_BASE_KEY).is_some() && !matches!(api, API_V12 | API_V13 | API_V14 | API_V15 | API_V16) {
             return Err(err(LINEAR_BASE_NEEDS));
         }
         if SECTION_KEYS.iter().any(|k| m.get(*k).is_some())
-            && !matches!(api, API_V11 | API_V12 | API_V13 | API_V14)
+            && !matches!(api, API_V11 | API_V12 | API_V13 | API_V14 | API_V15 | API_V16)
         {
             return Err(err("the rate-trees, leaf-trees and pattern sections need tfp-runtime-0.11"));
         }
-        if m.get(DERIVED_FEATURES_KEY).is_some() && !matches!(api, API_V13 | API_V14) {
+        if m.get(DERIVED_FEATURES_KEY).is_some() && !matches!(api, API_V13 | API_V14 | API_V15 | API_V16) {
             return Err(err(DERIVED_FEATURES_NEEDS));
         }
         let new_task = matches!(task, "ordinal" | "count" | "multilabel" | "ranking");
@@ -626,12 +739,12 @@ impl Contract {
             }
         }
         native_readers(m)?;
-        let raw = if vectors {
+        let (raw, raw_derived_text_like) = if vectors {
             raw_field_inputs(m)?
         } else if let Some(fe) = &derived_spec {
             raw_derived_inputs(fitted, fe)?
         } else {
-            fitted.clone()
+            (fitted.clone(), BTreeSet::new())
         };
         // SDK 0.14.0 native text (tfp-runtime-0.14): the request sends the readers' text columns, never their outputs.
         // For "both" files (in_file reader + hosted embedding `<c>__emb` on one column), `<c>` appears once in the
@@ -682,6 +795,25 @@ impl Contract {
                 .as_str()
                 .filter(|n| !n.is_empty())
                 .ok_or_else(|| err("invalid contract input name"))?;
+            // SDK 0.16 embedded text: self-contained pure-Rust in-file encoder (`embedded_text` policy, downloadable).
+            if vectors && c["kind"] == "vector" && p.get("embedded_text").is_some() {
+                if api != API_V16 {
+                    return Err(err(TEXT_ENCODERS_NEEDS));
+                }
+                let field = c["name"].as_str().unwrap_or_default();
+                if !distinct.insert(name) || p["name"] != name || !embedded_text_policy(m, name, field, p) {
+                    return Err(err("invalid embedded text input"));
+                }
+                columns.push(Policy {
+                    name: field.into(),
+                    kind: Kind::HostedText,
+                    accepted: 9,
+                    absent_error: true,
+                    null_error: false,
+                    invalid_error: true,
+                });
+                continue;
+            }
             // SDK 0.13.1 hosted text (public_export `_hosted_text_inputs`): the contract lists the raw text column
             // `<c>` (kind text, its policy carrying `text_encoding`) where the file has its embedding field
             // `<c>__emb`; checked against the field (hosted_text_policy) and read as that field.
@@ -721,7 +853,11 @@ impl Contract {
                 Some("text") => Kind::Text,
                 _ => return Err(err("input kind is not qualified")),
             };
-            if *p != policy_v2(name, kind) {
+            let policy_ok = *p == policy_v2(name, kind)
+                || (kind == Kind::Categorical
+                    && raw_derived_text_like.contains(name)
+                    && *p == policy_v2(name, Kind::Numeric));
+            if !policy_ok {
                 return Err(err("input policy is not qualified"));
             }
             columns.push(Policy {
@@ -1045,6 +1181,23 @@ fn hosted_text_policy(m: &J, name: &str, field: &str, p: &J) -> bool {
     expected["text_encoding"] = serde_json::json!({"field": field, "dimension": f["dimension"], "encoder": f["encoder"]});
     *p == expected
 }
+/// SDK 0.16: the policy of a self-contained embedded text input `name` read through the raw embedding field `field`:
+/// the text policy plus `embedded_text` {"field": field, "dimension": dim, "encoder": enc_id}. Downloadable offline.
+fn embedded_text_policy(m: &J, name: &str, field: &str, p: &J) -> bool {
+    let Some(f) = m["vector_fields"].as_array().and_then(|v| v.iter().find(|f| f["kind"] == "vector" && f["name"] == field)) else {
+        return false;
+    };
+    let Some(enc_id) = f.get("embedded_encoder").and_then(J::as_str) else {
+        return false;
+    };
+    let expected_col = f.get("text_column").and_then(J::as_str).or_else(|| field.strip_suffix("__emb"));
+    if expected_col != Some(name) || m.get(TEXT_ENCODERS_KEY).and_then(|t| t.get(enc_id)).is_none() {
+        return false;
+    }
+    let mut expected = policy_v2(name, Kind::HostedText);
+    expected["embedded_text"] = serde_json::json!({"field": field, "dimension": f["dimension"], "encoder": enc_id});
+    *p == expected
+}
 /// A fitted tfp-datetime/1 column (keys checked at load): at most one of the 17 formats, and the base date parts,
 /// optionally with hour. Returns the formats.
 fn datetime_column(c: &J) -> Result<Vec<String>> {
@@ -1141,12 +1294,33 @@ fn derived_features_spec(v: &J) -> Result<tfp_rt::fe::FeSpec> {
 }
 
 /// Raw scalar inputs when derived_features is present, in the exact order Model::columns() builds: non-derived
-/// fitted columns in their manifest order, followed by any raw-only derived-feature input column (numeric).
-fn raw_derived_inputs(fitted: &[J], fe: &tfp_rt::fe::FeSpec) -> Result<Vec<J>> {
+/// fitted columns in their manifest order, followed by any raw-only derived-feature input column (inferred as
+/// `"categorical"` when read by text/lookup/date ops so string cells are not wiped to missing, else `"numeric"`).
+/// Also returns the set of raw-only derived column names inferred as categorical so both categorical and legacy
+/// numeric serving policies remain accepted.
+fn raw_derived_inputs(fitted: &[J], fe: &tfp_rt::fe::FeSpec) -> Result<(Vec<J>, BTreeSet<String>)> {
     let derived: BTreeSet<&str> = fe.features.iter().map(|f| f.name.as_str()).collect();
+    let mut text_like: BTreeSet<&str> = BTreeSet::new();
+    for f in &fe.features {
+        if matches!(
+            f.op,
+            tfp_rt::fe::Op::LookupTe { .. }
+                | tfp_rt::fe::Op::SplitPrefixLookup { .. }
+                | tfp_rt::fe::Op::EqText(_)
+                | tfp_rt::fe::Op::StrLen
+                | tfp_rt::fe::Op::StrContains(_)
+                | tfp_rt::fe::Op::DatePart { .. }
+                | tfp_rt::fe::Op::DateDiffDays { .. }
+        ) {
+            for inp in &f.inputs {
+                text_like.insert(inp.as_str());
+            }
+        }
+    }
     let mut fitted_names = BTreeSet::new();
     let mut raw = Vec::new();
     let mut seen = BTreeSet::new();
+    let mut raw_derived_text_like = BTreeSet::new();
     for c in fitted {
         let name = c["name"]
             .as_str()
@@ -1163,16 +1337,22 @@ fn raw_derived_inputs(fitted: &[J], fe: &tfp_rt::fe::FeSpec) -> Result<Vec<J>> {
     for f in &fe.features {
         for inp in &f.inputs {
             if !derived.contains(inp.as_str()) && seen.insert(inp.as_str()) {
-                raw.push(serde_json::json!({"name": inp, "kind": "numeric"}));
+                let kind = if text_like.contains(inp.as_str()) {
+                    raw_derived_text_like.insert(inp.clone());
+                    "categorical"
+                } else {
+                    "numeric"
+                };
+                raw.push(serde_json::json!({"name": inp, "kind": kind}));
             }
         }
     }
-    Ok(raw)
+    Ok((raw, raw_derived_text_like))
 }
 
 /// Same raw inventory as Model::columns: ordinary inputs (with derived-feature expansion when present), then raw
 /// embedding columns. Pairs stay internal.
-fn raw_field_inputs(m: &J) -> Result<Vec<J>> {
+fn raw_field_inputs(m: &J) -> Result<(Vec<J>, BTreeSet<String>)> {
     let format = if m["serving"]["schema"] == SCHEMA_V4 { FORMAT_V5 } else { "tfp-model-v4" };
     if m["format"] != format {
         return Err(err("tfp-serving/3 requires a tfp-model-v4 file"));
@@ -1180,9 +1360,10 @@ fn raw_field_inputs(m: &J) -> Result<Vec<J>> {
     // Wider than 32, or 0 (no projection), only under tfp-serving/4 / tfp-runtime-0.10+, so a 0.8 / 0.9 reader never
     // half-reads such a file.
     let wide = m["serving"]["schema"] == SCHEMA_V4
-        && [API_V10, API_V11, API_V12, API_V13, API_V14]
+        && [API_V10, API_V11, API_V12, API_V13, API_V14, API_V15, API_V16]
             .iter()
             .any(|a| m["serving"]["runtime_api"] == *a);
+    let embedded_ok = m["serving"]["schema"] == SCHEMA_V4 && m["serving"]["runtime_api"] == API_V16;
     let vectors = array(&m["vector_fields"])?;
     if vectors.is_empty() || vectors.len() > 16 {
         return Err(err("invalid vector field count"));
@@ -1192,9 +1373,9 @@ fn raw_field_inputs(m: &J) -> Result<Vec<J>> {
     }
     let mut names: BTreeSet<String> = BTreeSet::new();
     let fitted = array(&m["columns"])?;
-    let mut raw = if let Some(fe_val) = m.get(DERIVED_FEATURES_KEY) {
+    let (mut raw, raw_derived_text_like) = if let Some(fe_val) = m.get(DERIVED_FEATURES_KEY) {
         let fe = derived_features_spec(fe_val)?;
-        let base = raw_derived_inputs(fitted, &fe)?;
+        let (base, text_like) = raw_derived_inputs(fitted, &fe)?;
         for c in fitted {
             if let Some(n) = c["name"].as_str() {
                 names.insert(n.to_owned());
@@ -1208,7 +1389,7 @@ fn raw_field_inputs(m: &J) -> Result<Vec<J>> {
                 names.insert(n.to_owned());
             }
         }
-        base
+        (base, text_like)
     } else {
         for column in fitted {
             let name = column["name"]
@@ -1219,7 +1400,7 @@ fn raw_field_inputs(m: &J) -> Result<Vec<J>> {
                 return Err(err("duplicate or colliding fitted input name"));
             }
         }
-        fitted.to_vec()
+        (fitted.to_vec(), BTreeSet::new())
     };
     let mut raw_vectors: Vec<(&str, usize, Option<&J>)> = Vec::new();
     let mut pairs = BTreeSet::new();
@@ -1239,7 +1420,18 @@ fn raw_field_inputs(m: &J) -> Result<Vec<J>> {
         ];
         let mut allowed = required.to_vec();
         match kind {
-            "vector" => allowed.extend(["encoder", "columns", "fingerprint"]),
+            "vector" => {
+                allowed.extend(["encoder", "columns", "fingerprint"]);
+                if embedded_ok {
+                    allowed.extend(["embedded_encoder", "text_column", "max_tokens", "text_prefix"]);
+                } else if field.get("embedded_encoder").is_some()
+                    || field.get("text_column").is_some()
+                    || field.get("max_tokens").is_some()
+                    || field.get("text_prefix").is_some()
+                {
+                    return Err(err(TEXT_ENCODERS_NEEDS));
+                }
+            }
             "pair" => allowed.push("sources"),
             _ => return Err(err("invalid vector kind")),
         };
@@ -1282,7 +1474,7 @@ fn raw_field_inputs(m: &J) -> Result<Vec<J>> {
                     &["name", "revision", "instruction", "pooling", "max_tokens", "reduce"],
                 )?;
                 if encoder.iter().any(|(key, value)| match key.as_str() {
-                    "pooling" => !matches!(value.as_str(), Some("last_token" | "mean")),
+                    "pooling" => !matches!(value.as_str(), Some("last_token" | "mean" | "cls" | "cls_mean")),
                     "reduce" => !matches!(value.as_str(), Some("mrl" | "pca" | "none")),
                     "max_tokens" => !value
                         .as_u64()
@@ -1291,6 +1483,35 @@ fn raw_field_inputs(m: &J) -> Result<Vec<J>> {
                 }) {
                     return Err(err("invalid encoder descriptor"));
                 }
+            }
+            if let Some(eid) = field.get("embedded_encoder") {
+                let eid = eid
+                    .as_str()
+                    .filter(|s| !s.is_empty() && !s.contains('.'))
+                    .ok_or_else(|| err("invalid embedded_encoder id"))?;
+                if m.get(TEXT_ENCODERS_KEY).and_then(|t| t.get(eid)).is_none() {
+                    return Err(err("undeclared embedded_encoder id"));
+                }
+                if let Some(tc) = field.get("text_column") {
+                    if tc.as_str().map_or(true, |s| s.is_empty() || s.chars().count() > 4096) {
+                        return Err(err("invalid embedded text_column"));
+                    }
+                }
+                if let Some(mt) = field.get("max_tokens") {
+                    if !mt.as_u64().is_some_and(|n| (1..=1 << 20).contains(&n)) {
+                        return Err(err("invalid embedded max_tokens"));
+                    }
+                }
+                if let Some(tp) = field.get("text_prefix") {
+                    if tp.as_str().map_or(true, |s| s.is_empty() || s.chars().count() > 1024) {
+                        return Err(err("invalid embedded text_prefix"));
+                    }
+                }
+            } else if field.get("text_column").is_some()
+                || field.get("max_tokens").is_some()
+                || field.get("text_prefix").is_some()
+            {
+                return Err(err("text_column/max_tokens/text_prefix require embedded_encoder"));
             }
             raw_vectors.push((name, dimension, encoder));
             raw.push(serde_json::json!({"name":name,"kind":"vector"}));
@@ -1323,7 +1544,7 @@ fn raw_field_inputs(m: &J) -> Result<Vec<J>> {
             }
         }
     }
-    Ok(raw)
+    Ok((raw, raw_derived_text_like))
 }
 
 /// Whether a manifest's first layer is folded into the encoder: tfp-model-v3.1, or a tfp-model-v5 file with `layer1`.
@@ -1331,18 +1552,15 @@ fn is_folded(m: &J) -> bool {
     m["format"] == "tfp-model-v3.1" || (m["format"] == FORMAT_V5 && m.get("layer1").is_some())
 }
 
-/// One network's tfp-model-v5 layout (`networks.nets[i]`): per hidden layer true = Kronecker-factored, and whether
-/// the network uses the periodic number encoding.
+/// One network's tfp-model-v5 layout (`networks.nets[i]`): per hidden layer true = Kronecker-factored, whether
+/// the network uses the periodic number encoding, and optional BatchEnsemble head count (`ensemble_k`, 1..=32).
 struct NetLayout {
     kron: Vec<bool>,
     pbld: bool,
+    ensemble_k: usize,
 }
 
-/// tfp-model-v5 `networks.nets` and `pbld`, checked as the tool's reader checks them (predict.network_layouts): one
-/// layout per network with exactly `layers` and `pbld`, one kind per hidden layer, the first dense; the encoding block
-/// present exactly when some network uses it (spec tfp-pbld-v1, or tfp-pbld-v2 = log tails from tool 0.9.0; 1-64
-/// frequencies, 1-16 outputs, a finite clip > 0)
-/// and only with a continuous input; a folded v5 file without the encoding and without embedding columns.
+/// tfp-model-v5 `networks.nets` and `pbld`, checked as the tool's reader checks them (predict.network_layouts).
 fn v5_layouts(m: &J, count: usize, depth: usize, folded: bool) -> Result<Vec<NetLayout>> {
     let nets = array(&m["networks"]["nets"])?;
     if nets.len() != count {
@@ -1350,9 +1568,16 @@ fn v5_layouts(m: &J, count: usize, depth: usize, folded: bool) -> Result<Vec<Net
     }
     let mut out = Vec::with_capacity(count);
     for net in nets {
-        let o = object(net, &["layers", "pbld"])?;
+        let o = object(net, &["layers", "pbld", "ensemble_k"])?;
         let layers = array(&net["layers"])?;
         let pbld = o.get("pbld").and_then(J::as_bool).ok_or_else(|| err("invalid network layout"))?;
+        let ensemble_k = match o.get("ensemble_k") {
+            None | Some(J::Null) => 1usize,
+            Some(v) => v
+                .as_u64()
+                .filter(|&k| (1..=tfp_rt::net::MAX_ENSEMBLE_K as u64).contains(&k))
+                .ok_or_else(|| err("invalid network ensemble_k"))? as usize,
+        };
         let kron = layers
             .iter()
             .map(|k| match k.as_str() {
@@ -1364,9 +1589,10 @@ fn v5_layouts(m: &J, count: usize, depth: usize, folded: bool) -> Result<Vec<Net
         if kron.len() != depth || kron.first() == Some(&true) {
             return Err(err("invalid network layout: one kind per hidden layer, the first layer dense"));
         }
-        out.push(NetLayout { kron, pbld });
+        out.push(NetLayout { kron, pbld, ensemble_k });
     }
     let uses = out.iter().any(|n| n.pbld);
+    let uses_be = out.iter().any(|n| n.ensemble_k > 1);
     match m.get("pbld") {
         None if !uses => {}
         Some(pb) if uses => {
@@ -1385,13 +1611,18 @@ fn v5_layouts(m: &J, count: usize, depth: usize, folded: bool) -> Result<Vec<Net
         }
         _ => return Err(err("the pbld block and the networks using the encoding disagree")),
     }
-    if folded && (uses || m.get("vector_fields").is_some()) {
-        return Err(err("a folded v5 file has no periodic encoding and no embedding columns"));
+    if folded && (uses || uses_be || m.get("vector_fields").is_some()) {
+        return Err(err("a folded v5 file has no periodic encoding, batch ensemble, or embedding columns"));
     }
     Ok(out)
 }
 
+#[cfg(test)]
 fn inventory(m: &J) -> Result<BTreeSet<String>> {
+    inventory_with_optional(m).map(|(req, _)| req)
+}
+
+fn inventory_with_optional(m: &J) -> Result<(BTreeSet<String>, BTreeSet<String>)> {
     let schema = &m["serving"]["schema"];
     let (v3, v5) = match m["format"].as_str() {
         Some("tfp-model-v2") if *schema != SCHEMA_V4 => (false, false),
@@ -1429,8 +1660,27 @@ fn inventory(m: &J) -> Result<BTreeSet<String>> {
         }
         None
     };
+    let shared_stem = match m.get("networks").and_then(|n| n.get("shared_stem")) {
+        None | Some(J::Null) | Some(J::Bool(false)) => false,
+        Some(J::Bool(true)) => {
+            if !v5
+                || count < 2
+                || depth < 2
+                || folded
+                || layouts.as_ref().map_or(true, |l| l.iter().any(|x| x.ensemble_k != 1))
+                || layouts.as_ref().map_or(false, |l| !l[0].pbld && l[1..].iter().any(|x| x.pbld))
+            {
+                return Err(err(
+                    "shared_stem requires tfp-model-v5, networks.count >= 2, network depth >= 2, non-folded, and ensemble_k == 1",
+                ));
+            }
+            true
+        }
+        Some(_) => return Err(err("networks.shared_stem must be boolean")),
+    };
     let knots = if folded { "knot_list" } else { "knots" };
     let mut names: BTreeSet<String> = [knots, "counts"].into_iter().map(String::from).collect();
+    let mut optional: BTreeSet<String> = BTreeSet::new();
     if m.get("pbld").is_some() {
         names.extend(["pbld.centre", "pbld.scale"].into_iter().map(String::from));
     }
@@ -1464,39 +1714,51 @@ fn inventory(m: &J) -> Result<BTreeSet<String>> {
         } else {
             format!("net{i}.")
         };
-        for n in ["spline", "head.weight", "head.bias"] {
-            names.insert(format!("{prefix}{n}"));
+        if shared_stem {
+            optional.insert(format!("{prefix}stem_scale"));
         }
-        if coded {
-            names.insert(format!("{prefix}table"));
-        }
-        for field in m
-            .get("vector_fields")
-            .map(array)
-            .transpose()?
-            .into_iter()
-            .flatten()
-        {
-            let vector_prefix = field["array_prefix"]
-                .as_str()
-                .ok_or_else(|| err("invalid vector array prefix"))?;
-            if field["projection_width"] == 0 {
-                continue; // tool 0.10.0: no projection, no vec<j>.weight / .bias
+        let tail_only = shared_stem && i > 0;
+        if tail_only {
+            for n in ["head.weight", "head.bias"] {
+                names.insert(format!("{prefix}{n}"));
             }
-            for role in ["weight", "bias"] {
-                names.insert(format!("{prefix}{vector_prefix}.{role}"));
+        } else {
+            for n in ["spline", "head.weight", "head.bias"] {
+                names.insert(format!("{prefix}{n}"));
             }
-        }
-        if folded {
-            names.insert(format!("{prefix}fold"));
+            if coded {
+                names.insert(format!("{prefix}table"));
+            }
+            for field in m
+                .get("vector_fields")
+                .map(array)
+                .transpose()?
+                .into_iter()
+                .flatten()
+            {
+                let vector_prefix = field["array_prefix"]
+                    .as_str()
+                    .ok_or_else(|| err("invalid vector array prefix"))?;
+                if field["projection_width"] == 0 {
+                    continue; // tool 0.10.0: no projection, no vec<j>.weight / .bias
+                }
+                for role in ["weight", "bias"] {
+                    names.insert(format!("{prefix}{vector_prefix}.{role}"));
+                }
+            }
+            if folded {
+                names.insert(format!("{prefix}fold"));
+            }
         }
         let layout = layouts.as_ref().map(|l| &l[i]);
-        if layout.map_or(false, |l| l.pbld) {
+        if !tail_only && layout.map_or(false, |l| l.pbld) {
             for role in ["w1", "b1", "w2", "b2"] {
                 names.insert(format!("{prefix}pbld.{role}"));
             }
         }
-        for layer in 0..depth {
+        let is_be = layout.map_or(false, |l| l.ensemble_k > 1);
+        let first_layer = usize::from(tail_only);
+        for layer in first_layer..depth {
             let roles: &[&str] = if layout.map_or(false, |l| l.kron[layer]) {
                 &["kron_a", "kron_b", "bias"]
             } else {
@@ -1505,10 +1767,77 @@ fn inventory(m: &J) -> Result<BTreeSet<String>> {
             for role in roles {
                 names.insert(format!("{prefix}hidden{layer}.{role}"));
             }
+            if is_be {
+                for role in ["be_r", "be_s", "be_b"] {
+                    names.insert(format!("{prefix}hidden{layer}.{role}"));
+                }
+            }
+        }
+        if is_be {
+            for role in ["be_r", "be_s", "be_b"] {
+                names.insert(format!("{prefix}head.{role}"));
+            }
         }
     }
     if v5 {
         names.extend(section_arrays(m)?);
+        names.extend(text_encoder_arrays(m)?);
+    }
+    Ok((names, optional))
+}
+
+/// SDK 0.16: closed inventory of embedded `text_enc.<id>.*` arrays for every encoder in `manifest.text_encoders`.
+fn text_encoder_arrays(m: &J) -> Result<BTreeSet<String>> {
+    let mut names = BTreeSet::new();
+    let Some(encs) = m.get(TEXT_ENCODERS_KEY) else {
+        return Ok(names);
+    };
+    let enc_map = encs
+        .as_object()
+        .ok_or_else(|| err("invalid text_encoders map"))?;
+    if enc_map.is_empty() || enc_map.len() > 8 {
+        return Err(err("invalid text_encoders count"));
+    }
+    for (id, cfg) in enc_map {
+        if id.is_empty() || id.contains('.') {
+            return Err(err("invalid text encoder id"));
+        }
+        let n_layers = integer(&cfg["num_hidden_layers"])?;
+        if n_layers == 0 || n_layers > 48 {
+            return Err(err("invalid text encoder layer count"));
+        }
+        let has_svd = cfg.get("has_svd_vocab").and_then(J::as_bool).unwrap_or(false);
+        let pool = cfg.get("dense_pool").and_then(J::as_str).unwrap_or("cls");
+        let cb_dim = cfg.get("colbert_dim").and_then(J::as_u64).unwrap_or(0);
+        let p = format!("text_enc.{id}.");
+        names.insert(format!("{p}tokenizer"));
+        if has_svd {
+            names.insert(format!("{p}backbone.embeddings.tok_embeddings.emb.weight"));
+            names.insert(format!("{p}backbone.embeddings.tok_embeddings.proj.weight"));
+        } else {
+            names.insert(format!("{p}backbone.embeddings.tok_embeddings.weight"));
+        }
+        names.insert(format!("{p}backbone.embeddings.norm.weight"));
+        for l in 0..n_layers {
+            if l > 0 {
+                names.insert(format!("{p}backbone.layers.{l}.attn_norm.weight"));
+            }
+            names.insert(format!("{p}backbone.layers.{l}.attn.Wqkv.weight"));
+            names.insert(format!("{p}backbone.layers.{l}.attn.Wo.weight"));
+            names.insert(format!("{p}backbone.layers.{l}.mlp_norm.weight"));
+            names.insert(format!("{p}backbone.layers.{l}.mlp.Wi.weight"));
+            names.insert(format!("{p}backbone.layers.{l}.mlp.Wo.weight"));
+        }
+        names.insert(format!("{p}backbone.final_norm.weight"));
+        if pool == "mean_cls" {
+            names.insert(format!("{p}dense_norm.w"));
+            names.insert(format!("{p}dense_head.weight"));
+        }
+        if cb_dim > 0 {
+            names.insert(format!("{p}colbert_head.weight"));
+            names.insert(format!("{p}token_gate.weight"));
+            names.insert(format!("{p}token_gate.bias"));
+        }
     }
     Ok(names)
 }
@@ -1592,7 +1921,7 @@ fn native_readers(m: &J) -> Result<Vec<J>> {
     Ok(readers.to_vec())
 }
 
-/// Native readers' text columns `<c>` merged with a hosted text input (`<c>__emb` + `text_encoding`).
+/// Native readers' text columns `<c>` merged with a hosted (`text_encoding`) or embedded (`embedded_text`) text input.
 fn merged_text_inputs(m: &J, raw: &[J]) -> BTreeSet<String> {
     let Ok(readers) = native_readers(m) else {
         return BTreeSet::new();
@@ -1601,15 +1930,41 @@ fn merged_text_inputs(m: &J, raw: &[J]) -> BTreeSet<String> {
         .as_array()
         .cloned()
         .unwrap_or_default();
+    let vfields = m["vector_fields"].as_array();
     readers
         .iter()
         .filter_map(|r| r["column"].as_str())
         .filter(|c| {
-            let field = format!("{c}__emb");
-            raw.iter().any(|v| v["kind"] == "vector" && v["name"] == field.as_str())
-                && policies
-                    .iter()
-                    .any(|p| p["name"] == *c && p["text_encoding"]["field"] == field.as_str())
+            let default_field = format!("{c}__emb");
+            let hosted_match = raw
+                .iter()
+                .any(|v| v["kind"] == "vector" && v["name"] == default_field.as_str())
+                && policies.iter().any(|p| {
+                    p["name"] == *c && p["text_encoding"]["field"] == default_field.as_str()
+                });
+            let embedded_match = policies.iter().any(|p| {
+                if p["name"] != *c {
+                    return false;
+                }
+                let Some(field) = p.get("embedded_text").and_then(|e| e["field"].as_str()) else {
+                    return false;
+                };
+                let in_raw = raw.iter().any(|v| v["kind"] == "vector" && v["name"] == field);
+                let matches_vf = vfields.map_or(false, |vfs| {
+                    vfs.iter().any(|vf| {
+                        vf["kind"] == "vector"
+                            && vf["name"] == field
+                            && vf.get("embedded_encoder").and_then(J::as_str).is_some()
+                            && vf
+                                .get("text_column")
+                                .and_then(J::as_str)
+                                .or_else(|| field.strip_suffix("__emb"))
+                                == Some(*c)
+                    })
+                });
+                in_raw && matches_vf
+            });
+            hosted_match || embedded_match
         })
         .map(str::to_owned)
         .collect()
@@ -1788,15 +2143,82 @@ fn checked_vector_array(d: &J, data: &[u8], dimension: usize, width: usize, role
 fn layout(h: &J, data: &[u8]) -> Result<()> {
     let arrays = h["arrays"]
         .as_object()
-        .filter(|a| a.len() <= 1024)
+        .filter(|a| a.len() <= tfp_rt::format::MAX_ARRAYS)
         .ok_or_else(|| err("invalid array inventory"))?;
-    if arrays.keys().cloned().collect::<BTreeSet<_>>() != inventory(&h["manifest"])? {
+    let (required, optional) = inventory_with_optional(&h["manifest"])?;
+    let got: BTreeSet<String> = arrays.keys().cloned().collect();
+    if !required.is_subset(&got) || !got.iter().all(|k| required.contains(k) || optional.contains(k)) {
         return Err(err("unexpected or missing fitted inference array"));
+    }
+    for name in &optional {
+        if let Some(d) = arrays.get(name) {
+            let sw = arrays
+                .get("hidden0.weight")
+                .and_then(|w| w["shape"].as_array())
+                .and_then(|s| s.first())
+                .cloned()
+                .unwrap_or(J::Null);
+            if d["dtype"] != "f32" || d["shape"] != serde_json::json!([sw]) {
+                return Err(err("invalid stem_scale shape/dtype"));
+            }
+        }
     }
     let folded = is_folded(&h["manifest"]);
     let mut ranges = Vec::new();
     let mut quantized = BTreeSet::new();
     for (name, d) in arrays {
+        if name.starts_with("text_enc.") {
+            // SDK 0.16 embedded text encoder weights/tokenizer (shapes/CRC/quant values also verified by tfp-rt::text_enc).
+            object(d, &["dtype", "shape", "offset", "nbytes", "scale", "group_size"])?;
+            let start = integer(&d["offset"])?;
+            let len = integer(&d["nbytes"])?;
+            let end = start
+                .checked_add(len)
+                .filter(|&n| n <= data.len())
+                .ok_or_else(|| err("text_enc array lies outside data"))?;
+            ranges.push((start, end));
+            match d["dtype"].as_str() {
+                Some("u8" | "f32") => {
+                    if d.get("scale").is_some() || d.get("group_size").is_some() {
+                        return Err(err("unused text_enc scale descriptor"));
+                    }
+                }
+                Some("i8") => {
+                    if d.get("group_size").is_some() {
+                        return Err(err("unused text_enc group_size descriptor"));
+                    }
+                    let scale = &d["scale"];
+                    object(scale, &["dtype", "shape", "offset", "nbytes"])?;
+                    if scale["dtype"] != "f32" {
+                        return Err(err("invalid text_enc scale dtype"));
+                    }
+                    let ss = integer(&scale["offset"])?;
+                    let sl = integer(&scale["nbytes"])?;
+                    let se = ss
+                        .checked_add(sl)
+                        .filter(|&n| n <= data.len())
+                        .ok_or_else(|| err("text_enc scale lies outside data"))?;
+                    ranges.push((ss, se));
+                }
+                Some("u4") => {
+                    integer(&d["group_size"])?;
+                    let scale = &d["scale"];
+                    object(scale, &["dtype", "shape", "offset", "nbytes"])?;
+                    if scale["dtype"] != "f32" {
+                        return Err(err("invalid text_enc scale dtype"));
+                    }
+                    let ss = integer(&scale["offset"])?;
+                    let sl = integer(&scale["nbytes"])?;
+                    let se = ss
+                        .checked_add(sl)
+                        .filter(|&n| n <= data.len())
+                        .ok_or_else(|| err("text_enc scale lies outside data"))?;
+                    ranges.push((ss, se));
+                }
+                _ => return Err(err("invalid text_enc array dtype")),
+            }
+            continue;
+        }
         if let Some((dimension, width, role)) = vector_array(&h["manifest"], name) {
             checked_vector_array(d, data, dimension, width, role)?;
         }
@@ -1857,7 +2279,7 @@ fn layout(h: &J, data: &[u8]) -> Result<()> {
         };
         let kept = arrays
             .keys()
-            .filter(|k| !quantized.contains(*k))
+            .filter(|k| !k.starts_with("text_enc.") && !quantized.contains(*k))
             .cloned()
             .collect::<BTreeSet<_>>();
         if q["scheme"] != "int8-symmetric-per-output-row"
@@ -1944,44 +2366,59 @@ pub fn load(bytes: &[u8], verified: bool) -> Result<Option<Contract>> {
     let v4 = m["serving"]["schema"] == SCHEMA_V4;
     let v3 = m["serving"]["schema"] == SCHEMA_V3;
     let v2 = m["serving"]["schema"] == SCHEMA_V2 || v3 || v4;
-    // The linear base is valid under tfp-runtime-0.12, 0.13 and 0.14. Decided from the file's label alone, before any
+    // Embedded text encoders under serving/4 are valid only under tfp-runtime-0.16 (checked before older rules).
+    if (m.get(TEXT_ENCODERS_KEY).is_some()
+        || h["arrays"]
+            .as_object()
+            .map_or(false, |a| a.keys().any(|k| k.starts_with("text_enc."))))
+        && m["serving"]["runtime_api"] != API_V16
+    {
+        return Err(err(TEXT_ENCODERS_NEEDS));
+    }
+    // tfp-runtime-0.15+ features (checked before 0.14/0.13/0.12 rules so older APIs get the highest requirement).
+    if let Some(reason) = rt015_only_reason(m) {
+        if !matches!(m["serving"]["runtime_api"].as_str(), Some(API_V15 | API_V16)) {
+            return Err(err(reason));
+        }
+    }
+    // The linear base is valid under tfp-runtime-0.12 through 0.16. Decided from the file's label alone, before any
     // key, array or section is read: its manifest key or its array under an older label refuses the file with the reason.
     if (m.get(LINEAR_BASE_KEY).is_some() || h["arrays"].get(SECTION_BASE_ARRAY).is_some())
-        && !matches!(m["serving"]["runtime_api"].as_str(), Some(API_V12 | API_V13 | API_V14))
+        && !matches!(m["serving"]["runtime_api"].as_str(), Some(API_V12 | API_V13 | API_V14 | API_V15 | API_V16))
     {
         return Err(err(LINEAR_BASE_NEEDS));
     }
-    // Derived features under serving/4 are valid under tfp-runtime-0.13 and 0.14.
+    // Derived features under serving/4 are valid under tfp-runtime-0.13 through 0.16.
     if m.get(DERIVED_FEATURES_KEY).is_some()
-        && !matches!(m["serving"]["runtime_api"].as_str(), Some(API_V13 | API_V14))
+        && !matches!(m["serving"]["runtime_api"].as_str(), Some(API_V13 | API_V14 | API_V15 | API_V16))
     {
         return Err(err(DERIVED_FEATURES_NEEDS));
     }
-    // Native text (`native_text` / `ntr<i>.*`) is valid strictly under tfp-runtime-0.14.
+    // Native text (`native_text` / `ntr<i>.*`) is valid under tfp-runtime-0.14 through 0.16.
     if (m.get(NATIVE_TEXT_KEY).is_some()
         || h["arrays"]
             .as_object()
             .map_or(false, |a| a.keys().any(|k| is_native_array(k))))
-        && m["serving"]["runtime_api"] != API_V14
+        && !matches!(m["serving"]["runtime_api"].as_str(), Some(API_V14 | API_V15 | API_V16))
     {
         return Err(err(NATIVE_TEXT_NEEDS));
     }
-    // PLR-DCNv2 (`plr_dcn` / `dcn.*` / `dcn<i>.*`) is valid strictly under tfp-runtime-0.14.
+    // PLR-DCNv2 (`plr_dcn` / `dcn.*` / `dcn<i>.*`) is valid under tfp-runtime-0.14 through 0.16.
     if (m.get(PLR_DCN_KEY).is_some()
         || h["arrays"]
             .as_object()
             .map_or(false, |a| a.keys().any(|k| is_plr_dcn_array(k))))
-        && m["serving"]["runtime_api"] != API_V14
+        && !matches!(m["serving"]["runtime_api"].as_str(), Some(API_V14 | API_V15 | API_V16))
     {
         return Err(err(PLR_DCN_NEEDS));
     }
-    // leaf_trees residual blend is valid strictly under tfp-runtime-0.14.
+    // leaf_trees residual blend is valid under tfp-runtime-0.14 through 0.16.
     if m.get("leaf_trees")
         .and_then(|lt| lt.get("blend"))
         .and_then(|b| b.get("rule"))
         .and_then(J::as_str)
         == Some("residual")
-        && m["serving"]["runtime_api"] != API_V14
+        && !matches!(m["serving"]["runtime_api"].as_str(), Some(API_V14 | API_V15 | API_V16))
     {
         return Err(err(LEAF_RESIDUAL_NEEDS));
     }
@@ -2011,25 +2448,57 @@ pub fn load(bytes: &[u8], verified: bool) -> Result<Option<Contract>> {
     if v4 {
         keys.push("pbld");
         // present only under tfp-runtime-0.11+ (Contract::from_manifest; linear_base under 0.12+, derived_features
-        // under 0.13+, native_text & plr_dcn under 0.14 only, checked above); their content is checked by tfp-rt at load
+        // under 0.13+, native_text & plr_dcn under 0.14+, R1-R6 under 0.15+, text_encoders under 0.16, checked above);
+        // validated by tfp-rt at load.
         keys.extend(SECTION_KEYS);
         keys.push(LINEAR_BASE_KEY);
         keys.push(DERIVED_FEATURES_KEY);
         keys.push(NATIVE_TEXT_KEY);
         keys.push(PLR_DCN_KEY);
+        keys.push(CLASS_CAL_KEY);
+        keys.push(TEXT_ENCODERS_KEY);
+        keys.push("decision_threshold");
+        keys.push("target_transform_scale");
+        keys.push("target_transform_lambda");
     }
     object(m, &keys)?;
+    if let Some(dt) = m.get("decision_threshold").filter(|v| !v.is_null()) {
+        if m["task"] != "binary" {
+            return Err(err("decision_threshold is defined for binary models only"));
+        }
+        if !dt
+            .as_f64()
+            .map_or(false, |t| t.is_finite() && t > 0.0 && t < 1.0)
+        {
+            return Err(err(
+                "decision_threshold must be a finite number strictly between 0 and 1",
+            ));
+        }
+    }
     object(
         &m["student"],
-        &[
-            "n_classes",
-            "depth",
-            "continuous",
-            "coded",
-            "target_mean",
-            "target_scale",
-            "q9_levels",
-        ],
+        if v4 {
+            &[
+                "n_classes",
+                "depth",
+                "continuous",
+                "coded",
+                "target_mean",
+                "target_scale",
+                "q9_levels",
+                "spline_tail",
+            ][..]
+        } else {
+            &[
+                "n_classes",
+                "depth",
+                "continuous",
+                "coded",
+                "target_mean",
+                "target_scale",
+                "q9_levels",
+            ][..]
+        },
     )?;
     integer(&m["student"]["n_classes"]).and_then(|n| {
         if n <= 65536 {
@@ -2052,7 +2521,14 @@ pub fn load(bytes: &[u8], verified: bool) -> Result<Option<Contract>> {
         )?;
     }
     if let Some(n) = m.get("networks") {
-        object(n, if v4 { &["count", "nets"] } else { &["count"] })?;
+        object(
+            n,
+            if v4 {
+                &["count", "nets", "shared_stem"]
+            } else {
+                &["count"]
+            },
+        )?;
     }
     if let Some(l) = m.get("layer1") {
         object(l, &["factored"])?;
@@ -2261,7 +2737,11 @@ mod vector_contract_tests {
         assert_eq!(Contract::from_manifest(&narrow).unwrap().runtime_api, API_V13);
         narrow["serving"]["runtime_api"] = json!(API_V14);
         assert_eq!(Contract::from_manifest(&narrow).unwrap().runtime_api, API_V14);
-        for api in [API_V2, API_V3, "tfp-runtime-0.15"] {
+        narrow["serving"]["runtime_api"] = json!(API_V15);
+        assert_eq!(Contract::from_manifest(&narrow).unwrap().runtime_api, API_V15);
+        narrow["serving"]["runtime_api"] = json!(API_V16);
+        assert_eq!(Contract::from_manifest(&narrow).unwrap().runtime_api, API_V16);
+        for api in [API_V2, API_V3, "tfp-runtime-0.17"] {
             narrow["serving"]["runtime_api"] = json!(api);
             assert!(Contract::from_manifest(&narrow).is_err(), "serving/4 under {api}");
         }
@@ -2505,7 +2985,7 @@ mod vector_contract_tests {
             ),
             (
                 "encoder pooling",
-                Box::new(|m| m["vector_fields"][0]["encoder"] = json!({"pooling":"cls"})),
+                Box::new(|m| m["vector_fields"][0]["encoder"] = json!({"pooling":"max"})),
             ),
             (
                 "encoder reduce",
