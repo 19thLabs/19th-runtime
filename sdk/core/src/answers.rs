@@ -13,7 +13,8 @@ impl Packet {
         }
         let start = self.data.len();
         self.data.extend_from_slice(&bytes);
-        self.fields.insert(name.into(),json!({"kind":kind,"shape":[self.rows,width],"vector":matches!(name,"probabilities"|"positive"|"q9"|"range80"),"data":[start,bytes.len()]}));
+        let is_vector = matches!(name, "probabilities" | "positive" | "q9" | "range80") || width > 1;
+        self.fields.insert(name.into(),json!({"kind":kind,"shape":[self.rows,width],"vector":is_vector,"data":[start,bytes.len()]}));
     }
     fn f64(&mut self, name: &str, width: usize, values: impl Iterator<Item = f64>) {
         self.field(
@@ -92,6 +93,28 @@ pub fn encode(
                 records.insert("candidate".into(), json!(c));
             }
         }
+        Task::MultiRegression => {
+            p.f64("prediction", out.n_out, out.prediction.iter().copied());
+            let targets: Vec<String> = manifest["multi_regression"]["targets"]
+                .as_array()
+                .map(|a| {
+                    a.iter()
+                        .enumerate()
+                        .map(|(i, v)| v.as_str().map(str::to_owned).unwrap_or_else(|| format!("y{i}")))
+                        .collect()
+                })
+                .unwrap_or_else(|| (0..out.n_out).map(|i| format!("y{i}")).collect());
+            let mut keyed_rows = Vec::with_capacity(out.n);
+            for r in 0..out.n {
+                let mut row_map = Map::with_capacity(out.n_out);
+                let sl = &out.prediction[r * out.n_out..(r + 1) * out.n_out];
+                for (name, &val) in targets.iter().zip(sl) {
+                    row_map.insert(name.clone(), json!(val));
+                }
+                keyed_rows.push(J::Object(row_map));
+            }
+            records.insert("predictions".into(), J::Array(keyed_rows));
+        }
         Task::Regression | Task::Count => {
             p.f64("prediction", 1, out.prediction.iter().copied());
             p.f64("mean", 1, out.mean.iter().copied());
@@ -109,6 +132,15 @@ pub fn encode(
                     p.f64("p_zero", 1, out.p_zero.iter().copied());
                 }
             }
+        }
+    }
+    if out.epistemic_available {
+        let ep_width = match task {
+            Task::Regression | Task::Count | Task::Ranking | Task::Binary => 1,
+            Task::Multiclass | Task::Ordinal | Task::Multilabel | Task::MultiRegression => out.n_out,
+        };
+        if out.epistemic_std.len() == out.n * ep_width {
+            p.f64("epistemic_std", ep_width, out.epistemic_std.iter().copied());
         }
     }
     let mut header=serde_json::to_vec(&json!({"rows":out.n,"metadata":metadata,"fields":p.fields,"records":records,"constants":constants})).map_err(|e|err(e.to_string()))?;

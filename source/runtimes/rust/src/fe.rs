@@ -605,3 +605,218 @@ pub fn eval(op: &Op, xs: &[Cell]) -> f64 {
         nan
     }
 }
+
+/// Whether `op` is a smooth/piecewise-differentiable numeric op that propagates analytical gradients.
+pub fn is_numeric_grad_op(op: &Op) -> bool {
+    matches!(
+        op,
+        Op::Add
+            | Op::Sub
+            | Op::Mul
+            | Op::Div
+            | Op::Log1p
+            | Op::Abs
+            | Op::Clip { .. }
+            | Op::SignedLog1p { .. }
+            | Op::YeoJohnson { .. }
+            | Op::RowStat {
+                stat: RowStatKind::MeanZ
+                    | RowStatKind::StdZ
+                    | RowStatKind::MaxZ
+                    | RowStatKind::MinZ
+                    | RowStatKind::L2Z,
+                ..
+            }
+    )
+}
+
+/// Reverse-mode derivative for a single derived feature op: accumulates `d_out * d(op)/d(xs[i])` into `d_xs[i]`.
+pub fn backward_op(op: &Op, xs: &[Cell], d_out: f64, d_xs: &mut [f64]) {
+    if d_out == 0.0 || !d_out.is_finite() {
+        return;
+    }
+    match op {
+        Op::Add => {
+            let (a, b) = (num(xs[0]), num(xs[1]));
+            if a.is_finite() && b.is_finite() {
+                d_xs[0] += d_out;
+                d_xs[1] += d_out;
+            }
+        }
+        Op::Sub => {
+            let (a, b) = (num(xs[0]), num(xs[1]));
+            if a.is_finite() && b.is_finite() {
+                d_xs[0] += d_out;
+                d_xs[1] -= d_out;
+            }
+        }
+        Op::Mul => {
+            let (a, b) = (num(xs[0]), num(xs[1]));
+            if a.is_finite() && b.is_finite() {
+                d_xs[0] += d_out * b;
+                d_xs[1] += d_out * a;
+            }
+        }
+        Op::Div => {
+            let (a, b) = (num(xs[0]), num(xs[1]));
+            if a.is_finite() && b.is_finite() && b != 0.0 {
+                d_xs[0] += d_out / b;
+                d_xs[1] -= d_out * a / (b * b);
+            }
+        }
+        Op::Log1p => {
+            let a = num(xs[0]);
+            if a.is_finite() && a > 0.0 {
+                d_xs[0] += d_out / (1.0 + a);
+            }
+        }
+        Op::Abs => {
+            let a = num(xs[0]);
+            if a.is_finite() && a != 0.0 {
+                d_xs[0] += d_out * a.signum();
+            }
+        }
+        Op::Clip { lo, hi } => {
+            let a = num(xs[0]);
+            if a.is_finite() && a > *lo && a < *hi {
+                d_xs[0] += d_out;
+            }
+        }
+        Op::SignedLog1p { scale } => {
+            let a = num(xs[0]);
+            if a.is_finite() {
+                d_xs[0] += d_out / (*scale + a.abs());
+            }
+        }
+        Op::YeoJohnson { lambda } => {
+            let a = num(xs[0]);
+            if a.is_finite() {
+                let deriv = if a >= 0.0 {
+                    (a + 1.0).powf(*lambda - 1.0)
+                } else {
+                    (1.0 - a).powf(1.0 - *lambda)
+                };
+                if deriv.is_finite() {
+                    d_xs[0] += d_out * deriv;
+                }
+            }
+        }
+        Op::RowStat { stat, med, iqr } => {
+            if xs.len() != med.len() || xs.len() != iqr.len() {
+                return;
+            }
+            match stat {
+                RowStatKind::MeanZ => {
+                    let cnt = xs.iter().filter(|&&c| num(c).is_finite()).count();
+                    let denom = cnt.max(1) as f64;
+                    for (i, ((&c, &m), &s)) in xs.iter().zip(med).zip(iqr).enumerate() {
+                        let x = num(c);
+                        if x.is_finite() {
+                            let raw_z = (x - m) / s;
+                            if raw_z > -10.0 && raw_z < 10.0 {
+                                d_xs[i] += d_out / (denom * s);
+                            }
+                        }
+                    }
+                }
+                RowStatKind::StdZ => {
+                    let mut sum = 0.0f64;
+                    let mut cnt = 0usize;
+                    for ((&c, &m), &s) in xs.iter().zip(med).zip(iqr) {
+                        let x = num(c);
+                        if x.is_finite() {
+                            sum += ((x - m) / s).clamp(-10.0, 10.0);
+                            cnt += 1;
+                        }
+                    }
+                    let denom = cnt.max(1) as f64;
+                    let mu = sum / denom;
+                    let mut sq = 0.0f64;
+                    for ((&c, &m), &s) in xs.iter().zip(med).zip(iqr) {
+                        let x = num(c);
+                        if x.is_finite() {
+                            let d = ((x - m) / s).clamp(-10.0, 10.0) - mu;
+                            sq += d * d;
+                        }
+                    }
+                    let std = (sq / denom).sqrt();
+                    if std > 0.0 {
+                        for (i, ((&c, &m), &s)) in xs.iter().zip(med).zip(iqr).enumerate() {
+                            let x = num(c);
+                            if x.is_finite() {
+                                let raw_z = (x - m) / s;
+                                if raw_z > -10.0 && raw_z < 10.0 {
+                                    d_xs[i] += d_out * (raw_z - mu) / (denom * std * s);
+                                }
+                            }
+                        }
+                    }
+                }
+                RowStatKind::MaxZ => {
+                    let mut best = -10.0f64;
+                    let mut best_i = None;
+                    for (i, ((&c, &m), &s)) in xs.iter().zip(med).zip(iqr).enumerate() {
+                        let x = num(c);
+                        if x.is_finite() {
+                            let z = ((x - m) / s).clamp(-10.0, 10.0);
+                            if z > best {
+                                best = z;
+                                best_i = Some(i);
+                            }
+                        }
+                    }
+                    if let Some(i) = best_i {
+                        let raw_z = (num(xs[i]) - med[i]) / iqr[i];
+                        if raw_z > -10.0 && raw_z < 10.0 {
+                            d_xs[i] += d_out / iqr[i];
+                        }
+                    }
+                }
+                RowStatKind::MinZ => {
+                    let mut best = 10.0f64;
+                    let mut best_i = None;
+                    for (i, ((&c, &m), &s)) in xs.iter().zip(med).zip(iqr).enumerate() {
+                        let x = num(c);
+                        if x.is_finite() {
+                            let z = ((x - m) / s).clamp(-10.0, 10.0);
+                            if z < best {
+                                best = z;
+                                best_i = Some(i);
+                            }
+                        }
+                    }
+                    if let Some(i) = best_i {
+                        let raw_z = (num(xs[i]) - med[i]) / iqr[i];
+                        if raw_z > -10.0 && raw_z < 10.0 {
+                            d_xs[i] += d_out / iqr[i];
+                        }
+                    }
+                }
+                RowStatKind::L2Z => {
+                    let mut sq = 0.0f64;
+                    for ((&c, &m), &s) in xs.iter().zip(med).zip(iqr) {
+                        let x = num(c);
+                        if x.is_finite() {
+                            let z = ((x - m) / s).clamp(-10.0, 10.0);
+                            sq += z * z;
+                        }
+                    }
+                    let norm = sq.sqrt();
+                    if norm > 0.0 {
+                        for (i, ((&c, &m), &s)) in xs.iter().zip(med).zip(iqr).enumerate() {
+                            let x = num(c);
+                            if x.is_finite() {
+                                let raw_z = (x - m) / s;
+                                if raw_z > -10.0 && raw_z < 10.0 {
+                                    d_xs[i] += d_out * raw_z / (norm * s);
+                                }
+                            }
+                        }
+                    }
+                }
+                RowStatKind::NanCnt | RowStatKind::ZeroCnt => {}
+            }
+        }
+        _ => {}
+    }
+}

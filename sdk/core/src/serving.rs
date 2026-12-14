@@ -53,6 +53,10 @@ pub const API_V15: &str = "tfp-runtime-0.15";
 /// neural text encoders (`text_encoders` + `text_enc.*` W4/W8/TBPE1 arrays + `embedded_text` input policies),
 /// so models with free-text inputs are 100% self-contained and offline-downloadable.
 pub const API_V16: &str = "tfp-runtime-0.16";
+/// tfp-serving/4 under tfp-runtime-0.17: every 0.16 file plus coupled multi-target regression
+/// (`task: "multi_regression"`, `output_kind: "numeric_vector"`, `2 <= K <= 16` numeric output heads named by
+/// `target_columns`, with per-head output normalization/transforms in `manifest.multi_regression`).
+pub const API_V17: &str = "tfp-runtime-0.17";
 /// The optional file sections' manifest keys (tfp-runtime-0.11 through 0.16).
 const SECTION_KEYS: [&str; 3] = ["rate_trees", "leaf_trees", "rate_patterns"];
 /// The linear base's manifest key and its one array (tfp-runtime-0.12 through 0.16).
@@ -77,10 +81,14 @@ const LEAF_RESIDUAL_NEEDS: &str = "leaf_trees residual blend needs tfp-runtime-0
 const LEAF_V2_NEEDS: &str = "tfp-leaf-trees/2 needs tfp-runtime-0.15";
 /// Optional per-class logit affine calibration + probability floor manifest key (tfp-runtime-0.15+).
 const CLASS_CAL_KEY: &str = "class_cal";
-/// The embedded text-encoders manifest key (tfp-runtime-0.16 only under serving/4).
+/// The embedded text-encoders manifest key (tfp-runtime-0.16+ under serving/4).
 const TEXT_ENCODERS_KEY: &str = "text_encoders";
 /// Why a serving/4 file with text_encoders is refused under any older API.
 const TEXT_ENCODERS_NEEDS: &str = "text_encoders needs tfp-runtime-0.16";
+/// The multi-target regression manifest key (tfp-runtime-0.17 only under serving/4).
+const MULTI_REGRESSION_KEY: &str = "multi_regression";
+/// Why a serving/4 file with multi_regression is refused under any older API.
+const MULTI_REGRESSION_NEEDS: &str = "multi_regression needs tfp-runtime-0.17";
 
 /// Returns an error message if `m` uses any `tfp-runtime-0.15`-only primitive:
 /// - `tfp-leaf-trees/2` (65,536 inputs & thresholds)
@@ -154,7 +162,7 @@ fn rt015_only_reason(m: &J) -> Option<&'static str> {
 }
 const FORMAT_V5: &str = "tfp-model-v5";
 /// Every runtime API this SDK reads (bundle receipts and info.supported_runtime_apis).
-pub const RUNTIME_APIS: [&str; 12] = [
+pub const RUNTIME_APIS: [&str; 13] = [
     "tfp-runtime-0.4",
     API,
     API_V2,
@@ -167,6 +175,7 @@ pub const RUNTIME_APIS: [&str; 12] = [
     API_V14,
     API_V15,
     API_V16,
+    API_V17,
 ];
 const SAFE_INTEGER: u64 = 9_007_199_254_740_991;
 /// tfp-datetime/1 date parts: these, optionally followed by hour.
@@ -645,7 +654,7 @@ impl Contract {
         let extra: &[&str] = match task {
             "binary" | "multiclass" | "regression" => &["classes", "positive_class_index"],
             "ordinal" => &["classes", "values"],
-            "multilabel" => &["target_columns"],
+            "multilabel" | "multi_regression" => &["target_columns"],
             "ranking" => &["group_column", "candidate_column"],
             _ => &[],
         };
@@ -662,9 +671,10 @@ impl Contract {
         // serving/4 is read under 0.9 (tool 0.8.0), 0.10 (tool 0.10.0: also wide projections, raw_field_inputs),
         // 0.11 (tool 0.11.7: also the optional file sections), 0.12 (tool 0.11.9: also the linear base),
         // 0.13 (also derived_features: tfp-fe-v1 / tfp-fe-v2), 0.14 (native_text, plr_dcn, leaf_trees residual),
-        // 0.15 (tfp-leaf-trees/2, R1-R6, shared_stem, decision_threshold), or 0.16 (embedded text encoders).
+        // 0.15 (tfp-leaf-trees/2, R1-R6, shared_stem, decision_threshold), 0.16 (embedded text encoders),
+        // or 0.17 (multi_regression / numeric_vector, K <= 16 numeric heads).
         let (schema, apis): (&str, &[&'static str]) = if v4 {
-            (SCHEMA_V4, &[API_V4, API_V10, API_V11, API_V12, API_V13, API_V14, API_V15, API_V16])
+            (SCHEMA_V4, &[API_V4, API_V10, API_V11, API_V12, API_V13, API_V14, API_V15, API_V16, API_V17])
         } else if v3 {
             (SCHEMA_V3, &[API_V3])
         } else {
@@ -677,18 +687,21 @@ impl Contract {
         let Some(api) = api.filter(|_| s["schema"] == schema && s["task"] == m["task"]) else {
             return Err(err("unsupported or contradictory serving contract"));
         };
-        if m.get(TEXT_ENCODERS_KEY).is_some() && api != API_V16 {
+        if (task == "multi_regression" || m.get(MULTI_REGRESSION_KEY).is_some()) && api != API_V17 {
+            return Err(err(MULTI_REGRESSION_NEEDS));
+        }
+        if m.get(TEXT_ENCODERS_KEY).is_some() && !matches!(api, API_V16 | API_V17) {
             return Err(err(TEXT_ENCODERS_NEEDS));
         }
         if let Some(reason) = rt015_only_reason(m) {
-            if !matches!(api, API_V15 | API_V16) {
+            if !matches!(api, API_V15 | API_V16 | API_V17) {
                 return Err(err(reason));
             }
         }
-        if m.get(NATIVE_TEXT_KEY).is_some() && !matches!(api, API_V14 | API_V15 | API_V16) {
+        if m.get(NATIVE_TEXT_KEY).is_some() && !matches!(api, API_V14 | API_V15 | API_V16 | API_V17) {
             return Err(err(NATIVE_TEXT_NEEDS));
         }
-        if m.get(PLR_DCN_KEY).is_some() && !matches!(api, API_V14 | API_V15 | API_V16) {
+        if m.get(PLR_DCN_KEY).is_some() && !matches!(api, API_V14 | API_V15 | API_V16 | API_V17) {
             return Err(err(PLR_DCN_NEEDS));
         }
         if m.get("leaf_trees")
@@ -696,22 +709,22 @@ impl Contract {
             .and_then(|b| b.get("rule"))
             .and_then(J::as_str)
             == Some("residual")
-            && !matches!(api, API_V14 | API_V15 | API_V16)
+            && !matches!(api, API_V14 | API_V15 | API_V16 | API_V17)
         {
             return Err(err(LEAF_RESIDUAL_NEEDS));
         }
-        if m.get(LINEAR_BASE_KEY).is_some() && !matches!(api, API_V12 | API_V13 | API_V14 | API_V15 | API_V16) {
+        if m.get(LINEAR_BASE_KEY).is_some() && !matches!(api, API_V12 | API_V13 | API_V14 | API_V15 | API_V16 | API_V17) {
             return Err(err(LINEAR_BASE_NEEDS));
         }
         if SECTION_KEYS.iter().any(|k| m.get(*k).is_some())
-            && !matches!(api, API_V11 | API_V12 | API_V13 | API_V14 | API_V15 | API_V16)
+            && !matches!(api, API_V11 | API_V12 | API_V13 | API_V14 | API_V15 | API_V16 | API_V17)
         {
             return Err(err("the rate-trees, leaf-trees and pattern sections need tfp-runtime-0.11"));
         }
-        if m.get(DERIVED_FEATURES_KEY).is_some() && !matches!(api, API_V13 | API_V14 | API_V15 | API_V16) {
+        if m.get(DERIVED_FEATURES_KEY).is_some() && !matches!(api, API_V13 | API_V14 | API_V15 | API_V16 | API_V17) {
             return Err(err(DERIVED_FEATURES_NEEDS));
         }
-        let new_task = matches!(task, "ordinal" | "count" | "multilabel" | "ranking");
+        let new_task = matches!(task, "ordinal" | "count" | "multilabel" | "ranking" | "multi_regression");
         if !(new_task || matches!(task, "binary" | "multiclass" | "regression")) {
             return Err(err("task or derived-input contract is not qualified"));
         }
@@ -795,9 +808,9 @@ impl Contract {
                 .as_str()
                 .filter(|n| !n.is_empty())
                 .ok_or_else(|| err("invalid contract input name"))?;
-            // SDK 0.16 embedded text: self-contained pure-Rust in-file encoder (`embedded_text` policy, downloadable).
+            // SDK 0.16+ embedded text: self-contained pure-Rust in-file encoder (`embedded_text` policy, downloadable).
             if vectors && c["kind"] == "vector" && p.get("embedded_text").is_some() {
-                if api != API_V16 {
+                if !matches!(api, API_V16 | API_V17) {
                     return Err(err(TEXT_ENCODERS_NEEDS));
                 }
                 let field = c["name"].as_str().unwrap_or_default();
@@ -909,6 +922,7 @@ impl Contract {
             ("labels", "multilabel"),
             ("temperatures", "multilabel"),
             ("ranking", "ranking"),
+            (MULTI_REGRESSION_KEY, "multi_regression"),
         ] {
             if m.get(key).is_some() && task != owner {
                 return Err(err(format!("fitted {key} belongs to another task")));
@@ -991,6 +1005,86 @@ impl Contract {
                     let t = finite_list(t)?;
                     if t.len() != fitted.len() || t.iter().any(|&v| v <= 0.0 || v > 1e6) {
                         return Err(err("invalid fitted label temperatures"));
+                    }
+                }
+            }
+            "multi_regression" => {
+                output("numeric_vector")?;
+                numeric()?;
+                let mr = object(
+                    &m[MULTI_REGRESSION_KEY],
+                    &[
+                        "targets",
+                        "target_mean",
+                        "target_scale",
+                        "target_transform",
+                        "target_transform_scale",
+                        "target_transform_lambda",
+                    ],
+                )?;
+                let targets = array(&m[MULTI_REGRESSION_KEY]["targets"])?;
+                if targets.len() < 2
+                    || targets.len() > tfp_rt::MAX_MULTI_REGRESSION_TARGETS
+                    || s["target_columns"] != m[MULTI_REGRESSION_KEY]["targets"]
+                {
+                    return Err(err("multi_regression targets contradict the contract"));
+                }
+                let k = targets.len();
+                let mut seen = BTreeSet::new();
+                for t in targets {
+                    let t = t.as_str().ok_or_else(|| err("invalid fitted target column"))?;
+                    if !column_name(t) || !seen.insert(t) || distinct.contains(t) {
+                        return Err(err("invalid fitted target column"));
+                    }
+                }
+                let means = finite_list(&m[MULTI_REGRESSION_KEY]["target_mean"])?;
+                let scales = finite_list(&m[MULTI_REGRESSION_KEY]["target_scale"])?;
+                if means.len() != k || scales.len() != k || scales.iter().any(|&v| v <= 0.0) {
+                    return Err(err("invalid multi_regression target_mean/target_scale"));
+                }
+                if let Some(sc_v) = mr.get("target_transform_scale").filter(|v| !v.is_null()) {
+                    let arr = array(sc_v)?;
+                    if arr.len() != k {
+                        return Err(err("invalid multi_regression target_transform_scale"));
+                    }
+                    for item in arr {
+                        if !item.is_null() && !item.as_f64().map_or(false, |x| x.is_finite() && x > 0.0) {
+                            return Err(err("invalid multi_regression target_transform_scale"));
+                        }
+                    }
+                }
+                if let Some(lam_v) = mr.get("target_transform_lambda").filter(|v| !v.is_null()) {
+                    let arr = array(lam_v)?;
+                    if arr.len() != k {
+                        return Err(err("invalid multi_regression target_transform_lambda"));
+                    }
+                    for item in arr {
+                        if !item.is_null() && !item.as_f64().map_or(false, |x| x.is_finite()) {
+                            return Err(err("invalid multi_regression target_transform_lambda"));
+                        }
+                    }
+                }
+                if let Some(tt_v) = mr.get("target_transform").filter(|v| !v.is_null()) {
+                    let arr = array(tt_v)?;
+                    if arr.len() != k {
+                        return Err(err("invalid multi_regression target_transform"));
+                    }
+                    for (j, item) in arr.iter().enumerate() {
+                        match item.as_str() {
+                            Some("none" | "log1p" | "signed_log1p") => {}
+                            Some("yeo_johnson") => {
+                                let lam_ok = mr
+                                    .get("target_transform_lambda")
+                                    .and_then(J::as_array)
+                                    .and_then(|a| a.get(j))
+                                    .and_then(J::as_f64)
+                                    .map_or(false, |x| x.is_finite());
+                                if !lam_ok {
+                                    return Err(err("multi_regression yeo_johnson head needs finite target_transform_lambda"));
+                                }
+                            }
+                            _ => return Err(err("invalid multi_regression target_transform")),
+                        }
                     }
                 }
             }
@@ -1360,10 +1454,11 @@ fn raw_field_inputs(m: &J) -> Result<(Vec<J>, BTreeSet<String>)> {
     // Wider than 32, or 0 (no projection), only under tfp-serving/4 / tfp-runtime-0.10+, so a 0.8 / 0.9 reader never
     // half-reads such a file.
     let wide = m["serving"]["schema"] == SCHEMA_V4
-        && [API_V10, API_V11, API_V12, API_V13, API_V14, API_V15, API_V16]
+        && [API_V10, API_V11, API_V12, API_V13, API_V14, API_V15, API_V16, API_V17]
             .iter()
             .any(|a| m["serving"]["runtime_api"] == *a);
-    let embedded_ok = m["serving"]["schema"] == SCHEMA_V4 && m["serving"]["runtime_api"] == API_V16;
+    let embedded_ok = m["serving"]["schema"] == SCHEMA_V4
+        && matches!(m["serving"]["runtime_api"].as_str(), Some(API_V16 | API_V17));
     let vectors = array(&m["vector_fields"])?;
     if vectors.is_empty() || vectors.len() > 16 {
         return Err(err("invalid vector field count"));
@@ -2366,59 +2461,65 @@ pub fn load(bytes: &[u8], verified: bool) -> Result<Option<Contract>> {
     let v4 = m["serving"]["schema"] == SCHEMA_V4;
     let v3 = m["serving"]["schema"] == SCHEMA_V3;
     let v2 = m["serving"]["schema"] == SCHEMA_V2 || v3 || v4;
-    // Embedded text encoders under serving/4 are valid only under tfp-runtime-0.16 (checked before older rules).
+    // Multi-target regression under serving/4 is valid strictly under tfp-runtime-0.17 (checked first).
+    if (m["task"] == "multi_regression" || m.get(MULTI_REGRESSION_KEY).is_some())
+        && m["serving"]["runtime_api"] != API_V17
+    {
+        return Err(err(MULTI_REGRESSION_NEEDS));
+    }
+    // Embedded text encoders under serving/4 are valid under tfp-runtime-0.16 and 0.17 (checked before older rules).
     if (m.get(TEXT_ENCODERS_KEY).is_some()
         || h["arrays"]
             .as_object()
             .map_or(false, |a| a.keys().any(|k| k.starts_with("text_enc."))))
-        && m["serving"]["runtime_api"] != API_V16
+        && !matches!(m["serving"]["runtime_api"].as_str(), Some(API_V16 | API_V17))
     {
         return Err(err(TEXT_ENCODERS_NEEDS));
     }
     // tfp-runtime-0.15+ features (checked before 0.14/0.13/0.12 rules so older APIs get the highest requirement).
     if let Some(reason) = rt015_only_reason(m) {
-        if !matches!(m["serving"]["runtime_api"].as_str(), Some(API_V15 | API_V16)) {
+        if !matches!(m["serving"]["runtime_api"].as_str(), Some(API_V15 | API_V16 | API_V17)) {
             return Err(err(reason));
         }
     }
-    // The linear base is valid under tfp-runtime-0.12 through 0.16. Decided from the file's label alone, before any
+    // The linear base is valid under tfp-runtime-0.12 through 0.17. Decided from the file's label alone, before any
     // key, array or section is read: its manifest key or its array under an older label refuses the file with the reason.
     if (m.get(LINEAR_BASE_KEY).is_some() || h["arrays"].get(SECTION_BASE_ARRAY).is_some())
-        && !matches!(m["serving"]["runtime_api"].as_str(), Some(API_V12 | API_V13 | API_V14 | API_V15 | API_V16))
+        && !matches!(m["serving"]["runtime_api"].as_str(), Some(API_V12 | API_V13 | API_V14 | API_V15 | API_V16 | API_V17))
     {
         return Err(err(LINEAR_BASE_NEEDS));
     }
-    // Derived features under serving/4 are valid under tfp-runtime-0.13 through 0.16.
+    // Derived features under serving/4 are valid under tfp-runtime-0.13 through 0.17.
     if m.get(DERIVED_FEATURES_KEY).is_some()
-        && !matches!(m["serving"]["runtime_api"].as_str(), Some(API_V13 | API_V14 | API_V15 | API_V16))
+        && !matches!(m["serving"]["runtime_api"].as_str(), Some(API_V13 | API_V14 | API_V15 | API_V16 | API_V17))
     {
         return Err(err(DERIVED_FEATURES_NEEDS));
     }
-    // Native text (`native_text` / `ntr<i>.*`) is valid under tfp-runtime-0.14 through 0.16.
+    // Native text (`native_text` / `ntr<i>.*`) is valid under tfp-runtime-0.14 through 0.17.
     if (m.get(NATIVE_TEXT_KEY).is_some()
         || h["arrays"]
             .as_object()
             .map_or(false, |a| a.keys().any(|k| is_native_array(k))))
-        && !matches!(m["serving"]["runtime_api"].as_str(), Some(API_V14 | API_V15 | API_V16))
+        && !matches!(m["serving"]["runtime_api"].as_str(), Some(API_V14 | API_V15 | API_V16 | API_V17))
     {
         return Err(err(NATIVE_TEXT_NEEDS));
     }
-    // PLR-DCNv2 (`plr_dcn` / `dcn.*` / `dcn<i>.*`) is valid under tfp-runtime-0.14 through 0.16.
+    // PLR-DCNv2 (`plr_dcn` / `dcn.*` / `dcn<i>.*`) is valid under tfp-runtime-0.14 through 0.17.
     if (m.get(PLR_DCN_KEY).is_some()
         || h["arrays"]
             .as_object()
             .map_or(false, |a| a.keys().any(|k| is_plr_dcn_array(k))))
-        && !matches!(m["serving"]["runtime_api"].as_str(), Some(API_V14 | API_V15 | API_V16))
+        && !matches!(m["serving"]["runtime_api"].as_str(), Some(API_V14 | API_V15 | API_V16 | API_V17))
     {
         return Err(err(PLR_DCN_NEEDS));
     }
-    // leaf_trees residual blend is valid under tfp-runtime-0.14 through 0.16.
+    // leaf_trees residual blend is valid under tfp-runtime-0.14 through 0.17.
     if m.get("leaf_trees")
         .and_then(|lt| lt.get("blend"))
         .and_then(|b| b.get("rule"))
         .and_then(J::as_str)
         == Some("residual")
-        && !matches!(m["serving"]["runtime_api"].as_str(), Some(API_V14 | API_V15 | API_V16))
+        && !matches!(m["serving"]["runtime_api"].as_str(), Some(API_V14 | API_V15 | API_V16 | API_V17))
     {
         return Err(err(LEAF_RESIDUAL_NEEDS));
     }
@@ -2457,6 +2558,7 @@ pub fn load(bytes: &[u8], verified: bool) -> Result<Option<Contract>> {
         keys.push(PLR_DCN_KEY);
         keys.push(CLASS_CAL_KEY);
         keys.push(TEXT_ENCODERS_KEY);
+        keys.push(MULTI_REGRESSION_KEY);
         keys.push("decision_threshold");
         keys.push("target_transform_scale");
         keys.push("target_transform_lambda");
@@ -2741,7 +2843,9 @@ mod vector_contract_tests {
         assert_eq!(Contract::from_manifest(&narrow).unwrap().runtime_api, API_V15);
         narrow["serving"]["runtime_api"] = json!(API_V16);
         assert_eq!(Contract::from_manifest(&narrow).unwrap().runtime_api, API_V16);
-        for api in [API_V2, API_V3, "tfp-runtime-0.17"] {
+        narrow["serving"]["runtime_api"] = json!(API_V17);
+        assert_eq!(Contract::from_manifest(&narrow).unwrap().runtime_api, API_V17);
+        for api in [API_V2, API_V3, "tfp-runtime-0.18"] {
             narrow["serving"]["runtime_api"] = json!(api);
             assert!(Contract::from_manifest(&narrow).is_err(), "serving/4 under {api}");
         }

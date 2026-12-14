@@ -43,6 +43,8 @@ int32_t tfp_fork(const TfpSession*,TfpSession**,TfpBuffer*);
 int32_t tfp_set_answer_options(TfpSession*,uint32_t,TfpBuffer*);
 /* Per-row local feature attributions (fast occlusion or antithetic PermSHAP). Zero extra bytes in .tfpb. */
 int32_t tfp_explain(TfpSession*,const uint8_t*,size_t,TfpBuffer*);
+/* Analytical reverse-mode input gradients for numeric columns. Zero extra bytes in .tfpb. */
+int32_t tfp_grad(TfpSession*,const uint8_t*,size_t,TfpBuffer*);
 int32_t tfp_info(const TfpSession*,TfpBuffer*);
 void tfp_destroy(TfpSession*);
 void tfp_buffer_free(TfpBuffer);

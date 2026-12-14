@@ -925,3 +925,272 @@ fn sdk0161_explain_256_rows_and_vector_pair_metadata() {
     assert!(derived_vp.iter().all(|f| f["kind"] != "vector"));
     assert_eq!(raw_vf.len() + derived_vp.len(), all_vf.len());
 }
+
+#[test]
+fn rt016_v82_en_tbpe1_and_multi_tbpe2_epistemic_grad_and_explain_interop() {
+    use tfp_rt::bpe::{TBPE2_FLAG_SPM_METASPACE, TBPE2_MAGIC};
+
+    let f32_arr = |shape: &[usize], vals: Vec<f32>| Array {
+        shape: shape.to_vec(),
+        data: ArrayData::F32(vals),
+    };
+
+    struct SimpleRows {
+        header: Vec<String>,
+        cells: Vec<Vec<String>>,
+    }
+    impl tfp_rt::RowSource for SimpleRows {
+        fn n_rows(&self) -> usize { self.cells.len() }
+        fn header(&self) -> &[String] { &self.header }
+        fn cell(&self, row: usize, col: usize) -> tfp_rt::text::Cell<'_> {
+            tfp_rt::text::Cell::Str(&self.cells[row][col])
+        }
+    }
+
+    let build_v82_ensemble = |use_tbpe2: bool, n_nets: usize, net_idx_only: Option<usize>| -> Vec<u8> {
+        let dim = 32usize;
+        let buckets = 16usize;
+        let mut arrays = BTreeMap::new();
+        let (mut enc_cfg, _) = insert_synth_encoder(&mut arrays, "shared", true, dim);
+        if use_tbpe2 {
+            let mut tbpe2 = Vec::new();
+            let chars: Vec<(u32, u32)> = vec![
+                ('\u{2581}' as u32, 260),
+                ('日' as u32, 261),
+                ('本' as u32, 262),
+                ('語' as u32, 263),
+            ];
+            let merges: Vec<(u32, u32, u32)> = vec![(261, 262, 264)];
+            tbpe2.extend_from_slice(TBPE2_MAGIC);
+            tbpe2.extend_from_slice(&TBPE2_FLAG_SPM_METASPACE.to_le_bytes());
+            tbpe2.extend_from_slice(&(chars.len() as u32).to_le_bytes());
+            tbpe2.extend_from_slice(&(merges.len() as u32).to_le_bytes());
+            tbpe2.extend_from_slice(&2u32.to_le_bytes());
+            tbpe2.extend_from_slice(&1u32.to_le_bytes());
+            for b in 0u32..256 {
+                tbpe2.extend_from_slice(&(4 + b).to_le_bytes());
+            }
+            for (cp, tid) in &chars {
+                tbpe2.extend_from_slice(&cp.to_le_bytes());
+                tbpe2.extend_from_slice(&tid.to_le_bytes());
+            }
+            for (l, r, m) in &merges {
+                tbpe2.extend_from_slice(&l.to_le_bytes());
+                tbpe2.extend_from_slice(&r.to_le_bytes());
+                tbpe2.extend_from_slice(&m.to_le_bytes());
+            }
+            arrays.insert(
+                "text_enc.shared.tokenizer".into(),
+                Array { shape: vec![tbpe2.len()], data: ArrayData::U8(tbpe2) },
+            );
+            enc_cfg["max_tokens"] = json!(32);
+        }
+        // Hybrid native_text + embedded_text + numeric column "price"
+        arrays.insert("ntr0.idf".into(), f32_arr(&[buckets], vec![1.0f32; buckets]));
+        arrays.insert(
+            "ntr0.score".into(),
+            f32_arr(&[1, buckets], (0..buckets).map(|k| ((k % 5) as f32 - 2.0) * 0.25).collect()),
+        );
+        arrays.insert("ntr0.bias".into(), f32_arr(&[1], vec![0.05]));
+        arrays.insert("vec0.mu".into(), f32_arr(&[dim], vec![0.0f32; dim]));
+        arrays.insert("vec0.sd".into(), f32_arr(&[dim], vec![1.0f32; dim]));
+        arrays.insert(
+            "vec0.weight".into(),
+            f32_arr(&[32, dim], (0..32 * dim).map(|k| ((k % 19) as f32 - 9.0) * 0.03).collect()),
+        );
+        arrays.insert("vec0.bias".into(), f32_arr(&[32], vec![0.02f32; 32]));
+        arrays.insert("knots".into(), f32_arr(&[4, 2], vec![0.0, 100.0, -5.0, 5.0, 0.0, 200.0, 0.0, 1.0]));
+        arrays.insert("counts".into(), Array { shape: vec![4], data: ArrayData::I32(vec![2, 2, 2, 2]) });
+        arrays.insert("spline".into(), f32_arr(&[4, 2, 1], vec![0.0, 1.0, -1.0, 1.0, 0.0, 1.0, 0.0, 1.0]));
+
+        let members: Vec<usize> = match net_idx_only {
+            Some(idx) => vec![idx],
+            None => (0..n_nets).collect(),
+        };
+        let count = members.len();
+        let mut nets_meta = Vec::new();
+        for (slot, &m) in members.iter().enumerate() {
+            let pre = if slot == 0 { String::new() } else { format!("net{slot}.") };
+            let shift = (m as f32) * 0.35;
+            if slot > 0 {
+                arrays.insert(format!("{pre}vec0.weight"), f32_arr(&[32, dim], (0..32 * dim).map(|k| ((k % 19) as f32 - 9.0) * 0.03).collect()));
+                arrays.insert(format!("{pre}vec0.bias"), f32_arr(&[32], vec![0.02f32; 32]));
+                arrays.insert(format!("{pre}spline"), f32_arr(&[4, 2, 1], vec![0.0, 1.0, -1.0, 1.0, 0.0, 1.0, 0.0, 1.0]));
+            }
+            arrays.insert(
+                format!("{pre}hidden0.weight"),
+                f32_arr(&[8, 37], (0..8 * 37).map(|k| ((k % 11) as f32 - 5.0) * 0.04 + 0.01 * shift).collect()),
+            );
+            arrays.insert(format!("{pre}hidden0.bias"), f32_arr(&[8], vec![0.02 + 0.03 * shift; 8]));
+            arrays.insert(
+                format!("{pre}head.weight"),
+                f32_arr(&[2, 8], (0..16).map(|k| ((k % 7) as f32 - 3.0) * 0.12 + if k < 8 { -0.08 * shift } else { 0.15 * shift }).collect()),
+            );
+            arrays.insert(format!("{pre}head.bias"), f32_arr(&[2], vec![-0.1 * shift, 0.25 * shift]));
+            nets_meta.push(json!({"layers": ["dense"], "pbld": false}));
+        }
+
+        let nt_outs = ["review__nt_score", "review__nt_len", "review__nt_missing"];
+        let manifest = json!({
+            "format": "tfp-model-v5",
+            "task": "binary",
+            "classes": ["no", "yes"],
+            "columns": [
+                {"name": "price", "kind": "numeric"},
+                {"name": nt_outs[0], "kind": "numeric"},
+                {"name": nt_outs[1], "kind": "numeric"},
+                {"name": nt_outs[2], "kind": "numeric"},
+            ],
+            "feature_layout": {"width": 4},
+            "networks": {"count": count, "nets": nets_meta},
+            "impute": {"numeric": [0, 1, 2, 3], "median": [50.0, 0.0, 0.0, 0.0], "indicators": []},
+            "native_text": {
+                "spec": "tfp-native-text-v1",
+                "reader": "tfp-text-v2",
+                "readers": [{
+                    "column": "review",
+                    "array_prefix": "ntr0",
+                    "buckets": buckets,
+                    "projection": 0,
+                    "score": 1,
+                    "score_kind": "logit",
+                    "outputs": nt_outs,
+                }]
+            },
+            "vector_fields": [{
+                "name": "review__emb",
+                "kind": "vector",
+                "dimension": dim,
+                "array_prefix": "vec0",
+                "spec": "tfp-vec-v1",
+                "projection_width": 32,
+                "missing_indicator": true,
+                "embedded_encoder": "shared",
+                "text_column": "review",
+                "max_tokens": 32,
+            }],
+            "text_encoders": {"shared": enc_cfg},
+            "student": {
+                "n_classes": 2,
+                "depth": 1,
+                "continuous": [0, 1, 2, 3],
+                "coded": [],
+                "target_mean": 0.0,
+                "target_scale": 1.0,
+                "q9_levels": [0.1, 0.2, 0.3, 0.4, 0.5, 0.6, 0.7, 0.8, 0.9],
+            },
+            "serving": {
+                "schema": "tfp-serving/4",
+                "runtime_api": "tfp-runtime-0.16",
+                "input_columns": ["price", "review"],
+                "task": "binary",
+                "output_kind": "event_probability",
+                "classes": [
+                    {"index": 0, "canonical": "no", "label": {"type": "string", "value": "no"}},
+                    {"index": 1, "canonical": "yes", "label": {"type": "string", "value": "yes"}},
+                ],
+                "positive_class_index": 1,
+                "preprocessing": {
+                    "schema": "tfp-preprocess/1",
+                    "extra_columns": "ignore",
+                    "columns": [
+                        {"name": "price", "accepted_types": ["string", "number", "boolean"], "absent": "error", "null": "as_missing", "invalid": "as_missing"},
+                        {"name": "review", "accepted_types": ["string", "number", "boolean"], "absent": "error", "null": "as_missing", "invalid": "as_missing",
+                         "embedded_text": {"field": "review__emb", "dimension": dim, "encoder": "shared"}}
+                    ]
+                }
+            }
+        });
+        build_tfpb(&manifest, &arrays)
+    };
+
+    for (label, use_tbpe2, text_a, text_b) in [
+        ("v82_en_tbpe1", false, "CONFIDENTIAL_EN_PII net loss of -$18.4M", "record quarterly profit +$25M"),
+        ("v82_multi_tbpe2", true, "秘密の日本語テスト €999 net loss", "日本語 利益 テスト +100"),
+    ] {
+        let ens_bytes = build_v82_ensemble(use_tbpe2, 3, None);
+        let mut sess = Session::load(&ens_bytes, &bundle1_receipt(&ens_bytes)).unwrap();
+        let rows = json!([
+            {"price": 42.5, "review": text_a},
+            {"price": 78.0, "review": text_b},
+        ]);
+        let req_bytes = serde_json::to_vec(&rows).unwrap();
+        let ans: J = serde_json::from_slice(&sess.predict_json(&req_bytes, None).unwrap()).unwrap();
+
+        // 1) Exact epistemic_std vs individual single-member binary log-odds (z1 - z0)
+        let mut member_logits: Vec<Vec<f64>> = vec![Vec::new(); 2];
+        for m in 0..3 {
+            let mb = build_v82_ensemble(use_tbpe2, 1, Some(m));
+            let rt_m = tfp_rt::Model::from_bytes(&mb, tfp_rt::Mode::Int8Resident).unwrap();
+            let parsed = SimpleRows {
+                header: vec!["price".into(), "review".into()],
+                cells: vec![
+                    vec!["42.5".into(), text_a.into()],
+                    vec!["78.0".into(), text_b.into()],
+                ],
+            };
+            let z = rt_m.try_logits(&parsed, tfp_rt::Threads::One).unwrap();
+            for r in 0..2 {
+                member_logits[r].push((z[r * 2 + 1] - z[r * 2]) as f64);
+            }
+        }
+        for r in 0..2 {
+            let ep = ans["predictions"][r]["epistemic_std"].as_f64().unwrap();
+            let mean = member_logits[r].iter().sum::<f64>() / 3.0;
+            let expected = (member_logits[r].iter().map(|v| (v - mean).powi(2)).sum::<f64>() / 3.0).sqrt();
+            assert!(expected > 1e-4, "{label} row {r}: expected non-trivial spread");
+            assert!(
+                (ep - expected).abs() < 1e-6,
+                "{label} row {r}: epistemic_std={ep} vs exact={expected}"
+            );
+        }
+
+        // 2) Exact analytical gradient for numeric column "price" alongside text column "review"
+        let g_req = serde_json::to_vec(&json!({"rows": [{"price": 42.5, "review": text_a}]})).unwrap();
+        let g_doc: J = serde_json::from_slice(&sess.grad_json(&g_req).unwrap()).unwrap();
+        assert_eq!(g_doc["numeric_features"], json!(["price"]), "{label}: only numeric cols in grad");
+        let g_price = g_doc["gradients"][0]["grad"]["price"].as_f64().unwrap();
+        let eps = 1e-2f64;
+        let p_plus: J = serde_json::from_slice(
+            &sess.predict_json(&serde_json::to_vec(&json!([{"price": 42.5 + eps, "review": text_a}])).unwrap(), None).unwrap(),
+        ).unwrap();
+        let p_minus: J = serde_json::from_slice(
+            &sess.predict_json(&serde_json::to_vec(&json!([{"price": 42.5 - eps, "review": text_a}])).unwrap(), None).unwrap(),
+        ).unwrap();
+        let fd = (p_plus["predictions"][0]["probabilities"][1].as_f64().unwrap()
+            - p_minus["predictions"][0]["probabilities"][1].as_f64().unwrap())
+            / (2.0 * eps);
+        let tol = 1e-4_f64.max(1e-3 * fd.abs());
+        assert!(
+            (g_price - fd).abs() <= tol,
+            "{label}: analytical grad={g_price} vs fd={fd}"
+        );
+
+        // 3) Explain (fast & accurate) with PII redaction and efficiency
+        for mode in ["fast", "accurate"] {
+            let e_req = serde_json::to_vec(&json!({
+                "rows": [{"price": 42.5, "review": text_a}],
+                "background": [{"price": 78.0, "review": text_b}],
+                "mode": mode,
+                "permutations": 8,
+                "seed": 42,
+            })).unwrap();
+            let e_bytes = sess.explain_json(&e_req).unwrap();
+            let e_str = std::str::from_utf8(&e_bytes).unwrap();
+            assert!(!e_str.contains("CONFIDENTIAL_EN_PII"), "{label} {mode} leaked EN PII");
+            assert!(!e_str.contains("秘密の日本語テスト"), "{label} {mode} leaked CJK PII");
+            let e_doc: J = serde_json::from_slice(&e_bytes).unwrap();
+            let ex = &e_doc["explanations"][0];
+            let pred = ex["prediction"].as_f64().unwrap();
+            let base = ex["base_value"].as_f64().unwrap();
+            let sum = ex["sum_contributions"].as_f64().unwrap();
+            assert!(pred.is_finite() && base.is_finite() && sum.is_finite());
+            if mode == "accurate" {
+                assert!((base + sum - pred).abs() < 1e-8, "{label} {mode} efficiency violated");
+            }
+            let drivers = ex["top_drivers"].as_array().unwrap();
+            let rev = drivers.iter().find(|d| d["feature"] == "review").expect("review driver");
+            assert!(rev["value"].is_null(), "{label} {mode}: text driver value must be null");
+        }
+    }
+}

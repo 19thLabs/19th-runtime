@@ -88,6 +88,15 @@ pub fn gelu(a: f32) -> f32 {
     (0.5f32 * a) * (1.0f32 + e)
 }
 
+/// Exact analytical derivative of GELU(z) = 0.5 * z * (1 + erf(z / sqrt(2))) in float64:
+/// d/dz GELU(z) = 0.5 * (1 + erf(z / sqrt(2))) + (z / sqrt(2 * pi)) * exp(-0.5 * z^2).
+#[inline]
+pub fn gelu_deriv(z: f64) -> f64 {
+    const INV_SQRT2: f64 = std::f64::consts::FRAC_1_SQRT_2;
+    const INV_SQRT_2PI: f64 = 0.39894228040143267794; // 1 / sqrt(2 * pi)
+    0.5 * (1.0 + erf(z * INV_SQRT2)) + z * INV_SQRT_2PI * (-0.5 * z * z).exp()
+}
+
 // ------------------------------------------------------------------------------------------------ fast GELU
 // erf(x) ~ x * P(x^2) / Q(x^2) on x clamped to [-4, 4] (the rational approximation Eigen and TensorFlow use for
 // float erf), evaluated here in f64 so its only error is the approximation's own: max |error| 6.5e-8 against

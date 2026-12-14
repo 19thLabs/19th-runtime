@@ -338,6 +338,32 @@ pub unsafe extern "C" fn tfp_explain(
         }
     }
 }
+/// Analytical reverse-mode input gradients (`Session::grad_json`). Zero extra bytes required in `.tfpb`.
+#[no_mangle]
+pub unsafe extern "C" fn tfp_grad(
+    handle: *mut Session,
+    request: *const u8,
+    n: usize,
+    out: *mut Buffer,
+) -> i32 {
+    if out.is_null() {
+        return 1;
+    }
+    *out = Buffer::empty();
+    match guard(|| {
+        let s = handle.as_mut().ok_or_else(|| err("null model handle"))?;
+        s.grad_json(bytes(request, n, crate::MAX_REQUEST_BYTES)?)
+    }) {
+        Ok(v) => {
+            *out = Buffer::owned(v);
+            0
+        }
+        Err(e) => {
+            *out = Buffer::owned(e.to_string().into_bytes());
+            1
+        }
+    }
+}
 /// Null-safe. A non-null handle must come from tfp_create and be destroyed exactly once.
 #[no_mangle]
 pub unsafe extern "C" fn tfp_destroy(handle: *mut Session) {

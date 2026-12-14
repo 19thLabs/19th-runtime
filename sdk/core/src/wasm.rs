@@ -69,6 +69,13 @@ impl BrowserModel {
             .map_err(|e| JsValue::from_str(&e.to_string()))?;
         String::from_utf8(bytes).map_err(|e| JsValue::from_str(&e.to_string()))
     }
+    pub fn grad(&mut self, request: &str) -> std::result::Result<String, JsValue> {
+        let bytes = self
+            .session
+            .grad_json(request.as_bytes())
+            .map_err(|e| JsValue::from_str(&e.to_string()))?;
+        String::from_utf8(bytes).map_err(|e| JsValue::from_str(&e.to_string()))
+    }
     pub fn fork(&self) -> BrowserModel {
         BrowserModel {
             session: self.session.fork(),

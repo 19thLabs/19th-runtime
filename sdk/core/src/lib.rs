@@ -4,6 +4,7 @@ mod backend;
 mod columns;
 pub mod explain;
 pub mod ffi;
+pub mod grad;
 mod json_answers;
 mod json_rows;
 mod request;
@@ -75,13 +76,14 @@ pub struct Session {
     plan: Plan,
     logits: Vec<f32>,
     scores: Vec<i32>,
+    epistemic: Vec<f64>,
     /// Each categorical input's column, name and fitted levels, matched by the runtime's own rule (tfp_rt::prep::Levels)
     /// so the unseen counts name exactly the cells the model coded as unseen.
     categories: std::sync::Arc<Vec<(usize, String, tfp_rt::prep::Levels)>>,
     /// This handle's answer option bits (0: the default answers); a fork starts with its source's.
     answer_options: u32,
 }
-const DATETIME_V1_APIS: [&str; 10] = [
+const DATETIME_V1_APIS: [&str; 11] = [
     serving::API_V2,
     serving::API_V3,
     serving::API_V4,
@@ -92,6 +94,7 @@ const DATETIME_V1_APIS: [&str; 10] = [
     serving::API_V14,
     serving::API_V15,
     serving::API_V16,
+    serving::API_V17,
 ];
 impl Session {
     /// Open a standalone `.tfpb` model without an external integrity receipt.
@@ -139,6 +142,7 @@ impl Session {
                             | "tfp-runtime-0.14"
                             | "tfp-runtime-0.15"
                             | "tfp-runtime-0.16"
+                            | "tfp-runtime-0.17"
                     )
                 )
             {
@@ -306,6 +310,7 @@ impl Session {
             plan,
             logits: Vec::new(),
             scores: Vec::new(),
+            epistemic: Vec::new(),
             categories: std::sync::Arc::new(categories),
             answer_options: 0,
         })
@@ -326,6 +331,7 @@ impl Session {
             request_order: self.request_order.clone(),
             logits: Vec::new(),
             scores: Vec::new(),
+            epistemic: Vec::new(),
             categories: self.categories.clone(),
             answer_options: self.answer_options,
         }
@@ -342,7 +348,10 @@ impl Session {
     pub fn info(&self) -> J {
         let m = self.model.manifest();
         let (file_bytes, weight_bytes, mode, networks) = self.model.summary();
-        let mut info = json!({"sdk_version":env!("CARGO_PKG_VERSION"),"column_packet_versions":[1,2],"runtime_version":"0.10.0","runtime_api":self.runtime_api(),"supported_runtime_apis":serving::RUNTIME_APIS,"task":format!("{:?}",self.model.task()).to_lowercase(),"columns":self.header.as_ref(),"classes":m.get("classes"),"labels":m.get("labels"),"model_bytes":file_bytes,"weight_bytes":weight_bytes,"mode":mode,"networks":networks,"manifest_format":m["format"],"output_width":self.model.n_out(),"limits":{"request_bytes":MAX_REQUEST_BYTES,"rows":MAX_ROWS,"cells":MAX_CELLS,"kernel_block_rows":BLOCK,"explain_rows":explain::MAX_EXPLAIN_ROWS},"quantiles_available":matches!(self.model.task(),Task::Regression|Task::Count)&&m["quantiles_trained"].as_bool().unwrap_or(true)});
+        let mut info = json!({"sdk_version":env!("CARGO_PKG_VERSION"),"column_packet_versions":[1,2],"runtime_version":"0.10.0","runtime_api":self.runtime_api(),"supported_runtime_apis":serving::RUNTIME_APIS,"task":self.model.task().as_str(),"columns":self.header.as_ref(),"classes":m.get("classes"),"labels":m.get("labels"),"model_bytes":file_bytes,"weight_bytes":weight_bytes,"mode":mode,"networks":networks,"manifest_format":m["format"],"output_width":self.model.n_out(),"limits":{"request_bytes":MAX_REQUEST_BYTES,"rows":MAX_ROWS,"cells":MAX_CELLS,"kernel_block_rows":BLOCK,"explain_rows":explain::MAX_EXPLAIN_ROWS},"quantiles_available":matches!(self.model.task(),Task::Regression|Task::Count)&&m["quantiles_trained"].as_bool().unwrap_or(true)});
+        if self.model.task() == Task::MultiRegression {
+            info["target_columns"] = m["multi_regression"]["targets"].clone();
+        }
         info["self_contained"] = json!(self.contract.is_some());
         // Request text versions `predict_request` reads for this model; empty when it never answers for it.
         info["request_versions"] = if self.request_ok { json!([1]) } else { json!([]) };
@@ -365,6 +374,22 @@ impl Session {
     }
     fn runtime_api(&self) -> &'static str {
         self.contract.as_ref().map_or(RUNTIME_API, |c| c.runtime_api)
+    }
+    /// Whether this session emits `epistemic_std` in JSON/TPA1 answers: true for every `M >= 2`
+    /// ensemble except legacy `tfp-serving/1` (`tfp-runtime-0.6`, pinned byte-for-byte to SDK 0.6.1)
+    /// and legacy pre-v4 contractless files. All `tfp-serving/2..4` (`0.7..0.17`) and all `v4`/`v5`
+    /// files (including all `v0.13.x` `.tfpb` models) emit `epistemic_std`.
+    fn emit_epistemic_std(&self) -> bool {
+        if self.model.ensemble_member_count() < 2 {
+            return false;
+        }
+        match self.contract.as_ref() {
+            Some(c) => c.runtime_api != serving::API,
+            None => matches!(
+                self.model.manifest().get("format").and_then(J::as_str),
+                Some("tfp-model-v4" | "tfp-model-v5")
+            ),
+        }
     }
     /// Ranking spans the whole request, across all internal blocks.
     pub fn predict_json(&mut self, request: &[u8], point: Option<Point>) -> Result<Vec<u8>> {
@@ -695,25 +720,39 @@ impl Session {
         self.scratch.take_invalid_dates(); // nothing from an earlier request that failed after reading
         self.logits.resize(nrows * no, 0.0);
         self.scores.resize(nrows * no, 0);
+        let track_ep = self.emit_epistemic_std();
+        let ew = self.model.epistemic_width();
+        if track_ep {
+            self.epistemic.resize(nrows * ew, 0.0);
+        }
         for start in (0..nrows).step_by(BLOCK) {
             let n = (nrows - start).min(BLOCK);
-            self.model.evaluate(
+            let ep_slice = if track_ep {
+                Some(&mut self.epistemic[start * ew..(start + n) * ew])
+            } else {
+                None
+            };
+            self.model.evaluate_with_epistemic(
                 &self.plan,
                 records,
                 start,
                 n,
+                point,
                 &mut self.scratch,
                 &mut self.logits[start * no..(start + n) * no],
                 &mut self.scores[start * no..(start + n) * no],
+                ep_slice,
             )?;
         }
         let sections = self.model.sections(Some(records))?;
-        let out = self.model.answer(
+        let ep_arg = track_ep.then(|| std::mem::take(&mut self.epistemic));
+        let out = self.model.answer_with_epistemic(
             std::mem::take(&mut self.logits),
             &self.scores,
             point,
             groups,
             sections,
+            ep_arg,
         )?;
         let candidates = if task == Task::Ranking {
             m["ranking"]["candidate_id"].as_str().map(|c| {
@@ -730,6 +769,9 @@ impl Session {
             None
         };
         let mut metadata = json!({"classes":m.get("classes"),"labels":m.get("labels"),"ordinal_values":m.get("ordinal").and_then(|v|v.get("values")),"diagnostics":{"absent_columns":missing,"unseen_category_counts":unseen},"runtime_api":self.runtime_api()});
+        if task == Task::MultiRegression {
+            metadata["target_columns"] = m["multi_regression"]["targets"].clone();
+        }
         if let Some(drift) = self.model.vector_drift(&self.plan, records)? {
             metadata["diagnostics"]["vector_drift"] = drift;
         }
@@ -772,6 +814,9 @@ impl Session {
             )
         };
         self.logits = out.logits;
+        if track_ep {
+            self.epistemic = out.epistemic_std;
+        }
         answer
     }
 }

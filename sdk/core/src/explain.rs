@@ -57,6 +57,8 @@ struct ExplainRequest {
     seed: Option<u64>,
     #[serde(default)]
     target_class: Option<J>,
+    #[serde(default)]
+    target_head: Option<J>,
 }
 
 /// One logical explainable feature, mapping to 1 header column (or 2 columns for a `"both"`
@@ -376,6 +378,17 @@ fn resolve_target_index(
                 .unwrap_or_else(|| json!(idx));
             Ok((idx, name))
         }
+        Task::MultiRegression => {
+            if requested.is_some() && !matches!(requested, Some(J::Null)) {
+                return Err(err("use target_head (not target_class) for multi_regression models"));
+            }
+            let name = m["multi_regression"]["targets"]
+                .as_array()
+                .and_then(|a| a.first())
+                .cloned()
+                .unwrap_or_else(|| json!(0));
+            Ok((0, name))
+        }
         Task::Regression | Task::Count | Task::Ranking => {
             if requested.is_some() && !matches!(requested, Some(J::Null)) {
                 return Err(err("target_class is not supported for scalar tasks"));
@@ -438,7 +451,63 @@ fn scalar_of(task: Task, out: &Output, r: usize, target_idx: usize) -> f64 {
             }
         }
         Task::Ranking => out.score[r],
+        Task::MultiRegression => out.prediction[r * out.n_out + target_idx],
         Task::Regression | Task::Count => out.prediction[r],
+    }
+}
+
+fn multi_regression_targets(m: &J, n_out: usize) -> Vec<String> {
+    m["multi_regression"]["targets"]
+        .as_array()
+        .map(|arr| {
+            arr.iter()
+                .enumerate()
+                .map(|(i, v)| v.as_str().map(str::to_owned).unwrap_or_else(|| format!("y{i}")))
+                .collect()
+        })
+        .unwrap_or_else(|| (0..n_out).map(|i| format!("y{i}")).collect())
+}
+
+fn resolve_target_head(m: &J, n_out: usize, requested: &J) -> Result<(usize, String)> {
+    let targets = multi_regression_targets(m, n_out);
+    if let Some(s) = requested.as_str() {
+        let idx = targets
+            .iter()
+            .position(|t| t == s)
+            .ok_or_else(|| err(format!("unknown multi_regression target_head: {s}")))?;
+        return Ok((idx, targets[idx].clone()));
+    }
+    if let Some(u) = requested.as_u64().and_then(|x| usize::try_from(x).ok()) {
+        if u < targets.len() {
+            return Ok((u, targets[u].clone()));
+        }
+        return Err(err("target_head index out of range"));
+    }
+    Err(err("invalid target_head"))
+}
+
+/// Balance fast marginal occlusion residuals so `base_value + sum(contrib) == prediction`
+/// while preserving null players (`raw == 0 -> 0`) and exact raw occlusion on additive models.
+fn rebalance_fast_efficiency(contrib: &mut [f64], pred: f64, base_value: f64) {
+    let d = contrib.len();
+    if d == 0 {
+        return;
+    }
+    let sum_raw: f64 = contrib.iter().sum();
+    let residual = (pred - base_value) - sum_raw;
+    if residual.abs() <= 1e-15 {
+        return;
+    }
+    let sum_abs: f64 = contrib.iter().map(|v| v.abs()).sum();
+    if sum_abs > 1e-12 {
+        for c in contrib.iter_mut() {
+            *c += residual * (c.abs() / sum_abs);
+        }
+    } else {
+        let share = residual / (d as f64);
+        for c in contrib.iter_mut() {
+            *c += share;
+        }
     }
 }
 
@@ -541,6 +610,25 @@ impl Session {
         Ok(out)
     }
 
+    fn score_multi_matrix(&mut self, rows: &[Vec<J>]) -> Result<Vec<f64>> {
+        if rows.is_empty() {
+            return Ok(Vec::new());
+        }
+        let width = self.input_cell_width()?;
+        let no = self.model.n_out();
+        let max_chunk = (crate::MAX_CELLS / width.max(1))
+            .min(crate::MAX_CELLS / no.max(1))
+            .min(crate::MAX_ROWS)
+            .max(1);
+        let mut scores = Vec::with_capacity(rows.len() * no);
+        for chunk in rows.chunks(max_chunk) {
+            let out = self.eval_raw_rows(chunk, None, None)?;
+            scores.extend_from_slice(&out.prediction);
+            self.logits = out.logits;
+        }
+        Ok(scores)
+    }
+
     fn score_matrix(
         &mut self,
         rows: &[Vec<J>],
@@ -601,6 +689,26 @@ impl Session {
         let d = groups.len();
         let task = self.model.task();
         let group_col = ranking_group_index(self);
+
+        let has_target_head = req.target_head.as_ref().map_or(false, |v| !v.is_null());
+        let has_target_class = req.target_class.as_ref().map_or(false, |v| !v.is_null());
+        if has_target_head && has_target_class {
+            return Err(err("specify either target_head or target_class, not both"));
+        }
+        if has_target_head && task != Task::MultiRegression {
+            return Err(err("target_head is supported only for multi_regression models"));
+        }
+        if has_target_class && task == Task::MultiRegression {
+            return Err(err("use target_head (not target_class) for multi_regression models"));
+        }
+        let explicit_mr_head: Option<(usize, String)> = if task == Task::MultiRegression {
+            match req.target_head.as_ref().filter(|v| !v.is_null()) {
+                Some(v) => Some(resolve_target_head(self.model.manifest(), self.model.n_out(), v)?),
+                None => None,
+            }
+        } else {
+            None
+        };
 
         let (bg_maps, bg_source) = match req.background {
             Some(bg) if !bg.is_empty() => {
@@ -696,6 +804,241 @@ impl Session {
         }
 
         let orig_out = self.eval_raw_rows(&x_rows, None, group_col)?;
+
+        let reported_bg_rows = if mode == "fast" {
+            bg_rows.len().min(16)
+        } else {
+            bg_rows.len().min(perms * 2)
+        };
+
+        // Coupled multi-target regression path:
+        // - If `target_head` is omitted, evaluate ALL K heads simultaneously in ONE pass and emit
+        //   head-0 top-level fields + `heads` map + coupled `tradeoff_drivers`.
+        // - If `target_head` is explicit, explain that exact head with exact efficiency in both modes.
+        if task == Task::MultiRegression {
+            let k_heads = self.model.n_out();
+            let target_names = multi_regression_targets(self.model.manifest(), k_heads);
+            let target_scales: Vec<f64> = self
+                .model
+                .manifest()["multi_regression"]["target_scale"]
+                .as_array()
+                .map(|a| {
+                    a.iter()
+                        .map(|v| v.as_f64().filter(|x| x.is_finite() && *x > 0.0).unwrap_or(1.0))
+                        .collect()
+                })
+                .unwrap_or_else(|| vec![1.0; k_heads]);
+            let orig_preds_all = orig_out.prediction.clone();
+            self.logits = orig_out.logits;
+
+            let mut explanations = Vec::with_capacity(x_rows.len());
+            let top_k_count = req.top_k.unwrap_or(d).min(d);
+
+            for (r_idx, x) in x_rows.iter().enumerate() {
+                let mut rng = SplitMix64(seed);
+                let row_preds = &orig_preds_all[r_idx * k_heads..(r_idx + 1) * k_heads];
+                let head_indices: Vec<usize> = match &explicit_mr_head {
+                    Some((idx, _)) => vec![*idx],
+                    None => (0..k_heads).collect(),
+                };
+                let mut contrib = vec![vec![0.0f64; d]; k_heads];
+                let mut base_vals = vec![0.0f64; k_heads];
+
+                if d == 0 {
+                    for &h in &head_indices {
+                        base_vals[h] = row_preds[h];
+                    }
+                } else if mode == "fast" {
+                    let bg_use = bg_rows.len().min(16);
+                    let mut chunk_buf = Vec::with_capacity(1 + d);
+                    for b in &bg_rows[..bg_use] {
+                        chunk_buf.clear();
+                        let mut base_row = x.clone();
+                        for g in &groups {
+                            for &c in &g.cols {
+                                base_row[c] = b[c].clone();
+                            }
+                        }
+                        chunk_buf.push(base_row);
+                        for g in &groups {
+                            let mut masked = x.clone();
+                            for &c in &g.cols {
+                                masked[c] = b[c].clone();
+                            }
+                            chunk_buf.push(masked);
+                        }
+                        let scores = self.score_multi_matrix(&chunk_buf)?;
+                        for &h in &head_indices {
+                            base_vals[h] += scores[h];
+                            let pred_h = row_preds[h];
+                            for f_i in 0..d {
+                                contrib[h][f_i] += pred_h - scores[(1 + f_i) * k_heads + h];
+                            }
+                        }
+                    }
+                    let inv = 1.0 / (bg_use as f64);
+                    for &h in &head_indices {
+                        base_vals[h] *= inv;
+                        for c in &mut contrib[h] {
+                            *c *= inv;
+                        }
+                        rebalance_fast_efficiency(&mut contrib[h], row_preds[h], base_vals[h]);
+                    }
+                } else {
+                    let n_bg = bg_rows.len();
+                    let mut bg_order: Vec<usize> = (0..n_bg).collect();
+                    rng.shuffle(&mut bg_order);
+                    let total_paths = perms * 2;
+                    let mut order: Vec<usize> = (0..d).collect();
+                    let mut pair_buf = Vec::with_capacity(2 * (d + 1));
+
+                    for p_i in 0..perms {
+                        rng.shuffle(&mut order);
+                        let fwd = order.clone();
+                        let mut rev = order.clone();
+                        rev.reverse();
+
+                        pair_buf.clear();
+                        let bg_fwd = &bg_rows[bg_order[(2 * p_i) % n_bg]];
+                        let bg_rev = &bg_rows[bg_order[(2 * p_i + 1) % n_bg]];
+                        for (seq, b) in [(&fwd, bg_fwd), (&rev, bg_rev)] {
+                            let mut cur = x.clone();
+                            for g in &groups {
+                                for &c in &g.cols {
+                                    cur[c] = b[c].clone();
+                                }
+                            }
+                            pair_buf.push(cur.clone());
+                            for &f_i in seq.iter() {
+                                for &c in &groups[f_i].cols {
+                                    cur[c] = x[c].clone();
+                                }
+                                pair_buf.push(cur.clone());
+                            }
+                        }
+                        let scores = self.score_multi_matrix(&pair_buf)?;
+                        let stride = d + 1;
+                        for (path_k, seq) in [&fwd, &rev].into_iter().enumerate() {
+                            let off = path_k * stride;
+                            for &h in &head_indices {
+                                base_vals[h] += scores[off * k_heads + h];
+                                for (step, &f_i) in seq.iter().enumerate() {
+                                    contrib[h][f_i] += scores[(off + step + 1) * k_heads + h]
+                                        - scores[(off + step) * k_heads + h];
+                                }
+                            }
+                        }
+                    }
+                    let inv = 1.0 / (total_paths as f64);
+                    for &h in &head_indices {
+                        base_vals[h] *= inv;
+                        for c in &mut contrib[h] {
+                            *c *= inv;
+                        }
+                    }
+                }
+
+                let build_drivers = |c_vec: &[f64]| -> Vec<J> {
+                    let mut drivers: Vec<(usize, f64)> = c_vec.iter().copied().enumerate().collect();
+                    drivers.sort_by(|a, b| {
+                        b.1.abs()
+                            .partial_cmp(&a.1.abs())
+                            .unwrap_or(std::cmp::Ordering::Equal)
+                            .then_with(|| a.0.cmp(&b.0))
+                    });
+                    drivers
+                        .into_iter()
+                        .take(top_k_count)
+                        .map(|(f_i, phi)| {
+                            let g = &groups[f_i];
+                            let val = if g.redact_value { J::Null } else { x[g.cols[0]].clone() };
+                            json!({"feature": g.name, "value": val, "contribution": phi})
+                        })
+                        .collect()
+                };
+
+                if let Some((h, ref h_name)) = explicit_mr_head {
+                    let sum_h: f64 = contrib[h].iter().sum();
+                    explanations.push(json!({
+                        "prediction": row_preds[h],
+                        "base_value": base_vals[h],
+                        "explained_target": h_name,
+                        "sum_contributions": sum_h,
+                        "top_drivers": build_drivers(&contrib[h]),
+                    }));
+                } else {
+                    let mut heads_map = Map::with_capacity(k_heads);
+                    for h in 0..k_heads {
+                        let sum_h: f64 = contrib[h].iter().sum();
+                        heads_map.insert(
+                            target_names[h].clone(),
+                            json!({
+                                "prediction": row_preds[h],
+                                "base_value": base_vals[h],
+                                "sum_contributions": sum_h,
+                                "top_drivers": build_drivers(&contrib[h]),
+                            }),
+                        );
+                    }
+                    let mut f_rank: Vec<(usize, f64)> = (0..d)
+                        .map(|f_i| {
+                            let score = (0..k_heads)
+                                .map(|h| contrib[h][f_i].abs() / target_scales[h].max(1e-12))
+                                .fold(0.0f64, f64::max);
+                            (f_i, score)
+                        })
+                        .collect();
+                    f_rank.sort_by(|a, b| {
+                        b.1.partial_cmp(&a.1)
+                            .unwrap_or(std::cmp::Ordering::Equal)
+                            .then_with(|| a.0.cmp(&b.0))
+                    });
+                    let tradeoff_drivers: Vec<J> = f_rank
+                        .into_iter()
+                        .take(top_k_count)
+                        .map(|(f_i, _)| {
+                            let g = &groups[f_i];
+                            let val = if g.redact_value { J::Null } else { x[g.cols[0]].clone() };
+                            let mut by_head = Map::with_capacity(k_heads);
+                            for h in 0..k_heads {
+                                by_head.insert(target_names[h].clone(), json!(contrib[h][f_i]));
+                            }
+                            json!({
+                                "feature": g.name,
+                                "value": val,
+                                "contributions": J::Object(by_head),
+                            })
+                        })
+                        .collect();
+                    let sum_0: f64 = contrib[0].iter().sum();
+                    explanations.push(json!({
+                        "prediction": row_preds[0],
+                        "base_value": base_vals[0],
+                        "explained_target": target_names[0],
+                        "sum_contributions": sum_0,
+                        "top_drivers": build_drivers(&contrib[0]),
+                        "heads": J::Object(heads_map),
+                        "tradeoff_drivers": tradeoff_drivers,
+                    }));
+                }
+            }
+
+            let method = if mode == "fast" {
+                "marginal_occlusion"
+            } else {
+                "permutation_shap"
+            };
+            let out_doc = json!({
+                "method": method,
+                "mode": mode,
+                "background_source": bg_source,
+                "background_rows": reported_bg_rows,
+                "permutations": if mode == "accurate" { perms } else { 0 },
+                "explanations": explanations,
+            });
+            return serde_json::to_vec(&out_doc).map_err(|e| err(e.to_string()));
+        }
+
         let mut target_specs = Vec::with_capacity(x_rows.len());
         let mut orig_preds = Vec::with_capacity(x_rows.len());
         for r in 0..x_rows.len() {
@@ -705,12 +1048,6 @@ impl Session {
             target_specs.push((t_idx, t_label));
         }
         self.logits = orig_out.logits;
-
-        let reported_bg_rows = if mode == "fast" {
-            bg_rows.len().min(16)
-        } else {
-            bg_rows.len().min(perms * 2)
-        };
 
         let mut explanations = Vec::with_capacity(x_rows.len());
 

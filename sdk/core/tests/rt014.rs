@@ -1148,6 +1148,41 @@ fn plr_dcn_exact_parity_f32_and_int8_and_leaf_residual_stack_bc() {
         tfp_buffer_free(exp_buf);
         tfp_destroy(handle);
     }
+
+    // 5. Verify analytical `grad_json` through PLR-DCNv2 (f32 + INT8) AND `leaf_trees` residual flag!
+    {
+        let row = json!({"x0": 1.35, "x1": 0.45, "b0": "b", "c0": "k3"});
+        let g_base: J = serde_json::from_slice(
+            &s_base.grad_json(&serde_json::to_vec(&json!({"rows": [row.clone()], "target_head": "logit"})).unwrap()).unwrap(),
+        )
+        .unwrap();
+        let g_bc: J = serde_json::from_slice(
+            &s_bc.grad_json(&serde_json::to_vec(&json!({"rows": [row.clone()], "target_head": "logit"})).unwrap()).unwrap(),
+        )
+        .unwrap();
+        assert_eq!(g_base["includes_leaf_trees"], json!(false));
+        assert_eq!(g_bc["includes_leaf_trees"], json!(true));
+        for feat in ["x0", "x1"] {
+            let gb = g_base["gradients"][0]["grad"][feat].as_f64().unwrap();
+            let gbc = g_bc["gradients"][0]["grad"][feat].as_f64().unwrap();
+            assert!((gb - gbc).abs() < 1e-12, "leaf residual logit grad should equal smooth stack grad for {feat}: {gb} vs {gbc}");
+            let x0 = row[feat].as_f64().unwrap();
+            let h = 5e-3;
+            let mut rp = row.clone();
+            let mut rm = row.clone();
+            rp[feat] = json!(x0 + h);
+            rm[feat] = json!(x0 - h);
+            let pp: J = serde_json::from_slice(&s_base.predict_json(&serde_json::to_vec(&json!([rp])).unwrap(), None).unwrap()).unwrap();
+            let pm: J = serde_json::from_slice(&s_base.predict_json(&serde_json::to_vec(&json!([rm])).unwrap(), None).unwrap()).unwrap();
+            let p_plus = pp["predictions"][0]["event_probability"].as_f64().unwrap();
+            let p_minus = pm["predictions"][0]["event_probability"].as_f64().unwrap();
+            let l_plus = (p_plus / (1.0 - p_plus)).ln();
+            let l_minus = (p_minus / (1.0 - p_minus)).ln();
+            let fd = (l_plus - l_minus) / (2.0 * h);
+            let rel = (gb - fd).abs() / gb.abs().max(fd.abs()).max(1e-2);
+            assert!(rel < 1e-4, "PLR-DCNv2 grad FD mismatch for {feat}: analytical={gb:.8} fd={fd:.8} rel={rel:.3e}");
+        }
+    }
 }
 
 #[test]

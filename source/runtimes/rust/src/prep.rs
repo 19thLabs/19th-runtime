@@ -613,4 +613,103 @@ impl Prep {
         }
         columns
     }
+
+    /// Raw numeric column names from `header` (columns directly read as `Kind::Numeric`, plus
+    /// raw columns consumed by smooth numeric derived features), in `header` order.
+    pub fn numeric_raw_columns(&self, plan: &Plan, header: &[String]) -> Vec<(usize, String)> {
+        let mut is_num = vec![false; header.len()];
+        let mut is_non_num = vec![false; header.len()];
+        let mut derived_num = vec![false; self.fe.as_ref().map(|f| f.features.len()).unwrap_or(0)];
+        for (ci, c) in self.cols.iter().enumerate() {
+            match (&c.kind, plan.cols[ci]) {
+                (Kind::Numeric, Src::Raw(r)) if r < header.len() => is_num[r] = true,
+                (Kind::Numeric, Src::Derived(d)) if d < derived_num.len() => derived_num[d] = true,
+                (Kind::Categorical(_) | Kind::Datetime { .. }, Src::Raw(r)) if r < header.len() => is_non_num[r] = true,
+                _ => {}
+            }
+        }
+        if let Some(fe) = &self.fe {
+            for k in (0..fe.features.len()).rev() {
+                if derived_num[k] && crate::fe::is_numeric_grad_op(&fe.features[k].op) {
+                    for &src in &plan.fe[k] {
+                        match src {
+                            Src::Raw(r) if r < header.len() => is_num[r] = true,
+                            Src::Derived(d) if d < derived_num.len() => derived_num[d] = true,
+                            _ => {}
+                        }
+                    }
+                }
+            }
+        }
+        header
+            .iter()
+            .enumerate()
+            .filter(|&(i, _)| is_num[i] && !is_non_num[i])
+            .map(|(i, name)| (i, name.clone()))
+            .collect()
+    }
+
+    /// Reverse-mode backpropagation from prepared feature gradients `dx_enc[0..self.width]` back to
+    /// raw header column gradients `d_raw[0..rows.header().len()]` for row `r`.
+    /// Assumes `try_row` has just run for row `r` with the same `s: &PrepScratch` so `s.raw` and
+    /// `s.derived` hold row `r`'s exact intermediate values.
+    pub fn backward_row(
+        &self,
+        plan: &Plan,
+        rows: &dyn RowSource,
+        r: usize,
+        s: &PrepScratch,
+        dx_enc: &[f64],
+        d_raw: &mut [f64],
+    ) {
+        let mut d_derived = vec![0.0f64; self.fe.as_ref().map(|f| f.features.len()).unwrap_or(0)];
+        let mut j = 0usize;
+        for (ci, c) in self.cols.iter().enumerate() {
+            match &c.kind {
+                Kind::Numeric => {
+                    let g = dx_enc[j];
+                    if g != 0.0 && s.raw[j].is_finite() {
+                        match plan.cols[ci] {
+                            Src::Raw(col_idx) if col_idx < d_raw.len() => d_raw[col_idx] += g,
+                            Src::Derived(d_idx) if d_idx < d_derived.len() => d_derived[d_idx] += g,
+                            _ => {}
+                        }
+                    }
+                    j += 1;
+                }
+                Kind::Categorical(_) => {
+                    j += 1;
+                }
+                Kind::Datetime { parts, .. } => {
+                    j += parts.len();
+                }
+            }
+        }
+        if let Some(fe) = &self.fe {
+            let mut xs: Vec<Cell<'_>> = Vec::new();
+            let mut d_xs: Vec<f64> = Vec::new();
+            for k in (0..fe.features.len()).rev() {
+                let d_out = d_derived[k];
+                if d_out == 0.0 {
+                    continue;
+                }
+                let srcs = &plan.fe[k];
+                xs.clear();
+                xs.extend(srcs.iter().map(|&src| Self::cell(src, rows, r, &s.derived)));
+                d_xs.clear();
+                d_xs.resize(srcs.len(), 0.0);
+                crate::fe::backward_op(&fe.features[k].op, &xs, d_out, &mut d_xs);
+                for (&src, &g) in srcs.iter().zip(&d_xs) {
+                    if g == 0.0 {
+                        continue;
+                    }
+                    match src {
+                        Src::Raw(col_idx) if col_idx < d_raw.len() => d_raw[col_idx] += g,
+                        Src::Derived(d_idx) if d_idx < d_derived.len() => d_derived[d_idx] += g,
+                        _ => {}
+                    }
+                }
+            }
+        }
+    }
 }

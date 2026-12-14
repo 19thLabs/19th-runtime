@@ -100,6 +100,185 @@ impl Layer {
             Layer::Kron { a, bt, .. } => (a.len() + bt.len()) * 4,
         }
     }
+
+    /// Single-row forward affine pass in float64 (used by analytical reverse-mode gradient computation).
+    fn forward_row_f64(&self, x: &[f64], y: &mut [f64], add_bias: bool) {
+        match self {
+            Layer::F32 { inp, out, packed, bias } => {
+                for o in 0..*out {
+                    y[o] = if add_bias { bias[o] as f64 } else { 0.0 };
+                }
+                if *inp == 0 {
+                    return;
+                }
+                let nb = out.div_ceil(PANEL);
+                for b in 0..nb {
+                    let rows = (*out - b * PANEL).min(PANEL);
+                    let panel = &packed[b * *inp * PANEL..(b + 1) * *inp * PANEL];
+                    let dst = &mut y[b * PANEL..b * PANEL + rows];
+                    for k in 0..*inp {
+                        let xk = x[k];
+                        let p = &panel[k * PANEL..k * PANEL + rows];
+                        for l in 0..rows {
+                            dst[l] += (p[l] as f64) * xk;
+                        }
+                    }
+                }
+            }
+            Layer::I8W { inp, out, packed, scale, bias } => {
+                for o in 0..*out {
+                    y[o] = 0.0;
+                }
+                if *inp > 0 {
+                    let nb = out.div_ceil(PANEL);
+                    for b in 0..nb {
+                        let rows = (*out - b * PANEL).min(PANEL);
+                        let panel = &packed[b * *inp * PANEL..(b + 1) * *inp * PANEL];
+                        let dst = &mut y[b * PANEL..b * PANEL + rows];
+                        for k in 0..*inp {
+                            let xk = x[k];
+                            let p = &panel[k * PANEL..k * PANEL + rows];
+                            for l in 0..rows {
+                                dst[l] += (p[l] as f64) * xk;
+                            }
+                        }
+                    }
+                }
+                for o in 0..*out {
+                    y[o] = y[o] * (scale[o] as f64) + if add_bias { bias[o] as f64 } else { 0.0 };
+                }
+            }
+            Layer::I8 { inp, in_pad, out, q, scale, bias, .. } => {
+                for o in 0..*out {
+                    let row = &q[o * *in_pad..o * *in_pad + *inp];
+                    let mut acc = 0.0f64;
+                    for k in 0..*inp {
+                        acc += (row[k] as f64) * x[k];
+                    }
+                    y[o] = acc * (scale[o] as f64) + if add_bias { bias[o] as f64 } else { 0.0 };
+                }
+            }
+            Layer::Kron { m, r, a, bt, bias } => {
+                let m = *m;
+                let mm = m * m;
+                let mut t = vec![0.0f64; mm];
+                for u in 0..mm {
+                    y[u] = if add_bias { bias[u] as f64 } else { 0.0 };
+                }
+                for q in 0..*r {
+                    let aq = &a[q * mm..(q + 1) * mm];
+                    let bq = &bt[q * mm..(q + 1) * mm];
+                    t.fill(0.0);
+                    for i in 0..m {
+                        for k in 0..m {
+                            let xv = x[i * m + k];
+                            for j in 0..m {
+                                t[i * m + j] += xv * (bq[k * m + j] as f64);
+                            }
+                        }
+                    }
+                    for i in 0..m {
+                        for k in 0..m {
+                            let av = aq[i * m + k] as f64;
+                            for j in 0..m {
+                                y[i * m + j] += av * t[k * m + j];
+                            }
+                        }
+                    }
+                }
+            }
+        }
+    }
+
+    /// Single-row reverse-mode affine transpose `dx = W^T dy` in float64.
+    fn backward_row_f64(&self, dy: &[f64], dx: &mut [f64]) {
+        match self {
+            Layer::F32 { inp, out, packed, .. } => {
+                dx[..*inp].fill(0.0);
+                if *inp == 0 {
+                    return;
+                }
+                let nb = out.div_ceil(PANEL);
+                for b in 0..nb {
+                    let rows = (*out - b * PANEL).min(PANEL);
+                    let panel = &packed[b * *inp * PANEL..(b + 1) * *inp * PANEL];
+                    let dy_b = &dy[b * PANEL..b * PANEL + rows];
+                    for k in 0..*inp {
+                        let p = &panel[k * PANEL..k * PANEL + rows];
+                        let mut acc = 0.0f64;
+                        for l in 0..rows {
+                            acc += (p[l] as f64) * dy_b[l];
+                        }
+                        dx[k] += acc;
+                    }
+                }
+            }
+            Layer::I8W { inp, out, packed, scale, .. } => {
+                dx[..*inp].fill(0.0);
+                if *inp == 0 {
+                    return;
+                }
+                let nb = out.div_ceil(PANEL);
+                let mut dy_s = [0.0f64; PANEL];
+                for b in 0..nb {
+                    let rows = (*out - b * PANEL).min(PANEL);
+                    for l in 0..rows {
+                        dy_s[l] = dy[b * PANEL + l] * (scale[b * PANEL + l] as f64);
+                    }
+                    let panel = &packed[b * *inp * PANEL..(b + 1) * *inp * PANEL];
+                    for k in 0..*inp {
+                        let p = &panel[k * PANEL..k * PANEL + rows];
+                        let mut acc = 0.0f64;
+                        for l in 0..rows {
+                            acc += (p[l] as f64) * dy_s[l];
+                        }
+                        dx[k] += acc;
+                    }
+                }
+            }
+            Layer::I8 { inp, in_pad, out, q, scale, .. } => {
+                dx[..*inp].fill(0.0);
+                for o in 0..*out {
+                    let dy_s = dy[o] * (scale[o] as f64);
+                    let row = &q[o * *in_pad..o * *in_pad + *inp];
+                    for k in 0..*inp {
+                        dx[k] += (row[k] as f64) * dy_s;
+                    }
+                }
+            }
+            Layer::Kron { m, r, a, bt, .. } => {
+                // Forward: Y = sum_q A_q X B_q^T  =>  dX = sum_q A_q^T dY B_q, where B_q[j, l] = bt[l, j].
+                let m = *m;
+                let mm = m * m;
+                dx[..mm].fill(0.0);
+                let mut t = vec![0.0f64; mm];
+                for q in 0..*r {
+                    let aq = &a[q * mm..(q + 1) * mm];
+                    let bq = &bt[q * mm..(q + 1) * mm];
+                    t.fill(0.0);
+                    // t[i, l] = sum_j dy[i, j] * bt[l, j]
+                    for i in 0..m {
+                        for l in 0..m {
+                            let mut acc = 0.0f64;
+                            for j in 0..m {
+                                acc += dy[i * m + j] * (bq[l * m + j] as f64);
+                            }
+                            t[i * m + l] = acc;
+                        }
+                    }
+                    // dx[k, l] += sum_i A_q[i, k] * t[i, l]
+                    for k in 0..m {
+                        for i in 0..m {
+                            let av = aq[i * m + k] as f64;
+                            for l in 0..m {
+                                dx[k * m + l] += av * t[i * m + l];
+                            }
+                        }
+                    }
+                }
+            }
+        }
+    }
 }
 
 /// Maximum number of BatchEnsemble rank-1 heads (`networks.nets[i].ensemble_k`, tfp-runtime-0.15).
@@ -167,6 +346,25 @@ pub fn pbld_squash(u: f64, clip: f64, log_tails: bool) -> f64 {
     } else {
         let t = u / clip;
         u / (1.0 + t * t).sqrt()
+    }
+}
+
+/// Exact analytical derivative d(pbld_squash(u))/du in float64.
+#[inline]
+pub fn pbld_squash_deriv(u: f64, clip: f64, log_tails: bool) -> f64 {
+    if log_tails {
+        let a = u.abs();
+        if a > PBLD_CAP {
+            0.0
+        } else if a <= clip {
+            1.0
+        } else {
+            1.0 / (1.0 + (a - clip))
+        }
+    } else {
+        let t = u / clip;
+        let denom = 1.0 + t * t;
+        1.0 / (denom * denom.sqrt())
     }
 }
 
@@ -280,6 +478,8 @@ pub struct NetScratch {
     vector_qx: Vec<i8>,
     /// tfp-runtime-0.15 BatchEnsemble: saved encoded input block `[rows, ld]` reused across K members.
     be_enc: Vec<f32>,
+    /// tfp-runtime-0.15 BatchEnsemble: scratch buffer `[rows * n_out]` for one member's logits when tracking ensemble spread.
+    be_member: Vec<f32>,
     /// tfp-runtime-0.15 Shared Input Stem: saved `GELU(hidden0(encode(X)))` block `[rows, net0.ld]` reused across K members.
     stem: Vec<f32>,
 }
@@ -1026,6 +1226,11 @@ impl Net {
         self.layers.first().map(|l| l.out())
     }
 
+    /// Number of BatchEnsemble members in this network (`1` for a standard network, `2..=32` for BatchEnsemble).
+    pub fn ensemble_k(&self) -> usize {
+        self.be.as_ref().map_or(1, |b| b.k)
+    }
+
     pub fn scratch(&self, rows: usize) -> NetScratch {
         self.scratch_shared_stem(rows, &[], &[])
     }
@@ -1070,6 +1275,7 @@ impl Net {
             pos: vec![0u32; rows * pos],
             frac: vec![0f32; rows * frac],
             be_enc: if has_be { vec![0f32; rows * ld] } else { Vec::new() },
+            be_member: if has_be { vec![0f32; rows * self.n_out] } else { Vec::new() },
             stem: if !tails.is_empty() { vec![0f32; rows * self.ld] } else { Vec::new() },
         }
     }
@@ -1828,15 +2034,35 @@ impl Net {
         &self, x: &[f32], width: usize, pos: &[u32], frac: &[f32], pbld_v: Option<&[f32]>, n: usize,
         s: &mut NetScratch, out: &mut [f32],
     ) {
+        self.forward_pos_pbld_cb(x, width, pos, frac, pbld_v, n, s, out, None);
+    }
+
+    /// Forward pass using precomputed positions/PBLD `v`, invoking `on_member` once per ensemble member's logits `[n * n_out]`.
+    pub(crate) fn forward_pos_pbld_members(
+        &self, x: &[f32], width: usize, pos: &[u32], frac: &[f32], pbld_v: Option<&[f32]>, n: usize,
+        s: &mut NetScratch, out: &mut [f32], mut on_member: impl FnMut(&[f32]),
+    ) {
+        self.forward_pos_pbld_cb(x, width, pos, frac, pbld_v, n, s, out, Some(&mut on_member));
+    }
+
+    #[allow(clippy::too_many_arguments)]
+    fn forward_pos_pbld_cb(
+        &self, x: &[f32], width: usize, pos: &[u32], frac: &[f32], pbld_v: Option<&[f32]>, n: usize,
+        s: &mut NetScratch, out: &mut [f32], on_member: Option<&mut dyn FnMut(&[f32])>,
+    ) {
         debug_assert!(n <= s.rows);
         assert!(self.vectors.is_empty(), "vector models require forward_vectors and aligned carriers");
         if self.folded {
-            return self.forward_folded(pos, frac, n, s, out);
+            self.forward_folded(pos, frac, n, s, out);
+            if let Some(cb) = on_member {
+                cb(&out[..n * self.n_out]);
+            }
+            return;
         }
         let mut h = std::mem::take(&mut s.h);
         self.encode_block_pos(x, width, pos, frac, pbld_v, n, &mut h);
         let g = std::mem::take(&mut s.g);
-        self.layers_plain(h, g, n, s, out);
+        self.layers_plain_cb(h, g, n, s, out, on_member);
     }
 
     /// 0.4.5: rows 0..n from their positions (Net::positions, computed once for every network of a file) -> head
@@ -1848,6 +2074,21 @@ impl Net {
 
     /// X_enc rows (n x width, row-major) -> head outputs (n x n_out) for n <= scratch rows.
     pub fn forward(&self, x: &[f32], width: usize, n: usize, s: &mut NetScratch, out: &mut [f32]) {
+        self.forward_cb(x, width, n, s, out, None);
+    }
+
+    /// X_enc rows -> head outputs, invoking `on_member` once per ensemble member's logits `[n * n_out]`.
+    pub(crate) fn forward_members(
+        &self, x: &[f32], width: usize, n: usize, s: &mut NetScratch, out: &mut [f32],
+        mut on_member: impl FnMut(&[f32]),
+    ) {
+        self.forward_cb(x, width, n, s, out, Some(&mut on_member));
+    }
+
+    fn forward_cb(
+        &self, x: &[f32], width: usize, n: usize, s: &mut NetScratch, out: &mut [f32],
+        on_member: Option<&mut dyn FnMut(&[f32])>,
+    ) {
         debug_assert!(n <= s.rows);
         assert!(self.vectors.is_empty(), "vector models require forward_vectors and aligned carriers");
         if self.folded {
@@ -1856,6 +2097,9 @@ impl Net {
             self.forward_folded(&pos, &frac, n, s, out);
             s.pos = pos;
             s.frac = frac;
+            if let Some(cb) = on_member {
+                cb(&out[..n * self.n_out]);
+            }
             return;
         }
         let ld = self.ld;
@@ -1863,13 +2107,16 @@ impl Net {
         for r in 0..n {
             self.encode_row(&x[r * width..(r + 1) * width], &mut h[r * ld..r * ld + self.width0]);
         }
-        self.layers_plain(h, g, n, s, out);
+        self.layers_plain_cb(h, g, n, s, out, on_member);
     }
 
     /// The GELU layers and the head on encoded rows h (v1 / v2 / v3 / v5), into out; hands the buffers back to s.
-    fn layers_plain(&self, mut h: Vec<f32>, mut g: Vec<f32>, n: usize, s: &mut NetScratch, out: &mut [f32]) {
+    fn layers_plain_cb(
+        &self, mut h: Vec<f32>, mut g: Vec<f32>, n: usize, s: &mut NetScratch, out: &mut [f32],
+        on_member: Option<&mut dyn FnMut(&[f32])>,
+    ) {
         if let Some(be) = &self.be {
-            return self.layers_be(be, h, g, n, s, out);
+            return self.layers_be_cb(be, h, g, n, s, out, on_member);
         }
         let ld = self.ld;
         for (li, l) in self.layers.iter().enumerate() {
@@ -1884,13 +2131,16 @@ impl Net {
         for r in 0..n {
             out[r * self.n_out..(r + 1) * self.n_out].copy_from_slice(&g[r * ld..r * ld + self.n_out]);
         }
+        if let Some(cb) = on_member {
+            cb(&out[..n * self.n_out]);
+        }
         s.h = h;
         s.g = g;
     }
 
     /// tfp-runtime-0.15 TabM-style BatchEnsemble forward pass: runs K rank-1 modulated members over the shared weights
     /// (`y_k = (W (x_k * r_k)) * s_k + (bias + be_b_k)`) and averages their K head logit vectors in float32.
-    fn layers_be(
+    fn layers_be_cb(
         &self,
         be: &BatchEnsemble,
         mut h: Vec<f32>,
@@ -1898,6 +2148,7 @@ impl Net {
         n: usize,
         s: &mut NetScratch,
         out: &mut [f32],
+        mut on_member: Option<&mut dyn FnMut(&[f32])>,
     ) {
         let ld = self.ld;
         let w0 = self.width0;
@@ -1905,6 +2156,9 @@ impl Net {
         let need = n * ld;
         if s.be_enc.len() < need {
             s.be_enc.resize(need, 0.0);
+        }
+        if on_member.is_some() && s.be_member.len() < n * no {
+            s.be_member.resize(n * no, 0.0);
         }
         for r in 0..n {
             s.be_enc[r * ld..r * ld + w0].copy_from_slice(&h[r * ld..r * ld + w0]);
@@ -1948,11 +2202,25 @@ impl Net {
             self.apply_layer::<false, true>(&self.head, &h, n, &mut g, &mut s.qx, &mut s.ux, &mut s.sx, &mut s.x0);
             let sr = &bh.s[m * no..(m + 1) * no];
             let br = &bh.b[m * no..(m + 1) * no];
-            for r in 0..n {
-                let src = &g[r * ld..r * ld + no];
-                let dst = &mut out[r * no..(r + 1) * no];
-                for o in 0..no {
-                    dst[o] += src[o] * sr[o] + br[o];
+            if let Some(cb) = on_member.as_deref_mut() {
+                for r in 0..n {
+                    let src = &g[r * ld..r * ld + no];
+                    let dst = &mut out[r * no..(r + 1) * no];
+                    let mb = &mut s.be_member[r * no..(r + 1) * no];
+                    for o in 0..no {
+                        let v = src[o] * sr[o] + br[o];
+                        mb[o] = v;
+                        dst[o] += v;
+                    }
+                }
+                cb(&s.be_member[..n * no]);
+            } else {
+                for r in 0..n {
+                    let src = &g[r * ld..r * ld + no];
+                    let dst = &mut out[r * no..(r + 1) * no];
+                    for o in 0..no {
+                        dst[o] += src[o] * sr[o] + br[o];
+                    }
                 }
             }
         }
@@ -1962,6 +2230,460 @@ impl Net {
         }
         s.h = h;
         s.g = g;
+    }
+
+    /// Encode one non-folded row into float64 `h0[0..width0]` (splines + optional PBLD + coded tables + vector blocks).
+    fn encode_row_f64(&self, x: &[f32], vectors: &[Vec<f32>], h0: &mut [f64]) {
+        let (ke, d) = (self.ke, self.d);
+        let mut pos = 0usize;
+        for (j, &xi) in self.cont.iter().enumerate() {
+            let v = x[xi];
+            let (left, frac_f32) = self.locate_plain(j, v);
+            let frac = frac_f32 as f64;
+            let one = 1.0 - frac;
+            let e0 = (j * ke + left) * d;
+            let e1 = (j * ke + (left + 1).min(ke - 1)) * d;
+            for e in 0..d {
+                h0[pos + e] = one * (self.spline[e0 + e] as f64) + frac * (self.spline[e1 + e] as f64);
+            }
+            pos += d;
+        }
+        if let Some(p) = &self.pbld {
+            let (hh, o) = (p.h, p.o);
+            let tau = std::f64::consts::TAU;
+            for (j, &xi) in self.cont.iter().enumerate() {
+                let u = (x[xi] as f64 - p.centre[j] as f64) * (p.scale[j] as f64);
+                let v = pbld_squash(u, p.clip, p.log_tails);
+                let tv = tau * v;
+                let w1 = &p.w1[j * hh..(j + 1) * hh];
+                let b1 = &p.b1[j * hh..(j + 1) * hh];
+                let mut e_out = [0.0f64; 16];
+                for k in 0..hh {
+                    let arg = tv * (w1[k] as f64) + (b1[k] as f64);
+                    let ak = arg.cos();
+                    let w2r = &p.w2[(j * hh + k) * o..(j * hh + k + 1) * o];
+                    for q in 0..o {
+                        e_out[q] += ak * (w2r[q] as f64);
+                    }
+                }
+                let b2r = &p.b2[j * o..(j + 1) * o];
+                for q in 0..o {
+                    h0[pos + q] = e_out[q] + (b2r[q] as f64);
+                }
+                h0[pos + o] = v;
+                pos += o + 1;
+            }
+        }
+        for (c, &xi) in self.coded.iter().enumerate() {
+            let code = self.code_of(c, x[xi]);
+            let tb = (code + self.offsets[c]) * self.td;
+            for e in 0..self.td {
+                h0[pos + e] = self.table[tb + e] as f64;
+            }
+            pos += self.td;
+        }
+        if !self.vectors.is_empty() {
+            let mut offset = self.ordinary_width;
+            for ((layer, w, indicator), block) in self.vectors.iter().zip(vectors) {
+                let w = *w;
+                let p = match layer {
+                    Some(layer) => {
+                        let p = layer.out();
+                        let xv: Vec<f64> = block[..w].iter().map(|&v| v as f64).collect();
+                        let mut yv = vec![0.0f64; p];
+                        layer.forward_row_f64(&xv, &mut yv, true);
+                        h0[offset..offset + p].copy_from_slice(&yv);
+                        p
+                    }
+                    None => {
+                        for k in 0..w {
+                            h0[offset + k] = block[k] as f64;
+                        }
+                        w
+                    }
+                };
+                if *indicator {
+                    h0[offset + p] = block[w] as f64;
+                }
+                offset += p + usize::from(*indicator);
+            }
+        }
+    }
+
+    /// Backpropagate upstream encoder gradient `dh0[0..width0]` into continuous input gradients `dx[0..prep_width]`.
+    fn backward_encode_row_f64(&self, x: &[f32], dh0: &[f64], dx: &mut [f64]) {
+        let (ke, d, k_stride) = (self.ke, self.d, self.k);
+        let mut pos = 0usize;
+        for (j, &xi) in self.cont.iter().enumerate() {
+            let v = x[xi];
+            if !self.single[j] && v.is_finite() {
+                let clamped_out = !self.spline_linear_tail && (v < self.lo[j] || v > self.hi[j]);
+                if !clamped_out {
+                    let (left, _) = self.locate_plain(j, v);
+                    let kb = j * k_stride;
+                    let kl = self.knots[kb + left] as f64;
+                    let kr = self.knots[kb + (left + 1).min(k_stride - 1)] as f64;
+                    let den = kr - kl;
+                    if den != 0.0 {
+                        let e0 = (j * ke + left) * d;
+                        let e1 = (j * ke + (left + 1).min(ke - 1)) * d;
+                        let mut acc = 0.0f64;
+                        for e in 0..d {
+                            acc += dh0[pos + e] * ((self.spline[e1 + e] as f64) - (self.spline[e0 + e] as f64));
+                        }
+                        dx[xi] += acc / den;
+                    }
+                }
+            }
+            pos += d;
+        }
+        if let Some(p) = &self.pbld {
+            let (hh, o) = (p.h, p.o);
+            let tau = std::f64::consts::TAU;
+            for (j, &xi) in self.cont.iter().enumerate() {
+                let x_val = x[xi] as f64;
+                if x_val.is_finite() {
+                    let sc = p.scale[j] as f64;
+                    let u = (x_val - p.centre[j] as f64) * sc;
+                    let v = pbld_squash(u, p.clip, p.log_tails);
+                    let dv_du = pbld_squash_deriv(u, p.clip, p.log_tails);
+                    if dv_du != 0.0 && sc != 0.0 {
+                        let tv = tau * v;
+                        let w1 = &p.w1[j * hh..(j + 1) * hh];
+                        let b1 = &p.b1[j * hh..(j + 1) * hh];
+                        let mut gv = dh0[pos + o];
+                        for k in 0..hh {
+                            let w1k = w1[k] as f64;
+                            let arg = tv * w1k + (b1[k] as f64);
+                            let w2r = &p.w2[(j * hh + k) * o..(j * hh + k + 1) * o];
+                            let mut da = 0.0f64;
+                            for q in 0..o {
+                                da += dh0[pos + q] * (w2r[q] as f64);
+                            }
+                            gv += da * (-arg.sin()) * tau * w1k;
+                        }
+                        dx[xi] += gv * dv_du * sc;
+                    }
+                }
+                pos += o + 1;
+            }
+        }
+    }
+
+    /// Exact analytical reverse-mode backpropagation for one row `x` through this network:
+    /// accumulates `d_logits^T * d(logits)/dx` into `dx[0..prep_width]`.
+    pub fn backward_row(&self, x: &[f32], vectors: &[Vec<f32>], d_logits: &[f64], dx: &mut [f64]) {
+        if self.folded {
+            self.backward_folded_row(x, d_logits, dx);
+            return;
+        }
+        let mut h0 = vec![0.0f64; self.width0];
+        self.encode_row_f64(x, vectors, &mut h0);
+        let mut dh0 = vec![0.0f64; self.width0];
+        if let Some(be) = &self.be {
+            let inv_k = 1.0 / (be.k as f64);
+            let d_logits_m: Vec<f64> = d_logits.iter().map(|&v| v * inv_k).collect();
+            for m in 0..be.k {
+                let mut acts: Vec<Vec<f64>> = Vec::with_capacity(self.layers.len() + 1);
+                let mut pre_acts: Vec<Vec<f64>> = Vec::with_capacity(self.layers.len());
+                acts.push(h0.clone());
+                for (li, l) in self.layers.iter().enumerate() {
+                    let bl = &be.layers[li];
+                    let (inp, out_d) = (l.inp(), l.out());
+                    let rr = &bl.r[m * inp..(m + 1) * inp];
+                    let sr = &bl.s[m * out_d..(m + 1) * out_d];
+                    let br = &bl.b[m * out_d..(m + 1) * out_d];
+                    let prev = acts.last().unwrap();
+                    let x_mod: Vec<f64> = (0..inp).map(|j| prev[j] * (rr[j] as f64)).collect();
+                    let mut u = vec![0.0f64; out_d];
+                    l.forward_row_f64(&x_mod, &mut u, false);
+                    let mut z = vec![0.0f64; out_d];
+                    let mut y = vec![0.0f64; out_d];
+                    for o in 0..out_d {
+                        z[o] = u[o] * (sr[o] as f64) + (br[o] as f64);
+                        y[o] = gelu_f64(z[o]);
+                    }
+                    pre_acts.push(z);
+                    acts.push(y);
+                }
+                // Backward head
+                let bh = &be.head;
+                let hinp = self.head.inp();
+                let no = self.n_out;
+                let rr_h = &bh.r[m * hinp..(m + 1) * hinp];
+                let sr_h = &bh.s[m * no..(m + 1) * no];
+                let du_h: Vec<f64> = (0..no).map(|o| d_logits_m[o] * (sr_h[o] as f64)).collect();
+                let mut grad = vec![0.0f64; hinp];
+                self.head.backward_row_f64(&du_h, &mut grad);
+                for j in 0..hinp {
+                    grad[j] *= rr_h[j] as f64;
+                }
+                // Backward hidden layers in reverse
+                for li in (0..self.layers.len()).rev() {
+                    let l = &self.layers[li];
+                    let bl = &be.layers[li];
+                    let (inp, out_d) = (l.inp(), l.out());
+                    let rr = &bl.r[m * inp..(m + 1) * inp];
+                    let sr = &bl.s[m * out_d..(m + 1) * out_d];
+                    let z = &pre_acts[li];
+                    let mut du = vec![0.0f64; out_d];
+                    for o in 0..out_d {
+                        du[o] = grad[o] * crate::erf::gelu_deriv(z[o]) * (sr[o] as f64);
+                    }
+                    let mut next_grad = vec![0.0f64; inp];
+                    l.backward_row_f64(&du, &mut next_grad);
+                    for j in 0..inp {
+                        next_grad[j] *= rr[j] as f64;
+                    }
+                    grad = next_grad;
+                }
+                for j in 0..self.width0 {
+                    dh0[j] += grad[j];
+                }
+            }
+        } else {
+            let mut pre_acts: Vec<Vec<f64>> = Vec::with_capacity(self.layers.len());
+            let mut cur = h0;
+            for l in &self.layers {
+                let mut z = vec![0.0f64; l.out()];
+                l.forward_row_f64(&cur, &mut z, true);
+                let y: Vec<f64> = z.iter().map(|&v| gelu_f64(v)).collect();
+                pre_acts.push(z);
+                cur = y;
+            }
+            let mut grad = vec![0.0f64; self.head.inp()];
+            self.head.backward_row_f64(d_logits, &mut grad);
+            for (li, l) in self.layers.iter().enumerate().rev() {
+                let z = &pre_acts[li];
+                for o in 0..l.out() {
+                    grad[o] *= crate::erf::gelu_deriv(z[o]);
+                }
+                let mut next_grad = vec![0.0f64; l.inp()];
+                l.backward_row_f64(&grad, &mut next_grad);
+                grad = next_grad;
+            }
+            dh0.copy_from_slice(&grad);
+        }
+        self.backward_encode_row_f64(x, &dh0, dx);
+    }
+
+    /// Analytical reverse-mode backpropagation for a folded `tfp-model-v3.1` / folded `v5` network.
+    fn backward_folded_row(&self, x: &[f32], d_logits: &[f64], dx: &mut [f64]) {
+        let (f, d, w1) = (self.f, self.d, self.w1);
+        let mut lefts = vec![0usize; f];
+        let mut fracs = vec![0.0f64; f];
+        for (j, &xi) in self.cont.iter().enumerate() {
+            let (l, fr) = self.locate(j, x[xi]);
+            lefts[j] = l;
+            fracs[j] = fr as f64;
+        }
+        let mut h0 = vec![0.0f64; self.width0];
+        let mut p = 0usize;
+        for &j in &self.fac_c {
+            let left = lefts[j];
+            let frac = fracs[j];
+            let one = 1.0 - frac;
+            let right = if self.single[j] { left } else { left + 1 };
+            let (e0, e1) = ((self.start[j] + left) * d, (self.start[j] + right) * d);
+            for e in 0..d {
+                h0[p + e] = one * (self.spline[e0 + e] as f64) + frac * (self.spline[e1 + e] as f64);
+            }
+            p += d;
+        }
+        for &c in &self.fac_d {
+            let code = self.code_of(c, x[self.coded[c]]);
+            let tb = (self.start[f + c] + code) * self.td;
+            for e in 0..self.td {
+                h0[p + e] = self.table[tb + e] as f64;
+            }
+            p += self.td;
+        }
+        let mut pre_acts: Vec<Vec<f64>> = Vec::with_capacity(self.layers.len());
+        let mut cur = h0;
+        for (li, l) in self.layers.iter().enumerate() {
+            let mut z = vec![0.0f64; l.out()];
+            l.forward_row_f64(&cur, &mut z, true);
+            if li == 0 {
+                for &j in &self.fold_c {
+                    let left = lefts[j];
+                    let frac = fracs[j];
+                    let a0 = (self.start[j] + left) * w1;
+                    if frac == 0.0 {
+                        for u in 0..w1 {
+                            z[u] += self.fold[a0 + u] as f64;
+                        }
+                    } else {
+                        let one = 1.0 - frac;
+                        for u in 0..w1 {
+                            z[u] += one * (self.fold[a0 + u] as f64) + frac * (self.fold[a0 + w1 + u] as f64);
+                        }
+                    }
+                }
+                for &c in &self.fold_d {
+                    let code = self.code_of(c, x[self.coded[c]]);
+                    let r = self.start[f + c] + code;
+                    for u in 0..w1 {
+                        z[u] += self.fold[r * w1 + u] as f64;
+                    }
+                }
+            }
+            let y: Vec<f64> = z.iter().map(|&v| gelu_f64(v)).collect();
+            pre_acts.push(z);
+            cur = y;
+        }
+        let mut grad = vec![0.0f64; self.head.inp()];
+        self.head.backward_row_f64(d_logits, &mut grad);
+        let mut d_pre0 = Vec::new();
+        for (li, l) in self.layers.iter().enumerate().rev() {
+            let z = &pre_acts[li];
+            for o in 0..l.out() {
+                grad[o] *= crate::erf::gelu_deriv(z[o]);
+            }
+            if li == 0 {
+                d_pre0 = grad.clone();
+            }
+            let mut next_grad = vec![0.0f64; l.inp()];
+            l.backward_row_f64(&grad, &mut next_grad);
+            grad = next_grad;
+        }
+        // Factored continuous inputs via dh0 = grad
+        let mut pos = 0usize;
+        for &j in &self.fac_c {
+            let xi = self.cont[j];
+            let v = x[xi];
+            if !self.single[j] && v.is_finite() {
+                let clamped_out = !self.spline_linear_tail && (v < self.lo[j] || v > self.hi[j]);
+                if !clamped_out {
+                    let left = lefts[j];
+                    let s = self.kstart[j];
+                    let den = (self.kn[s + left + 1] as f64) - (self.kn[s + left] as f64);
+                    if den != 0.0 {
+                        let (e0, e1) = ((self.start[j] + left) * d, (self.start[j] + left + 1) * d);
+                        let mut acc = 0.0f64;
+                        for e in 0..d {
+                            acc += grad[pos + e] * ((self.spline[e1 + e] as f64) - (self.spline[e0 + e] as f64));
+                        }
+                        dx[xi] += acc / den;
+                    }
+                }
+            }
+            pos += d;
+        }
+        // Folded continuous inputs via d_pre0
+        for &j in &self.fold_c {
+            let xi = self.cont[j];
+            let v = x[xi];
+            if !self.single[j] && v.is_finite() {
+                let clamped_out = !self.spline_linear_tail && (v < self.lo[j] || v > self.hi[j]);
+                if !clamped_out {
+                    let left = lefts[j];
+                    let s = self.kstart[j];
+                    let den = (self.kn[s + left + 1] as f64) - (self.kn[s + left] as f64);
+                    if den != 0.0 {
+                        let a0 = (self.start[j] + left) * w1;
+                        let mut acc = 0.0f64;
+                        for u in 0..w1 {
+                            acc += d_pre0[u] * ((self.fold[a0 + w1 + u] as f64) - (self.fold[a0 + u] as f64));
+                        }
+                        dx[xi] += acc / den;
+                    }
+                }
+            }
+        }
+    }
+
+    /// Exact analytical reverse-mode backpropagation for a `shared_stem` ensemble (`self` + `tails`).
+    pub(crate) fn backward_shared_stem_row(
+        &self,
+        x: &[f32],
+        vectors: &[Vec<f32>],
+        tails: &[StemTail],
+        d_logits: &[f64],
+        dx: &mut [f64],
+    ) {
+        let mut h0 = vec![0.0f64; self.width0];
+        self.encode_row_f64(x, vectors, &mut h0);
+        let sw = self.layers[0].out();
+        let mut pre_stem = vec![0.0f64; sw];
+        self.layers[0].forward_row_f64(&h0, &mut pre_stem, true);
+        let stem: Vec<f64> = pre_stem.iter().map(|&v| gelu_f64(v)).collect();
+
+        let inv_m = 1.0 / ((1 + tails.len()) as f64);
+        let d_logits_m: Vec<f64> = d_logits.iter().map(|&v| v * inv_m).collect();
+        let mut d_stem = vec![0.0f64; sw];
+
+        // Member 0 tail: stem_scale -> layers[1..] -> head
+        backward_tail_f64(
+            &stem,
+            self.stem_scale.as_deref(),
+            &self.layers[1..],
+            &self.head,
+            &d_logits_m,
+            &mut d_stem,
+        );
+        // Members 1..K-1 tails
+        for tail in tails {
+            tail.backward_from_stem_f64(&stem, &d_logits_m, &mut d_stem);
+        }
+
+        // Backprop through shared stem GELU + hidden0 + encoder
+        for u in 0..sw {
+            d_stem[u] *= crate::erf::gelu_deriv(pre_stem[u]);
+        }
+        let mut dh0 = vec![0.0f64; self.width0];
+        self.layers[0].backward_row_f64(&d_stem, &mut dh0);
+        self.backward_encode_row_f64(x, &dh0, dx);
+    }
+}
+
+#[inline]
+fn gelu_f64(z: f64) -> f64 {
+    0.5 * z * (1.0 + crate::erf::erf(z * std::f64::consts::FRAC_1_SQRT_2))
+}
+
+fn backward_tail_f64(
+    stem: &[f64],
+    stem_scale: Option<&[f32]>,
+    layers: &[Layer],
+    head: &Layer,
+    d_logits: &[f64],
+    d_stem_acc: &mut [f64],
+) {
+    let sw = stem.len();
+    let mut cur: Vec<f64> = match stem_scale {
+        Some(sc) => (0..sw).map(|j| stem[j] * (sc[j] as f64)).collect(),
+        None => stem.to_vec(),
+    };
+    let mut pre_acts: Vec<Vec<f64>> = Vec::with_capacity(layers.len());
+    for l in layers {
+        let mut z = vec![0.0f64; l.out()];
+        l.forward_row_f64(&cur, &mut z, true);
+        let y: Vec<f64> = z.iter().map(|&v| gelu_f64(v)).collect();
+        pre_acts.push(z);
+        cur = y;
+    }
+    let mut grad = vec![0.0f64; head.inp()];
+    head.backward_row_f64(d_logits, &mut grad);
+    for (li, l) in layers.iter().enumerate().rev() {
+        let z = &pre_acts[li];
+        for o in 0..l.out() {
+            grad[o] *= crate::erf::gelu_deriv(z[o]);
+        }
+        let mut next_grad = vec![0.0f64; l.inp()];
+        l.backward_row_f64(&grad, &mut next_grad);
+        grad = next_grad;
+    }
+    match stem_scale {
+        Some(sc) => {
+            for j in 0..sw {
+                d_stem_acc[j] += grad[j] * (sc[j] as f64);
+            }
+        }
+        None => {
+            for j in 0..sw {
+                d_stem_acc[j] += grad[j];
+            }
+        }
     }
 }
 
@@ -2225,6 +2947,18 @@ impl StemTail {
             out[r * self.n_out..(r + 1) * self.n_out].copy_from_slice(&s.g[r * ld..r * ld + self.n_out]);
         }
         Ok(())
+    }
+
+    /// Reverse-mode backprop from this tail's logits back into the shared stem gradient accumulator.
+    pub(crate) fn backward_from_stem_f64(&self, stem: &[f64], d_logits: &[f64], d_stem_acc: &mut [f64]) {
+        backward_tail_f64(
+            stem,
+            self.stem_scale.as_deref(),
+            &self.layers,
+            &self.head,
+            d_logits,
+            d_stem_acc,
+        );
     }
 }
 
@@ -2545,6 +3279,37 @@ mod kron_tests {
                     let w = want[row * mm + i];
                     assert!((y[row * ld + i] as f64 - w).abs() < 2e-5, "m {m} r {r}: {} vs {w}", y[row * ld + i]);
                 }
+            }
+        }
+    }
+
+    #[test]
+    fn kron_backward_matches_f64_finite_difference() {
+        for (m, r) in [(8usize, 2usize), (4, 3), (5, 2)] {
+            let mm = m * m;
+            let val = |k: usize, s: f32| ((k as f32 * 0.731 + s).sin() * 0.5) as f32;
+            let a: Vec<f32> = (0..r * mm).map(|k| val(k, 1.0)).collect();
+            let b: Vec<f32> = (0..r * mm).map(|k| val(k, 2.0)).collect();
+            let bias: Vec<f32> = (0..mm).map(|k| val(k, 3.0)).collect();
+            let mut bt = vec![0f32; r * mm];
+            for q in 0..r { for j in 0..m { for k in 0..m { bt[q * mm + k * m + j] = b[q * mm + j * m + k]; } } }
+            let layer = Layer::Kron { m, r, a, bt, bias };
+            let x: Vec<f64> = (0..mm).map(|k| (k as f64 * 0.37).cos()).collect();
+            let dy: Vec<f64> = (0..mm).map(|k| (k as f64 * 0.53 + 1.0).sin()).collect();
+            let mut dx = vec![0.0f64; mm];
+            layer.backward_row_f64(&dy, &mut dx);
+            let h = 1e-6;
+            let mut yp = vec![0.0f64; mm];
+            let mut ym = vec![0.0f64; mm];
+            for j in 0..mm {
+                let mut xp = x.clone(); xp[j] += h;
+                let mut xm = x.clone(); xm[j] -= h;
+                layer.forward_row_f64(&xp, &mut yp, true);
+                layer.forward_row_f64(&xm, &mut ym, true);
+                let lp: f64 = yp.iter().zip(&dy).map(|(a, b)| a * b).sum();
+                let lm: f64 = ym.iter().zip(&dy).map(|(a, b)| a * b).sum();
+                let fd = (lp - lm) / (2.0 * h);
+                assert!((dx[j] - fd).abs() < 1e-8, "m={m} r={r} j={j}: dx={} fd={fd}", dx[j]);
             }
         }
     }

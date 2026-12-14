@@ -85,6 +85,10 @@ fn compare(m: &Model, o: &Output, r: &J) -> (f64, f64, bool) {
             }
             (dz, d, same)
         }
+        Task::MultiRegression => {
+            let d = max_abs(&o.prediction, &flat(&r["prediction"]), true);
+            (dz, d, true)
+        }
         Task::Regression | Task::Count => {
             let mut d = max_abs(&o.mean, &flat(&r["mean"]), true)
                 .max(max_abs(&o.median, &flat(&r["median"]), true))

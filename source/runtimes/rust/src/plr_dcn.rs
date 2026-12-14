@@ -184,6 +184,70 @@ impl Mat {
             }
         }
     }
+
+    fn row_dot_f64(&self, row: usize, x: &[f64]) -> f64 {
+        match self {
+            Mat::F32 { cols, w, .. } => {
+                let r = &w[row * cols..(row + 1) * cols];
+                let mut acc = 0.0f64;
+                for (&wi, &xi) in r.iter().zip(x) {
+                    acc += (wi as f64) * xi;
+                }
+                acc
+            }
+            Mat::I8 { cols, w, scale, .. } => {
+                let r = &w[row * cols..(row + 1) * cols];
+                let mut acc = 0.0f64;
+                for (&wi, &xi) in r.iter().zip(x) {
+                    acc += (wi as f64) * xi;
+                }
+                acc * (scale[row] as f64)
+            }
+        }
+    }
+
+    fn matvec_f64(&self, x: &[f64], bias: Option<&[f32]>, out: &mut [f64]) {
+        let rows = match self {
+            Mat::F32 { rows, .. } | Mat::I8 { rows, .. } => *rows,
+        };
+        match bias {
+            Some(b) => {
+                for i in 0..rows {
+                    out[i] = self.row_dot_f64(i, x) + (b[i] as f64);
+                }
+            }
+            None => {
+                for i in 0..rows {
+                    out[i] = self.row_dot_f64(i, x);
+                }
+            }
+        }
+    }
+
+    fn matvec_t_f64(&self, dy: &[f64], dx: &mut [f64]) {
+        match self {
+            Mat::F32 { rows, cols, w } => {
+                dx[..*cols].fill(0.0);
+                for i in 0..*rows {
+                    let dyi = dy[i];
+                    let r = &w[i * *cols..(i + 1) * *cols];
+                    for j in 0..*cols {
+                        dx[j] += (r[j] as f64) * dyi;
+                    }
+                }
+            }
+            Mat::I8 { rows, cols, w, scale } => {
+                dx[..*cols].fill(0.0);
+                for i in 0..*rows {
+                    let dyi = dy[i] * (scale[i] as f64);
+                    let r = &w[i * *cols..(i + 1) * *cols];
+                    for j in 0..*cols {
+                        dx[j] += (r[j] as f64) * dyi;
+                    }
+                }
+            }
+        }
+    }
 }
 
 struct LayerNorm {
@@ -220,6 +284,36 @@ impl LayerNorm {
         let inv = 1.0 / ((vsum / (n as f64)) + 1e-5).sqrt();
         for i in 0..n {
             out[i] = (((x[i] as f64) - mean) * inv) as f32 * self.w[i] + self.b[i];
+        }
+    }
+
+    fn apply_f64(&self, x: &[f64], out: &mut [f64]) -> (f64, f64) {
+        let n = x.len();
+        let mean = x.iter().sum::<f64>() / (n as f64);
+        let var = x.iter().map(|&v| { let d = v - mean; d * d }).sum::<f64>() / (n as f64);
+        let inv = 1.0 / (var + 1e-5).sqrt();
+        for i in 0..n {
+            out[i] = ((x[i] - mean) * inv) * (self.w[i] as f64) + (self.b[i] as f64);
+        }
+        (mean, inv)
+    }
+
+    fn backward_f64(&self, x: &[f64], mean: f64, inv: f64, dy: &[f64], dx: &mut [f64]) {
+        let n = x.len();
+        let mut m1 = 0.0f64;
+        let mut m2 = 0.0f64;
+        for i in 0..n {
+            let xhat = (x[i] - mean) * inv;
+            let g = dy[i] * (self.w[i] as f64);
+            m1 += g;
+            m2 += g * xhat;
+        }
+        m1 /= n as f64;
+        m2 /= n as f64;
+        for i in 0..n {
+            let xhat = (x[i] - mean) * inv;
+            let g = dy[i] * (self.w[i] as f64);
+            dx[i] = inv * (g - m1 - xhat * m2);
         }
     }
 }
@@ -871,6 +965,269 @@ impl PlrDcn {
                 s,
                 &mut logits[i * n_out..(i + 1) * n_out],
             );
+        }
+    }
+
+    /// Exact analytical reverse-mode backpropagation through the `PLR-DCNv2` side-committee for one row `x`.
+    /// Accumulates `(w_dcn * T) * d_logits[0..out_dim]^T * d(z_dcn)/dx` into `dx`.
+    pub fn backward_row(&self, x: &[f32], temperature: Option<f32>, d_logits: &[f64], dx: &mut [f64]) {
+        let t = temperature.map_or(1.0f64, |v| v as f64);
+        let scale = self.w_dcn * t / (self.nets.len() as f64);
+        let d_z_run: Vec<f64> = (0..self.out_dim).map(|c| d_logits[c] * scale).collect();
+        if d_z_run.iter().all(|&v| v == 0.0) {
+            return;
+        }
+        let n_cont = self.cont_indices.len();
+        let mut xn = vec![0.0f64; self.n_num];
+        let mut dxn_dv = vec![0.0f64; self.n_num];
+        if n_cont > 0 {
+            let n_q = self.qt_y.len();
+            for (c, &ci) in self.cont_indices.iter().enumerate() {
+                let raw = x[ci];
+                let finite = raw.is_finite();
+                let v = if finite { raw } else { self.med[c] };
+                let row_x = &self.qt_x[c * n_q..(c + 1) * n_q];
+                xn[c] = interp_clamped(v, row_x, &self.qt_y) as f64;
+                if finite && v > row_x[0] && v < row_x[n_q - 1] {
+                    let hi = row_x.partition_point(|&t| t <= v);
+                    let lo = hi - 1;
+                    let d_x = (row_x[hi] as f64) - (row_x[lo] as f64);
+                    if d_x > 0.0 {
+                        let y_unclamped = (self.qt_y[lo] as f64)
+                            + ((v as f64 - row_x[lo] as f64) / d_x) * ((self.qt_y[hi] as f64) - (self.qt_y[lo] as f64));
+                        if y_unclamped > -5.0 && y_unclamped < 5.0 {
+                            dxn_dv[c] = ((self.qt_y[hi] as f64) - (self.qt_y[lo] as f64)) / d_x;
+                        }
+                    }
+                }
+                if self.dual_signed_log {
+                    let vf = v as f64;
+                    let sl = if vf == 0.0 { 0.0 } else { vf.signum() * vf.abs().ln_1p() };
+                    let raw_z = (sl - self.sl_mu[c] as f64) / (self.sl_sd[c] as f64);
+                    xn[n_cont + c] = raw_z.clamp(-6.0, 6.0);
+                    if finite && raw_z > -6.0 && raw_z < 6.0 {
+                        dxn_dv[n_cont + c] = 1.0 / ((self.sl_sd[c] as f64) * (1.0 + vf.abs()));
+                    }
+                }
+            }
+        }
+
+        let silu_f64 = |v: f64| -> f64 {
+            let s = crate::sigmoid(v);
+            v * s
+        };
+        let silu_deriv_f64 = |v: f64| -> f64 {
+            let s = crate::sigmoid(v);
+            s * (1.0 + v * (1.0 - s))
+        };
+
+        let mut d_xn_total = vec![0.0f64; self.n_num];
+        let d = self.d;
+        for net in &self.nets {
+            // Forward recording intermediates for one DcnNet
+            let mut h_in = vec![0.0f64; self.in_d];
+            let mut plr_pre: Vec<f64> = Vec::new();
+            let mut pos = 0usize;
+            if let Some(plr) = &net.plr {
+                plr_pre.resize(plr.n_num * plr.d_emb, 0.0);
+                let mut pf = vec![0.0f64; 1 + 2 * plr.n_freq];
+                for f in 0..plr.n_num {
+                    let xf = xn[f];
+                    pf[0] = xf;
+                    let f_off = f * plr.n_freq;
+                    for k in 0..plr.n_freq {
+                        let ang = xf * (plr.freq_2pi[f_off + k] as f64);
+                        pf[1 + k] = ang.sin();
+                        pf[1 + plr.n_freq + k] = ang.cos();
+                    }
+                    let row_base = f * plr.d_emb;
+                    for m in 0..plr.d_emb {
+                        let r = row_base + m;
+                        let z = plr.w.row_dot_f64(r, &pf) + (plr.b[r] as f64);
+                        plr_pre[r] = z;
+                        h_in[pos] = silu_f64(z);
+                        pos += 1;
+                    }
+                }
+            }
+            for &bi in &self.bin_indices {
+                let v = x[bi];
+                h_in[pos] = (if v.is_finite() { v as f64 } else { 0.0 }) - 0.5;
+                pos += 1;
+            }
+            for (j, &ci) in self.cat_indices.iter().enumerate() {
+                let emb = &net.cat_embs[j];
+                let raw = x[ci];
+                let code = if raw.is_finite() && raw >= 0.0 { raw.round() as usize } else { 0 };
+                let idx = if code < emb.rows { code } else { 0 };
+                let src = &emb.w[idx * emb.dim..(idx + 1) * emb.dim];
+                for k in 0..emb.dim {
+                    h_in[pos + k] = src[k] as f64;
+                }
+                pos += emb.dim;
+            }
+
+            let mut in_lin = vec![0.0f64; d];
+            net.in_w.matvec_f64(&h_in, Some(&net.in_b), &mut in_lin);
+            let mut x0 = vec![0.0f64; d];
+            let (in_mean, in_inv) = net.in_norm.apply_f64(&in_lin, &mut x0);
+
+            // Cross branch forward
+            let mut xc = x0.clone();
+            let mut cross_states: Vec<(Vec<f64>, f64, f64, Vec<f64>, Vec<f64>, Vec<f64>)> = Vec::with_capacity(net.cross.len());
+            for cl in &net.cross {
+                let xc_in = xc.clone();
+                let mut nb = vec![0.0f64; d];
+                let (cm, ci) = cl.norm.apply_f64(&xc_in, &mut nb);
+                let mut u_pre = vec![0.0f64; self.cross_rank];
+                cl.u.matvec_f64(&nb, None, &mut u_pre);
+                let u_act: Vec<f64> = u_pre.iter().map(|&v| silu_f64(v)).collect();
+                let mut v_out = vec![0.0f64; d];
+                cl.v.matvec_f64(&u_act, Some(&cl.v_bias), &mut v_out);
+                for j in 0..d {
+                    xc[j] += x0[j] * v_out[j];
+                }
+                cross_states.push((xc_in, cm, ci, u_pre, u_act, v_out));
+            }
+
+            // Deep branch forward
+            let mut xd: Vec<f64> = x0.iter().map(|&v| silu_f64(v)).collect();
+            let mut deep_states: Vec<(Vec<f64>, f64, f64, Vec<f64>)> = Vec::with_capacity(net.deep.len());
+            let h = self.deep_hidden;
+            for dl in &net.deep {
+                let xd_in = xd.clone();
+                let mut nb = vec![0.0f64; d];
+                let (dm, di) = dl.norm.apply_f64(&xd_in, &mut nb);
+                let mut gv = vec![0.0f64; 2 * h];
+                dl.w_gv.matvec_f64(&nb, Some(&dl.b_gv), &mut gv);
+                let gated: Vec<f64> = (0..h).map(|m| silu_f64(gv[m]) * gv[h + m]).collect();
+                let mut v_out = vec![0.0f64; d];
+                dl.w_out.matvec_f64(&gated, Some(&dl.b_out), &mut v_out);
+                for j in 0..d {
+                    xd[j] += v_out[j];
+                }
+                deep_states.push((xd_in, dm, di, gv));
+            }
+
+            // Head forward
+            let mut cat_buf = vec![0.0f64; 2 * d];
+            cat_buf[..d].copy_from_slice(&xc);
+            cat_buf[d..].copy_from_slice(&xd);
+            let mut cat_norm = vec![0.0f64; 2 * d];
+            let (hm, hi) = net.head_norm.apply_f64(&cat_buf, &mut cat_norm);
+            let mut head_pre = vec![0.0f64; d];
+            net.head_w1.matvec_f64(&cat_norm, Some(&net.head_b1), &mut head_pre);
+
+            // Backward head
+            let mut d_head_act = vec![0.0f64; d];
+            net.head_w2.matvec_t_f64(&d_z_run, &mut d_head_act);
+            for j in 0..d {
+                d_head_act[j] *= silu_deriv_f64(head_pre[j]);
+            }
+            let mut d_cat_norm = vec![0.0f64; 2 * d];
+            net.head_w1.matvec_t_f64(&d_head_act, &mut d_cat_norm);
+            let mut d_cat = vec![0.0f64; 2 * d];
+            net.head_norm.backward_f64(&cat_buf, hm, hi, &d_cat_norm, &mut d_cat);
+
+            let mut d_xc = d_cat[..d].to_vec();
+            let mut d_xd = d_cat[d..].to_vec();
+            let mut d_x0 = vec![0.0f64; d];
+
+            // Backward deep branch
+            for (dl, (xd_in, dm, di, gv)) in net.deep.iter().zip(&deep_states).rev() {
+                let mut d_gated = vec![0.0f64; h];
+                dl.w_out.matvec_t_f64(&d_xd, &mut d_gated);
+                let mut d_gv = vec![0.0f64; 2 * h];
+                for m in 0..h {
+                    d_gv[m] = d_gated[m] * silu_deriv_f64(gv[m]) * gv[h + m];
+                    d_gv[h + m] = d_gated[m] * silu_f64(gv[m]);
+                }
+                let mut d_nb = vec![0.0f64; d];
+                dl.w_gv.matvec_t_f64(&d_gv, &mut d_nb);
+                let mut d_xd_res = vec![0.0f64; d];
+                dl.norm.backward_f64(xd_in, *dm, *di, &d_nb, &mut d_xd_res);
+                for j in 0..d {
+                    d_xd[j] += d_xd_res[j];
+                }
+            }
+            for j in 0..d {
+                d_x0[j] += d_xd[j] * silu_deriv_f64(x0[j]);
+            }
+
+            // Backward cross branch
+            for (cl, (xc_in, cm, ci, u_pre, _, v_out)) in net.cross.iter().zip(&cross_states).rev() {
+                let mut d_v = vec![0.0f64; d];
+                for j in 0..d {
+                    d_x0[j] += d_xc[j] * v_out[j];
+                    d_v[j] = d_xc[j] * x0[j];
+                }
+                let mut d_u = vec![0.0f64; self.cross_rank];
+                cl.v.matvec_t_f64(&d_v, &mut d_u);
+                for k in 0..self.cross_rank {
+                    d_u[k] *= silu_deriv_f64(u_pre[k]);
+                }
+                let mut d_nb = vec![0.0f64; d];
+                cl.u.matvec_t_f64(&d_u, &mut d_nb);
+                let mut d_xc_res = vec![0.0f64; d];
+                cl.norm.backward_f64(xc_in, *cm, *ci, &d_nb, &mut d_xc_res);
+                for j in 0..d {
+                    d_xc[j] += d_xc_res[j];
+                }
+            }
+            for j in 0..d {
+                d_x0[j] += d_xc[j];
+            }
+
+            // Backward in_norm + in_proj
+            let mut d_in_lin = vec![0.0f64; d];
+            net.in_norm.backward_f64(&in_lin, in_mean, in_inv, &d_x0, &mut d_in_lin);
+            let mut d_h_in = vec![0.0f64; self.in_d];
+            net.in_w.matvec_t_f64(&d_in_lin, &mut d_h_in);
+
+            // Backward PLR
+            if let Some(plr) = &net.plr {
+                let pf_len = 1 + 2 * plr.n_freq;
+                for f in 0..plr.n_num {
+                    let xf = xn[f];
+                    let f_off = f * plr.n_freq;
+                    let row_base = f * plr.d_emb;
+                    let mut d_pf = vec![0.0f64; pf_len];
+                    for m in 0..plr.d_emb {
+                        let r = row_base + m;
+                        let dz = d_h_in[r] * silu_deriv_f64(plr_pre[r]);
+                        match &plr.w {
+                            Mat::F32 { cols, w, .. } => {
+                                let wr = &w[r * *cols..(r + 1) * *cols];
+                                for j in 0..pf_len {
+                                    d_pf[j] += dz * (wr[j] as f64);
+                                }
+                            }
+                            Mat::I8 { cols, w, scale, .. } => {
+                                let dzs = dz * (scale[r] as f64);
+                                let wr = &w[r * *cols..(r + 1) * *cols];
+                                for j in 0..pf_len {
+                                    d_pf[j] += dzs * (wr[j] as f64);
+                                }
+                            }
+                        }
+                    }
+                    let mut d_xf = d_pf[0];
+                    for k in 0..plr.n_freq {
+                        let fr = plr.freq_2pi[f_off + k] as f64;
+                        let ang = xf * fr;
+                        d_xf += d_pf[1 + k] * ang.cos() * fr;
+                        d_xf -= d_pf[1 + plr.n_freq + k] * ang.sin() * fr;
+                    }
+                    d_xn_total[f] += d_xf;
+                }
+            }
+        }
+
+        for (c, &ci) in self.cont_indices.iter().enumerate() {
+            dx[ci] += d_xn_total[c] * dxn_dv[c];
+            if self.dual_signed_log {
+                dx[ci] += d_xn_total[n_cont + c] * dxn_dv[n_cont + c];
+            }
         }
     }
 }

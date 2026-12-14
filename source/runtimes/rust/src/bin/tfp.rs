@@ -128,6 +128,13 @@ fn main() {
             let b = res.positive[r * no..(r + 1) * no].iter().map(|&x| if x { "1".to_string() } else { "0".to_string() });
             writeln!(w, "{}", p.chain(b).collect::<Vec<_>>().join(",")).unwrap();
         }
+    } else if m.task == Task::MultiRegression {
+        let targets: Vec<String> = m.targets().map(|t| t.to_vec()).unwrap_or_else(|| (0..no).map(|i| format!("y{i}")).collect());
+        writeln!(w, "{}", targets.iter().map(|s| tfp_rt::csv::field(s)).collect::<Vec<_>>().join(",")).unwrap();
+        for r in 0..res.n {
+            let vals = res.prediction[r * no..(r + 1) * no].iter().map(|&x| f64s(x)).collect::<Vec<_>>().join(",");
+            writeln!(w, "{vals}").unwrap();
+        }
     } else if m.task == Task::Ranking {
         let cand = m.candidate_column.as_ref().map(|c| rows.header.iter().position(|h| h == c));
         let mut head = vec!["group".to_string()];

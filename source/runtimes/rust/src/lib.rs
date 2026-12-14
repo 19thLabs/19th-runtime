@@ -76,6 +76,9 @@ pub fn err(s: impl Into<String>) -> Error {
     Error(s.into())
 }
 
+/// Maximum number of numeric target heads for `Task::MultiRegression` (`tfp-runtime-0.17`).
+pub const MAX_MULTI_REGRESSION_TARGETS: usize = 16;
+
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum Task {
     Binary,
@@ -89,9 +92,24 @@ pub enum Task {
     Multilabel,
     /// A score per row, ranked within the row's group (the regression layout's first output) (tfp-model-v2).
     Ranking,
+    /// Coupled multi-target numeric regression (`2 <= K <= 16` heads, per-head normalization/transforms) (tfp-runtime-0.17).
+    MultiRegression,
 }
 
 impl Task {
+    /// Canonical lowercase snake_case task identifier matching manifest & serving contracts.
+    pub fn as_str(self) -> &'static str {
+        match self {
+            Task::Binary => "binary",
+            Task::Multiclass => "multiclass",
+            Task::Regression => "regression",
+            Task::Ordinal => "ordinal",
+            Task::Count => "count",
+            Task::Multilabel => "multilabel",
+            Task::Ranking => "ranking",
+            Task::MultiRegression => "multi_regression",
+        }
+    }
     /// Softmax over classes (binary, multiclass, ordinal).
     pub fn is_class(self) -> bool {
         matches!(self, Task::Binary | Task::Multiclass | Task::Ordinal)
@@ -106,6 +124,30 @@ impl Task {
 pub enum Point {
     Mean,
     Median,
+}
+
+/// Scalar output target for analytical input gradients (`Model::grad_row`).
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum GradTarget {
+    /// Task default: `prediction` (regression/count), `score` (ranking), positive-class probability (binary),
+    /// predicted-class probability (multiclass), `expected_grade` (ordinal), highest-probability label (multilabel).
+    Default,
+    /// Regression / count mean output.
+    Mean,
+    /// Regression / count median output (requires trained quantiles).
+    Median,
+    /// Regression / count quantile `0..9` (`q9[idx]`, requires trained quantiles).
+    Quantile(usize),
+    /// Classification / ordinal / multilabel probability for class/label index `idx`.
+    ClassProb(usize),
+    /// Raw temperature-scaled logit `z[idx] / T` for class/label index `idx`.
+    ClassLogit(usize),
+    /// Binary positive-class log-odds `(z[pos] - z[1-pos]) / T`.
+    BinaryLogit,
+    /// Multi-regression per-head output `0..K` (`spec.decode(idx, z[idx])`).
+    Head(usize),
+    /// Ordinal expected grade `sum_c p_c * v_c`.
+    ExpectedGrade,
 }
 
 #[derive(Clone, Copy, Debug)]
@@ -189,6 +231,48 @@ impl TargetTransform {
             }
         }
     }
+
+    /// Exact analytical derivative `d(inverse(y))/dy` in float64.
+    #[inline]
+    pub fn inverse_deriv(self, y: f64) -> f64 {
+        match self {
+            TargetTransform::None => 1.0,
+            TargetTransform::Log1p => y.exp(),
+            TargetTransform::SignedLog1p { scale } => scale * y.abs().exp(),
+            TargetTransform::YeoJohnson { lambda } => {
+                if y >= 0.0 {
+                    if lambda.abs() < 1e-12 {
+                        y.exp()
+                    } else {
+                        let base = y * lambda + 1.0;
+                        if base <= 0.0 { 0.0 } else { base.powf(1.0 / lambda - 1.0) }
+                    }
+                } else if (lambda - 2.0).abs() < 1e-12 {
+                    (-y).exp()
+                } else {
+                    let base = 1.0 - (2.0 - lambda) * y;
+                    if base <= 0.0 { 0.0 } else { base.powf(1.0 / (2.0 - lambda) - 1.0) }
+                }
+            }
+        }
+    }
+}
+
+/// tfp-runtime-0.17: per-head output metadata for `Task::MultiRegression` (`2 <= K <= 16`).
+#[derive(Clone, Debug)]
+pub struct MultiRegressionSpec {
+    pub targets: Vec<String>,
+    pub target_mean: Vec<f64>,
+    pub target_scale: Vec<f64>,
+    pub target_transform: Vec<TargetTransform>,
+}
+
+impl MultiRegressionSpec {
+    #[inline]
+    pub fn decode(&self, head: usize, z: f32) -> f64 {
+        let y = z as f64 * self.target_scale[head] + self.target_mean[head];
+        self.target_transform[head].inverse(y)
+    }
 }
 
 pub struct Model {
@@ -249,6 +333,8 @@ pub struct Model {
     pub native: Option<native_text::Native>,
     /// The optional `PLR-DCNv2` side-committee section (`plr_dcn`, `tfp-plr-dcn/1`).
     pub plr_dcn: Option<plr_dcn::PlrDcn>,
+    /// tfp-runtime-0.17: per-head output metadata for `Task::MultiRegression`.
+    pub multi_regression: Option<MultiRegressionSpec>,
 }
 
 /// Answers for n rows. `logits` are the raw network outputs (n x n_out, row-major).
@@ -261,6 +347,7 @@ pub struct Output {
     pub probabilities: Vec<f32>,
     pub label: Vec<usize>,
     /// Numbers: mean, median, the nine quantiles (n x 9) and the chosen point (mean unless point = median).
+    /// MultiRegression: `prediction` is row-major `n x K` (`n_out = K`).
     pub mean: Vec<f64>,
     pub median: Vec<f64>,
     pub q9: Vec<f64>,
@@ -281,6 +368,14 @@ pub struct Output {
     pub score: Vec<f64>,
     pub group: Vec<Option<String>>,
     pub rank: Vec<usize>,
+    /// Total neural ensemble members (`sum(ensemble_k)` across networks, or `1 + stem_tails.len()`).
+    pub ensemble_member_count: usize,
+    /// True when `epistemic_std` was populated for an ensemble (`ensemble_member_count >= 2`), including 0-row batches.
+    pub epistemic_available: bool,
+    /// Epistemic standard deviation across ensemble members (population std, ddof=0) when
+    /// `ensemble_member_count >= 2`; empty when `ensemble_member_count <= 1`.
+    /// Width per row: 1 for regression/count/ranking/binary; `n_out` for multiclass/ordinal/multilabel/multi_regression.
+    pub epistemic_std: Vec<f64>,
 }
 
 /// Per-thread buffers for `Model::logits_block`.
@@ -297,6 +392,10 @@ pub struct Scratch {
     pbld_v: Vec<f32>,
     /// tfp-plr-dcn/1: reusable scratch buffers for PLR-DCNv2 evaluation.
     plr_dcn: Option<plr_dcn::PlrDcnScratch>,
+    /// Zero-cost online Welford mean & M2 buffers for epistemic ensemble uncertainty (`M >= 2` only).
+    w_mean: Vec<f64>,
+    w_m2: Vec<f64>,
+    w_tmp: Vec<f64>,
 }
 
 impl Scratch {
@@ -570,8 +669,12 @@ impl Model {
             Some("count") => Task::Count,
             Some("multilabel") => Task::Multilabel,
             Some("ranking") => Task::Ranking,
+            Some("multi_regression") => Task::MultiRegression,
             t => return Err(err(format!("unknown task {t:?}"))),
         };
+        if task == Task::MultiRegression && fmt != FORMAT_V5 {
+            return Err(err("multi_regression needs format tfp-model-v5"));
+        }
         if fmt != "tfp-model-v2" && fmt != "tfp-model-v3" && fmt != FORMAT_FOLDED && fmt != vector_field::FORMAT && fmt != FORMAT_V5 && !matches!(task, Task::Binary | Task::Multiclass | Task::Regression) {
             return Err(err("task needs format tfp-model-v2"));
         }
@@ -742,6 +845,10 @@ impl Model {
                 .map(|x| x.as_str().map(String::from).ok_or_else(|| err(format!("{what} must hold text")))).collect()
         };
         let (mut labels, mut label_temperatures, mut ordinal_values) = (None, None, None);
+        let mut multi_regression: Option<MultiRegressionSpec> = None;
+        if m.get("multi_regression").map_or(false, |v| !v.is_null()) && task != Task::MultiRegression {
+            return Err(err("multi_regression block belongs to multi_regression models only"));
+        }
         if task.is_class() {
             let k = classes.as_ref().map(|c| c.len()).unwrap_or(0);
             if k != net.n_out || k < 2 || (task == Task::Binary && k != 2) {
@@ -765,6 +872,103 @@ impl Model {
                 }
             }
             labels = Some(l);
+        } else if task == Task::MultiRegression {
+            let mr = m.get("multi_regression").and_then(|v| v.as_object())
+                .ok_or_else(|| err("multi_regression model lacks multi_regression block"))?;
+            let targets = strings(mr.get("targets").unwrap_or(&Json::Null), "multi_regression.targets")?;
+            let distinct: std::collections::BTreeSet<&String> = targets.iter().collect();
+            if targets.len() < 2 || targets.len() > MAX_MULTI_REGRESSION_TARGETS
+                || targets.len() != net.n_out || distinct.len() != targets.len()
+                || targets.iter().any(|x| x.is_empty() || x.trim() != x)
+            {
+                return Err(err(format!(
+                    "multi_regression requires 2..={MAX_MULTI_REGRESSION_TARGETS} distinct targets matching {} network outputs",
+                    net.n_out
+                )));
+            }
+            let k = targets.len();
+            let parse_f64s = |key: &str, pos: bool| -> Result<Vec<f64>> {
+                let arr = mr.get(key).and_then(|v| v.as_array())
+                    .filter(|a| a.len() == k)
+                    .ok_or_else(|| err(format!("multi_regression.{key} must be a list of {k} finite numbers")))?;
+                let mut out = Vec::with_capacity(k);
+                for x in arr {
+                    let v = x.as_f64().filter(|f| f.is_finite() && (!pos || *f > 0.0))
+                        .ok_or_else(|| err(format!("invalid multi_regression.{key} entry")))?;
+                    out.push(v);
+                }
+                Ok(out)
+            };
+            let t_mean = parse_f64s("target_mean", false)?;
+            let t_scale = parse_f64s("target_scale", true)?;
+            let t_scales_opt = match mr.get("target_transform_scale") {
+                None | Some(Json::Null) => None,
+                Some(v) => {
+                    let arr = v.as_array().filter(|a| a.len() == k)
+                        .ok_or_else(|| err("invalid multi_regression.target_transform_scale"))?;
+                    let mut out = Vec::with_capacity(k);
+                    for x in arr {
+                        match x {
+                            Json::Null => out.push(None),
+                            _ => out.push(Some(
+                                x.as_f64().filter(|&f| f.is_finite() && f > 0.0)
+                                    .ok_or_else(|| err("invalid multi_regression.target_transform_scale entry"))?,
+                            )),
+                        }
+                    }
+                    Some(out)
+                }
+            };
+            let t_lambdas_opt = match mr.get("target_transform_lambda") {
+                None | Some(Json::Null) => None,
+                Some(v) => {
+                    let arr = v.as_array().filter(|a| a.len() == k)
+                        .ok_or_else(|| err("invalid multi_regression.target_transform_lambda"))?;
+                    let mut out = Vec::with_capacity(k);
+                    for x in arr {
+                        match x {
+                            Json::Null => out.push(None),
+                            _ => out.push(Some(
+                                x.as_f64().filter(|f| f.is_finite())
+                                    .ok_or_else(|| err("invalid multi_regression.target_transform_lambda entry"))?,
+                            )),
+                        }
+                    }
+                    Some(out)
+                }
+            };
+            let t_transforms = match mr.get("target_transform") {
+                None | Some(Json::Null) => vec![TargetTransform::None; k],
+                Some(v) => {
+                    let arr = v.as_array().filter(|a| a.len() == k)
+                        .ok_or_else(|| err("invalid multi_regression.target_transform"))?;
+                    let mut out = Vec::with_capacity(k);
+                    for (j, x) in arr.iter().enumerate() {
+                        let tt = match x.as_str() {
+                            Some("none") => TargetTransform::None,
+                            Some("log1p") => TargetTransform::Log1p,
+                            Some("signed_log1p") => {
+                                let sc = t_scales_opt.as_ref().and_then(|s| s[j]).unwrap_or(1.0);
+                                TargetTransform::SignedLog1p { scale: sc }
+                            }
+                            Some("yeo_johnson") => {
+                                let lam = t_lambdas_opt.as_ref().and_then(|l| l[j])
+                                    .ok_or_else(|| err("multi_regression yeo_johnson head needs finite target_transform_lambda"))?;
+                                TargetTransform::YeoJohnson { lambda: lam }
+                            }
+                            _ => return Err(err("unknown multi_regression target_transform")),
+                        };
+                        out.push(tt);
+                    }
+                    out
+                }
+            };
+            multi_regression = Some(MultiRegressionSpec {
+                targets,
+                target_mean: t_mean,
+                target_scale: t_scale,
+                target_transform: t_transforms,
+            });
         } else if net.n_out != 10 {
             return Err(err("a number model needs 10 outputs (mean + 9 quantiles)"));
         }
@@ -935,6 +1139,7 @@ impl Model {
             base,
             native,
             plr_dcn,
+            multi_regression,
         })
     }
 
@@ -944,6 +1149,25 @@ impl Model {
     /// The number of networks (1 for v1 / v2 files).
     pub fn networks(&self) -> usize {
         1 + self.more_nets.len() + self.stem_tails.len()
+    }
+    /// Total number of neural ensemble members across networks (`sum(ensemble_k)` or `1 + stem_tails.len()`).
+    pub fn ensemble_member_count(&self) -> usize {
+        if !self.stem_tails.is_empty() {
+            1 + self.stem_tails.len()
+        } else {
+            self.net.ensemble_k() + self.more_nets.iter().map(|n| n.ensemble_k()).sum::<usize>()
+        }
+    }
+    /// Per-row element width of `Output::epistemic_std` (`1` for regression/count/ranking/binary, `n_out` otherwise).
+    pub fn epistemic_width(&self) -> usize {
+        match self.task {
+            Task::Regression | Task::Count | Task::Ranking | Task::Binary => 1,
+            Task::Multiclass | Task::Ordinal | Task::Multilabel | Task::MultiRegression => self.net.n_out,
+        }
+    }
+    /// Target column names for `Task::MultiRegression` (`None` for other tasks).
+    pub fn targets(&self) -> Option<&[String]> {
+        self.multi_regression.as_ref().map(|mr| mr.targets.as_slice())
     }
     /// The exact (fdlibm) erf in every network's GELU (bit-compatible with predict.py) or the fast one (default).
     pub fn set_exact_gelu(&mut self, exact: bool) {
@@ -1035,6 +1259,7 @@ impl Model {
     }
 
     pub fn scratch(&self) -> Scratch {
+        let ep_len = if self.ensemble_member_count() >= 2 { BLOCK * self.epistemic_width() } else { 0 };
         Scratch {
             prep: self.prep.scratch(),
             net: self.net.scratch_shared_stem(BLOCK, &self.more_nets, &self.stem_tails),
@@ -1045,6 +1270,9 @@ impl Model {
             ffrac: vec![0f32; if self.shared_pos { BLOCK * self.net.cont.len() } else { 0 }],
             pbld_v: vec![0f32; if self.shared_pbld.is_some() { BLOCK * self.net.cont.len() } else { 0 }],
             plr_dcn: self.plr_dcn.as_ref().map(|d| d.scratch()),
+            w_mean: vec![0f64; ep_len],
+            w_m2: vec![0f64; ep_len],
+            w_tmp: vec![0f64; if ep_len > 0 { self.epistemic_width() } else { 0 }],
         }
     }
 
@@ -1069,7 +1297,90 @@ impl Model {
         self.try_logits_block(plan, rows, start, n, s, out).expect("invalid input; use try_logits_block");
     }
 
+    #[inline]
+    fn member_epistemic_into(&self, z: &[f32], point: Point, dst: &mut [f64]) {
+        match self.task {
+            Task::Regression | Task::Count => {
+                let (sc, mu) = (self.target_scale, self.target_mean);
+                let count = self.task == Task::Count;
+                let mut val = if !self.quantiles_trained || point == Point::Mean {
+                    if count && self.quantiles_trained && self.count_mean_from_quantiles {
+                        let mut sum = 0.0f64;
+                        for i in 0..9 {
+                            sum += self.target_transform.inverse(z[1 + i] as f64 * sc + mu);
+                        }
+                        sum / 9.0
+                    } else {
+                        self.target_transform.inverse(z[0] as f64 * sc + mu)
+                    }
+                } else {
+                    let mut q = [0f32; 9];
+                    q.copy_from_slice(&z[1..10]);
+                    q.sort_by(|a, b| a.total_cmp(b));
+                    self.target_transform.inverse(q[4] as f64 * sc + mu)
+                };
+                if count && val.is_finite() {
+                    val = val.max(0.0);
+                }
+                dst[0] = val;
+            }
+            Task::Ranking => {
+                dst[0] = z[0] as f64 * self.target_scale + self.target_mean;
+            }
+            Task::Binary => {
+                let pos = self.decision_pos_idx.min(z.len().saturating_sub(1));
+                let neg = 1 - pos;
+                let zt = |v: f32| match self.temperature {
+                    Some(t) => (v / t) as f64,
+                    None => v as f64,
+                };
+                dst[0] = zt(z[pos]) - zt(z[neg]);
+            }
+            Task::Multiclass | Task::Ordinal => {
+                for (i, &zv) in z.iter().enumerate() {
+                    dst[i] = match self.temperature {
+                        Some(t) => (zv / t) as f64,
+                        None => zv as f64,
+                    };
+                }
+            }
+            Task::Multilabel => {
+                for (i, &zv) in z.iter().enumerate() {
+                    dst[i] = match &self.label_temperatures {
+                        Some(t) => (zv / t[i]) as f64,
+                        None => zv as f64,
+                    };
+                }
+            }
+            Task::MultiRegression => {
+                if let Some(spec) = &self.multi_regression {
+                    for (i, &zv) in z.iter().enumerate() {
+                        dst[i] = spec.decode(i, zv);
+                    }
+                }
+            }
+        }
+    }
+
     pub fn try_logits_block(&self, plan: &Plan, rows: &dyn RowSource, start: usize, n: usize, s: &mut Scratch, out: &mut [f32]) -> Result<()> {
+        self.try_logits_and_epistemic_block(plan, rows, start, n, None, s, out, None)
+    }
+
+    /// Evaluate logits for `rows[start..start+n]` and, when `epistemic_out` is `Some` and
+    /// `self.ensemble_member_count() >= 2`, simultaneously compute online Welford population std
+    /// across all ensemble members (`<1%` overhead, bit-exact `out` logits).
+    #[allow(clippy::too_many_arguments)]
+    pub fn try_logits_and_epistemic_block(
+        &self,
+        plan: &Plan,
+        rows: &dyn RowSource,
+        start: usize,
+        n: usize,
+        point: Option<Point>,
+        s: &mut Scratch,
+        out: &mut [f32],
+        mut epistemic_out: Option<&mut [f64]>,
+    ) -> Result<()> {
         let nr;
         let rows: &dyn RowSource = match &self.native {
             Some(nt) if start.checked_add(n).map_or(false, |e| e <= rows.n_rows()) => {
@@ -1080,9 +1391,22 @@ impl Model {
         };
         let w = self.prep.width;
         let no = self.net.n_out;
+        let ew = self.epistemic_width();
+        let n_members = self.ensemble_member_count();
         if start.checked_add(n).map_or(true, |end| end > rows.n_rows()) || n.checked_mul(no) != Some(out.len()) {
             return Err(err("prediction block shape mismatch"));
         }
+        if let Some(ep) = epistemic_out.as_deref_mut() {
+            if n.checked_mul(ew) != Some(ep.len()) {
+                return Err(err("epistemic output block shape mismatch"));
+            }
+            if n_members < 2 {
+                ep.fill(0.0);
+                epistemic_out = None;
+            }
+        }
+        let track_ep = epistemic_out.is_some();
+        let eff_point = point.unwrap_or(self.point);
         let mut done = 0;
         while done < n {
             let b = (n - done).min(BLOCK);
@@ -1093,15 +1417,54 @@ impl Model {
                 }
             }
             let o = &mut out[done * no..(done + b) * no];
+            let mut w_count = 0usize;
+            if track_ep {
+                let need = b * ew;
+                if s.w_mean.len() < need {
+                    s.w_mean.resize(need, 0.0);
+                    s.w_m2.resize(need, 0.0);
+                }
+                if s.w_tmp.len() < ew {
+                    s.w_tmp.resize(ew, 0.0);
+                }
+                s.w_mean[..need].fill(0.0);
+                s.w_m2[..need].fill(0.0);
+            }
+            let w_mean = &mut s.w_mean;
+            let w_m2 = &mut s.w_m2;
+            let w_tmp = &mut s.w_tmp;
+            let mut push_member = |member_logits: &[f32]| {
+                w_count += 1;
+                let inv_c = 1.0 / (w_count as f64);
+                for r in 0..b {
+                    let z = &member_logits[r * no..(r + 1) * no];
+                    self.member_epistemic_into(z, eff_point, &mut w_tmp[..ew]);
+                    let base = r * ew;
+                    for j in 0..ew {
+                        let v = w_tmp[j];
+                        let d1 = v - w_mean[base + j];
+                        let new_m = w_mean[base + j] + d1 * inv_c;
+                        w_mean[base + j] = new_m;
+                        let d2 = v - new_m;
+                        w_m2[base + j] += d1 * d2;
+                    }
+                }
+            };
             if !self.stem_tails.is_empty() {
                 // tfp-runtime-0.15 Shared Input Stem: compute shared encoder + vector projections + hidden0 ONCE
                 // per block via net0, then evaluate net0's and each tail's private hidden1..head and average logits.
                 self.net.forward_stem(&s.x, w, &s.vectors, b, &mut s.net)?;
                 self.net.forward_from_stem(b, &mut s.net, o)?;
+                if track_ep {
+                    push_member(o);
+                }
                 let check_finite = self.prep.has_vectors();
                 for tail in &self.stem_tails {
                     let acc = &mut s.acc[..b * no];
                     tail.forward_from_stem(self.net.ld, check_finite, b, &mut s.net, acc)?;
+                    if track_ep {
+                        push_member(acc);
+                    }
                     for (a, v) in o.iter_mut().zip(acc.iter()) {
                         *a += *v;
                     }
@@ -1127,11 +1490,20 @@ impl Model {
                     }
                     let pos_frac = use_vec_pos.then_some((s.fpos.as_slice(), s.ffrac.as_slice()));
                     self.net.forward_vectors_pos_pbld(&s.x, w, &s.vectors, pos_frac, pbld_v_opt, false, b, &mut s.net, o)?;
+                    if track_ep {
+                        push_member(o);
+                    }
                 } else if self.shared_pos {
                     // the networks share the encoder, so each row's knot intervals and table rows are found once for all
                     // of them (tfp-model-v3.1; 0.4.5: v3 too)
                     self.net.positions(&s.x, w, b, &mut s.fpos, &mut s.ffrac);
-                    self.net.forward_pos_pbld(&s.x, w, &s.fpos, &s.ffrac, pbld_v_opt, b, &mut s.net, o);
+                    if track_ep {
+                        self.net.forward_pos_pbld_members(&s.x, w, &s.fpos, &s.ffrac, pbld_v_opt, b, &mut s.net, o, &mut push_member);
+                    } else {
+                        self.net.forward_pos_pbld(&s.x, w, &s.fpos, &s.ffrac, pbld_v_opt, b, &mut s.net, o);
+                    }
+                } else if track_ep {
+                    self.net.forward_members(&s.x, w, b, &mut s.net, o, &mut push_member);
                 } else {
                     self.net.forward(&s.x, w, b, &mut s.net, o);
                 }
@@ -1143,8 +1515,17 @@ impl Model {
                         let acc = &mut s.acc[..b * no];
                         if self.prep.has_vectors() {
                             extra.forward_vectors_pos_pbld(&s.x, w, &s.vectors, vec_pos_frac, pbld_v_opt, false, b, &mut s.net, acc)?;
+                            if track_ep {
+                                push_member(acc);
+                            }
                         } else if self.shared_pos {
-                            extra.forward_pos_pbld(&s.x, w, &s.fpos, &s.ffrac, pbld_v_opt, b, &mut s.net, acc);
+                            if track_ep {
+                                extra.forward_pos_pbld_members(&s.x, w, &s.fpos, &s.ffrac, pbld_v_opt, b, &mut s.net, acc, &mut push_member);
+                            } else {
+                                extra.forward_pos_pbld(&s.x, w, &s.fpos, &s.ffrac, pbld_v_opt, b, &mut s.net, acc);
+                            }
+                        } else if track_ep {
+                            extra.forward_members(&s.x, w, b, &mut s.net, acc, &mut push_member);
                         } else {
                             extra.forward(&s.x, w, b, &mut s.net, acc);
                         }
@@ -1156,6 +1537,13 @@ impl Model {
                     for a in o.iter_mut() {
                         *a /= k;
                     }
+                }
+            }
+            if let Some(ep) = epistemic_out.as_deref_mut() {
+                let dst = &mut ep[done * ew..(done + b) * ew];
+                let inv_m = if w_count > 0 { 1.0 / (w_count as f64) } else { 0.0 };
+                for i in 0..b * ew {
+                    dst[i] = (w_m2[i] * inv_m).max(0.0).sqrt();
                 }
             }
             if let (Some(dcn), Some(ds)) = (&self.plr_dcn, s.plr_dcn.as_mut()) {
@@ -1175,31 +1563,66 @@ impl Model {
     /// Checked raw-row prediction: an invalid embedding cell (wrong length, not a number, malformed) returns an error,
     /// including in parallel mode.
     pub fn try_logits(&self, rows: &dyn RowSource, threads: Threads) -> Result<Vec<f32>> {
+        let (logits, _) = self.try_logits_and_epistemic(rows, None, false, threads)?;
+        Ok(logits)
+    }
+
+    /// Checked raw-row prediction returning `(logits, epistemic_std)` (empty `epistemic_std` when `!want_epistemic` or `M < 2`).
+    pub fn try_logits_and_epistemic(
+        &self,
+        rows: &dyn RowSource,
+        point: Option<Point>,
+        want_epistemic: bool,
+        threads: Threads,
+    ) -> Result<(Vec<f32>, Vec<f64>)> {
         let n = rows.n_rows();
         let no = self.net.n_out;
         let plan = self.plan(rows.header());
         let size = n.checked_mul(no).filter(|n| *n <= format::MAX_OUTPUT_ELEMENTS).ok_or_else(|| err("prediction output bound exceeded"))?;
         let mut out = vec![0f32; size];
+        let track_ep = want_epistemic && self.ensemble_member_count() >= 2;
+        let ew = self.epistemic_width();
+        let mut ep = if track_ep {
+            let esize = n.checked_mul(ew).filter(|n| *n <= format::MAX_OUTPUT_ELEMENTS).ok_or_else(|| err("epistemic output bound exceeded"))?;
+            vec![0f64; esize]
+        } else {
+            Vec::new()
+        };
         match threads {
             #[cfg(not(feature = "parallel"))]
             Threads::All => {
-                self.with_tls_scratch(|s| self.try_logits_block(&plan, rows, 0, n, s, &mut out))?;
+                let ep_opt = track_ep.then_some(ep.as_mut_slice());
+                self.with_tls_scratch(|s| self.try_logits_and_epistemic_block(&plan, rows, 0, n, point, s, &mut out, ep_opt))?;
             }
             Threads::One => {
-                self.with_tls_scratch(|s| self.try_logits_block(&plan, rows, 0, n, s, &mut out))?;
+                let ep_opt = track_ep.then_some(ep.as_mut_slice());
+                self.with_tls_scratch(|s| self.try_logits_and_epistemic_block(&plan, rows, 0, n, point, s, &mut out, ep_opt))?;
             }
             #[cfg(feature = "parallel")]
             Threads::All => {
                 let tr = task_rows(n);
-                // `with_max_len(1)` prevents Rayon from coalescing multiple row chunks onto one worker on
-                // high-core-count CPUs (e.g. 16-32 threads on 1,000-row batches), keeping 1t/8t/32t bit-identical.
-                out.par_chunks_mut(tr * no.max(1)).with_max_len(1).enumerate().try_for_each(|(ci, chunk)| {
-                    let m = chunk.len() / no.max(1);
-                    self.with_tls_scratch(|s| self.try_logits_block(&plan, rows, ci * tr, m, s, chunk))
-                })?;
+                if track_ep {
+                    out.par_chunks_mut(tr * no.max(1))
+                        .zip(ep.par_chunks_mut(tr * ew.max(1)))
+                        .with_max_len(1)
+                        .enumerate()
+                        .try_for_each(|(ci, (chunk, ep_chunk))| {
+                            let m = chunk.len() / no.max(1);
+                            self.with_tls_scratch(|s| {
+                                self.try_logits_and_epistemic_block(&plan, rows, ci * tr, m, point, s, chunk, Some(ep_chunk))
+                            })
+                        })?;
+                } else {
+                    // `with_max_len(1)` prevents Rayon from coalescing multiple row chunks onto one worker on
+                    // high-core-count CPUs (e.g. 16-32 threads on 1,000-row batches), keeping 1t/8t/32t bit-identical.
+                    out.par_chunks_mut(tr * no.max(1)).with_max_len(1).enumerate().try_for_each(|(ci, chunk)| {
+                        let m = chunk.len() / no.max(1);
+                        self.with_tls_scratch(|s| self.try_logits_block(&plan, rows, ci * tr, m, s, chunk))
+                    })?;
+                }
             }
         }
-        Ok(out)
+        Ok((out, ep))
     }
 
     /// Ranking: each row's group key, the canonical text of its value in the group column (None when missing or
@@ -1339,6 +1762,22 @@ impl Model {
         pattern: Option<Vec<f64>>,
         base: Option<Vec<f64>>,
     ) -> Result<Output> {
+        self.answer_full_with_epistemic(logits, point, groups, rate, leaf, pattern, base, None)
+    }
+
+    /// `answer_full` plus optional precomputed ensemble `epistemic_std` (`n * epistemic_width()` when `M >= 2`).
+    #[allow(clippy::too_many_arguments)]
+    pub fn answer_full_with_epistemic(
+        &self,
+        logits: Vec<f32>,
+        point: Option<Point>,
+        groups: Option<Vec<Option<String>>>,
+        rate: Option<Vec<f64>>,
+        leaf: Option<Vec<f64>>,
+        pattern: Option<Vec<f64>>,
+        base: Option<Vec<f64>>,
+        epistemic_std: Option<Vec<f64>>,
+    ) -> Result<Output> {
         if logits.len() % self.net.n_out != 0 { return Err(err("logit row shape mismatch")); }
         if logits.iter().any(|v| !v.is_finite()) { return Err(err("nonfinite network output")); }
         let n_rows = if self.net.n_out == 0 { 0 } else { logits.len() / self.net.n_out };
@@ -1399,7 +1838,13 @@ impl Model {
         }
         let no = self.net.n_out;
         let n = n_rows;
-        let mut o = Output { n, n_out: no, quantiles_available: numbers && self.quantiles_trained, ..Default::default() };
+        let mut o = Output {
+            n,
+            n_out: no,
+            ensemble_member_count: self.ensemble_member_count(),
+            quantiles_available: numbers && self.quantiles_trained,
+            ..Default::default()
+        };
         if self.task.is_class() {
             o.probabilities = vec![0f32; n * no];
             o.label = vec![0; n];
@@ -1543,6 +1988,18 @@ impl Model {
                 None => vec![None; n],
             };
             o.rank = rank_within(&o.score, &o.group);
+        } else if self.task == Task::MultiRegression {
+            let spec = self
+                .multi_regression
+                .as_ref()
+                .ok_or_else(|| err("multi_regression model lacks per-head spec"))?;
+            o.prediction = Vec::with_capacity(n * no);
+            for r in 0..n {
+                let z = &logits[r * no..(r + 1) * no];
+                for h in 0..no {
+                    o.prediction.push(spec.decode(h, z[h]));
+                }
+            }
         } else {
             let (sc, mu) = (self.target_scale, self.target_mean);
             let point = point.unwrap_or(self.point);
@@ -1631,6 +2088,38 @@ impl Model {
         if o.mean.iter().chain(&o.median).chain(&o.q9).chain(&o.prediction).chain(&o.range80).chain(&o.score)
             .any(|v| !v.is_finite())
             || o.probabilities.iter().any(|v| !v.is_finite()) { return Err(err("nonfinite transformed answer")); }
+        let n_members = self.ensemble_member_count();
+        o.ensemble_member_count = n_members;
+        if n_members >= 2 {
+            if let Some(mut ep) = epistemic_std {
+                let ew = self.epistemic_width();
+                if ep.len() != n * ew || ep.iter().any(|v| !v.is_finite() || *v < 0.0) {
+                    return Err(err("invalid/nonfinite epistemic_std"));
+                }
+                // Scale neural epistemic spread by non-residual tree blend weight(s) so it matches
+                // exact std of blended member predictions when rate_trees / leaf_trees blend linearly.
+                let mut blend_scale = 1.0f64;
+                if matches!(self.task, Task::Regression | Task::Count | Task::Binary) {
+                    if let Some((tb, _)) = rt {
+                        if !tb.residual {
+                            blend_scale *= tb.weight.abs();
+                        }
+                    }
+                    if let Some((tb, _)) = lt2 {
+                        if !tb.residual {
+                            blend_scale *= tb.weight.abs();
+                        }
+                    }
+                }
+                if (blend_scale - 1.0).abs() > 0.0 {
+                    for v in &mut ep {
+                        *v *= blend_scale;
+                    }
+                }
+                o.epistemic_available = true;
+                o.epistemic_std = ep;
+            }
+        }
         o.logits = logits;
         Ok(o)
     }
@@ -1644,7 +2133,425 @@ impl Model {
         let leaf = self.leaf_outputs(rows, threads)?;
         let pattern = self.pattern_outputs(rows, threads)?;
         let base = self.base_outputs(rows, threads)?;
-        self.answer_full(self.try_logits(rows, threads)?, None, groups, rate, leaf, pattern, base)
+        let track_ep = self.ensemble_member_count() >= 2;
+        let (logits, ep) = self.try_logits_and_epistemic(rows, None, track_ep, threads)?;
+        self.answer_full_with_epistemic(logits, None, groups, rate, leaf, pattern, base, track_ep.then_some(ep))
+    }
+
+    /// True if this model includes a non-differentiable `leaf_trees` or `rate_trees` section with active tree weight.
+    pub fn includes_leaf_trees(&self) -> bool {
+        let leaf_active = self.leaf.as_ref().map_or(false, |l| l.residual || l.weight < 1.0);
+        let rate_active = self.rate.as_ref().map_or(false, |r| r.weight < 1.0);
+        leaf_active || rate_active
+    }
+
+    /// Raw numeric column indices and names in `header` (including raw numeric inputs to smooth derived features
+    /// and `linear_base` numeric columns).
+    pub fn numeric_raw_columns(&self, header: &[String]) -> Vec<(usize, String)> {
+        let plan = self.plan(header);
+        let mut cols = self.prep.numeric_raw_columns(&plan, header);
+        if let Some(lb) = &self.base {
+            for name in &lb.names {
+                if let Some(idx) = header.iter().rposition(|h| h == name) {
+                    if !cols.iter().any(|(i, _)| *i == idx) {
+                        cols.push((idx, name.clone()));
+                    }
+                }
+            }
+            cols.sort_by_key(|(i, _)| *i);
+        }
+        cols
+    }
+
+    /// Exact analytical reverse-mode input gradient (`d y_hat / d x_raw`) for a single row `r` of `rows`.
+    /// Returns `(scalar_output, target_class_or_head_idx, d_raw)` where `d_raw.len() == rows.header().len()`.
+    /// If the model includes non-differentiable tree sections (`leaf_trees` / `rate_trees`), returns the exact
+    /// gradient of the smooth neural + linear-base stack (callers inspect `includes_leaf_trees()`).
+    pub fn grad_row(
+        &self,
+        rows: &dyn RowSource,
+        r: usize,
+        target: GradTarget,
+        point: Option<Point>,
+    ) -> Result<(f64, usize, Vec<f64>)> {
+        if r >= rows.n_rows() {
+            return Err(err("grad row index out of range"));
+        }
+        let header = rows.header();
+        let nr;
+        let (rows_eff, r_eff): (&dyn RowSource, usize) = match &self.native {
+            Some(nt) => {
+                nr = native_text::NativeRows::new(nt, rows, r, 1)?;
+                (&nr, 0)
+            }
+            None => (rows, r),
+        };
+        let plan = self.prep.plan(rows_eff.header());
+        let w = self.prep.width;
+        let no = self.net.n_out;
+        let mut s = self.scratch();
+        let mut x_row = vec![0f32; w];
+        self.prep.try_row(&plan, rows_eff, r_eff, &mut s.prep, &mut x_row)?;
+        let vectors_row: Vec<Vec<f32>> = s.prep.vector_blocks().to_vec();
+
+        // Compute single-row logits via the standard forward path for bit-exact forward prediction.
+        let mut logits = vec![0f32; no];
+        let full_plan = self.plan(header);
+        self.try_logits_block(&full_plan, rows, r, 1, &mut s, &mut logits)?;
+        // Restore s.prep for row r so `prep.backward_row` sees row r's exact raw & derived intermediates.
+        self.prep.try_row(&plan, rows_eff, r_eff, &mut s.prep, &mut x_row)?;
+
+        // Single-row optional sections
+        let single_rows = SingleRowSlice { inner: rows, row: r };
+        let rate = self.rate_outputs(&single_rows, Threads::One)?;
+        let leaf = self.leaf_outputs(&single_rows, Threads::One)?;
+        let pattern = self.pattern_outputs(&single_rows, Threads::One)?;
+        let base = self.base_outputs(&single_rows, Threads::One)?;
+        let groups = if self.task == Task::Ranking { Some(vec![None]) } else { None };
+        let out = self.answer_full(logits.clone(), point, groups, rate.clone(), leaf.clone(), pattern.clone(), base)?;
+
+        let mut tree_factor = 1.0f64;
+        if let Some(rt) = &self.rate {
+            tree_factor *= rt.weight;
+        }
+        if let Some(lt) = &self.leaf {
+            if !lt.residual {
+                tree_factor *= lt.weight;
+            }
+        }
+
+        let mut d_logits = vec![0.0f64; no];
+        let (pred_val, resolved_idx, add_linear_base) = match self.task {
+            Task::Regression | Task::Count => {
+                let (sc, mu) = (self.target_scale, self.target_mean);
+                let count = self.task == Task::Count;
+                let eff_point = match target {
+                    GradTarget::Default => point.unwrap_or(self.point),
+                    GradTarget::Mean => Point::Mean,
+                    GradTarget::Median => Point::Median,
+                    GradTarget::Quantile(qi) => {
+                        if !self.quantiles_trained || qi >= 9 {
+                            return Err(err("quantile gradient unavailable or index out of range"));
+                        }
+                        Point::Median
+                    }
+                    _ => return Err(err("unsupported target_head for regression/count model")),
+                };
+                if let GradTarget::Quantile(qi) = target {
+                    let mut idx_q: [(f32, usize); 9] = std::array::from_fn(|i| (logits[1 + i], 1 + i));
+                    idx_q.sort_by(|a, b| a.0.total_cmp(&b.0));
+                    let orig_idx = idx_q[qi].1;
+                    let val = out.q9[qi];
+                    if !(count && val <= 0.0) {
+                        d_logits[orig_idx] += self.target_transform.inverse_deriv(logits[orig_idx] as f64 * sc + mu) * sc;
+                        if (tree_factor - 1.0).abs() > 0.0 {
+                            d_logits[0] += (tree_factor - 1.0) * self.target_transform.inverse_deriv(logits[0] as f64 * sc + mu) * sc;
+                        }
+                    }
+                    (val, qi, !count)
+                } else if eff_point == Point::Median {
+                    if !self.quantiles_trained {
+                        return Err(err("median unavailable: quantiles were not trained"));
+                    }
+                    let mut idx_q: [(f32, usize); 9] = std::array::from_fn(|i| (logits[1 + i], 1 + i));
+                    idx_q.sort_by(|a, b| a.0.total_cmp(&b.0));
+                    let orig_idx = idx_q[4].1;
+                    let val = out.median[0];
+                    if !(count && val <= 0.0) {
+                        d_logits[orig_idx] += self.target_transform.inverse_deriv(logits[orig_idx] as f64 * sc + mu) * sc;
+                        if (tree_factor - 1.0).abs() > 0.0 {
+                            d_logits[0] += (tree_factor - 1.0) * self.target_transform.inverse_deriv(logits[0] as f64 * sc + mu) * sc;
+                        }
+                    }
+                    (val, 4, !count)
+                } else {
+                    let val = out.mean[0];
+                    if !(count && val <= 0.0) {
+                        if count && self.quantiles_trained && self.count_mean_from_quantiles {
+                            for i in 1..10 {
+                                d_logits[i] += self.target_transform.inverse_deriv(logits[i] as f64 * sc + mu) * sc / 9.0;
+                            }
+                            if (tree_factor - 1.0).abs() > 0.0 {
+                                d_logits[0] += (tree_factor - 1.0) * self.target_transform.inverse_deriv(logits[0] as f64 * sc + mu) * sc;
+                            }
+                        } else {
+                            d_logits[0] = tree_factor * self.target_transform.inverse_deriv(logits[0] as f64 * sc + mu) * sc;
+                        }
+                    }
+                    (val, 0, !count)
+                }
+            }
+            Task::Ranking => {
+                match target {
+                    GradTarget::Default | GradTarget::Mean => {}
+                    _ => return Err(err("unsupported target_head for ranking model")),
+                }
+                d_logits[0] = self.target_scale;
+                (out.score[0], 0, false)
+            }
+            Task::Binary | Task::Multiclass | Task::Ordinal => {
+                let inv_t = self.temperature.map_or(1.0f64, |t| 1.0 / (t as f64));
+                match target {
+                    GradTarget::BinaryLogit => {
+                        if self.task != Task::Binary {
+                            return Err(err("logit target_head is only supported for binary models"));
+                        }
+                        let pos = self.decision_pos_idx.min(no - 1);
+                        let neg = 1 - pos;
+                        let val = (logits[pos] as f64 - logits[neg] as f64) * inv_t;
+                        d_logits[pos] = tree_factor * inv_t;
+                        d_logits[neg] = -tree_factor * inv_t;
+                        (val, pos, false)
+                    }
+                    GradTarget::ClassLogit(idx) => {
+                        if idx >= no {
+                            return Err(err("target_class index out of range"));
+                        }
+                        let val = (logits[idx] as f64) * inv_t;
+                        d_logits[idx] = tree_factor * inv_t;
+                        (val, idx, false)
+                    }
+                    GradTarget::ExpectedGrade | GradTarget::Default if self.task == Task::Ordinal => {
+                        let vals = self.ordinal_values.as_ref().ok_or_else(|| err("ordinal values missing"))?;
+                        let d_p = vals.clone();
+                        self.chain_class_prob_grad(&logits, &rate, &leaf, &pattern, &d_p, &mut d_logits);
+                        (out.expected_grade[0], usize::MAX, false)
+                    }
+                    GradTarget::Default | GradTarget::ClassProb(_) => {
+                        let idx = match target {
+                            GradTarget::ClassProb(c) => {
+                                if c >= no {
+                                    return Err(err("target_class index out of range"));
+                                }
+                                c
+                            }
+                            GradTarget::Default => {
+                                if self.task == Task::Binary {
+                                    self.decision_pos_idx.min(no - 1)
+                                } else {
+                                    out.label[0]
+                                }
+                            }
+                            _ => unreachable!(),
+                        };
+                        let mut d_p = vec![0.0f64; no];
+                        d_p[idx] = 1.0;
+                        self.chain_class_prob_grad(&logits, &rate, &leaf, &pattern, &d_p, &mut d_logits);
+                        (out.probabilities[idx] as f64, idx, false)
+                    }
+                    _ => return Err(err("unsupported target_head for classification model")),
+                }
+            }
+            Task::Multilabel => {
+                let (idx, is_logit) = match target {
+                    GradTarget::Default => {
+                        let mut best = 0usize;
+                        for j in 1..no {
+                            if out.probabilities[j] > out.probabilities[best] {
+                                best = j;
+                            }
+                        }
+                        (best, false)
+                    }
+                    GradTarget::ClassProb(c) if c < no => (c, false),
+                    GradTarget::ClassLogit(c) if c < no => (c, true),
+                    _ => return Err(err("invalid target_head/target_class for multilabel model")),
+                };
+                let inv_t = self.label_temperatures.as_ref().map_or(1.0f64, |t| 1.0 / (t[idx] as f64));
+                if is_logit {
+                    d_logits[idx] = inv_t;
+                    ((logits[idx] as f64) * inv_t, idx, false)
+                } else {
+                    let p = out.probabilities[idx] as f64;
+                    d_logits[idx] = p * (1.0 - p) * inv_t;
+                    (p, idx, false)
+                }
+            }
+            Task::MultiRegression => {
+                let spec = self
+                    .multi_regression
+                    .as_ref()
+                    .ok_or_else(|| err("multi_regression model lacks per-head spec"))?;
+                let idx = match target {
+                    GradTarget::Default => 0,
+                    GradTarget::Head(h) if h < no => h,
+                    _ => return Err(err("invalid target_head for multi_regression model")),
+                };
+                let y = logits[idx] as f64 * spec.target_scale[idx] + spec.target_mean[idx];
+                let val = out.prediction[idx];
+                d_logits[idx] = spec.target_transform[idx].inverse_deriv(y) * spec.target_scale[idx];
+                (val, idx, false)
+            }
+        };
+
+        // Reverse-mode backprop through neural stack (+ optional PLR-DCNv2 side-committee)
+        let mut dx_enc = vec![0.0f64; w];
+        let mut d_logits_main = d_logits.clone();
+        if let Some(dcn) = &self.plr_dcn {
+            dcn.backward_row(&x_row, self.temperature, &d_logits, &mut dx_enc);
+            for c in 0..dcn.out_dim {
+                d_logits_main[c] *= dcn.w_main;
+            }
+        }
+        if !self.stem_tails.is_empty() {
+            self.net.backward_shared_stem_row(&x_row, &vectors_row, &self.stem_tails, &d_logits_main, &mut dx_enc);
+        } else if !self.more_nets.is_empty() {
+            let inv_n = 1.0 / ((1 + self.more_nets.len()) as f64);
+            let d_net: Vec<f64> = d_logits_main.iter().map(|&v| v * inv_n).collect();
+            self.net.backward_row(&x_row, &vectors_row, &d_net, &mut dx_enc);
+            for extra in &self.more_nets {
+                extra.backward_row(&x_row, &vectors_row, &d_net, &mut dx_enc);
+            }
+        } else {
+            self.net.backward_row(&x_row, &vectors_row, &d_logits_main, &mut dx_enc);
+        }
+
+        // Backprop through Prep (+ smooth derived features) to raw header columns
+        let mut d_raw = vec![0.0f64; rows_eff.header().len()];
+        self.prep.backward_row(&plan, rows_eff, r_eff, &s.prep, &dx_enc, &mut d_raw);
+        // Truncate to caller's raw header length (NativeRows appends internal __nt_* columns after caller's header)
+        d_raw.truncate(header.len());
+
+        // Add linear_base gradient (exact weights for present finite raw numeric columns)
+        if add_linear_base {
+            if let Some(lb) = &self.base {
+                for (j, name) in lb.names.iter().enumerate() {
+                    if let Some(col_idx) = header.iter().rposition(|h| h == name) {
+                        let v = text::num(rows.cell(r, col_idx));
+                        if v.is_finite() {
+                            d_raw[col_idx] += lb.weights[j];
+                        }
+                    }
+                }
+            }
+        }
+
+        Ok((pred_val, resolved_idx, d_raw))
+    }
+
+    /// Chain upstream probability gradient `d_p[0..no]` back through optional `class_cal` (`prob_floor`, `scale`),
+    /// softmax, optional tree blend (`rate_trees`, `leaf_trees`, `rate_patterns`), and temperature into `d_logits`.
+    fn chain_class_prob_grad(
+        &self,
+        logits: &[f32],
+        rate: &Option<Vec<f64>>,
+        leaf: &Option<Vec<f64>>,
+        pattern: &Option<Vec<f64>>,
+        d_p_final: &[f64],
+        d_logits: &mut [f64],
+    ) {
+        let no = self.net.n_out;
+        let inv_t = self.temperature.map_or(1.0f64, |t| 1.0 / (t as f64));
+        // Reconstruct exact pre-softmax `work` in f64 matching `answer_full`
+        let mut work: Vec<f64> = logits.iter().map(|&z| (z as f64) * inv_t).collect();
+        let (primary_blend, secondary_blend) = match (&self.rate, &self.leaf) {
+            (Some(r), Some(l)) => (
+                Some(TreeBlend { weight: r.weight, outputs: r.outputs, residual: false }),
+                Some(TreeBlend { weight: l.weight, outputs: l.outputs, residual: l.residual }),
+            ),
+            (Some(r), None) => (Some(TreeBlend { weight: r.weight, outputs: r.outputs, residual: false }), None),
+            (None, Some(l)) => (Some(TreeBlend { weight: l.weight, outputs: l.outputs, residual: l.residual }), None),
+            (None, None) => (None, None),
+        };
+        let mut tree_factor = 1.0f64;
+        let apply_tb = |acc: &mut [f64], tb: TreeBlend, slice: &[f64], factor: &mut f64| {
+            if tb.residual {
+                if slice.len() == 1 && acc.len() == 2 {
+                    acc[1] += slice[0];
+                } else {
+                    for (a, &b) in acc.iter_mut().zip(slice) {
+                        *a += b;
+                    }
+                }
+            } else {
+                *factor *= tb.weight;
+                log_softmax_f64(acc);
+                let mut lt_v: Vec<f64> = if slice.len() == 1 && acc.len() == 2 {
+                    vec![0.0, slice[0]]
+                } else {
+                    slice.to_vec()
+                };
+                log_softmax_f64(&mut lt_v);
+                for (a, &b) in acc.iter_mut().zip(&lt_v) {
+                    *a = tb.weight * *a + (1.0 - tb.weight) * b;
+                }
+            }
+        };
+        if let (Some(tb), Some(t)) = (primary_blend, rate.as_deref()) {
+            apply_tb(&mut work, tb, &t[..tb.outputs], &mut tree_factor);
+        }
+        if let (Some(tb), Some(t)) = (secondary_blend, leaf.as_deref()) {
+            apply_tb(&mut work, tb, &t[..tb.outputs], &mut tree_factor);
+        }
+        if let (Some(ps), Some(po)) = (&self.patterns, pattern.as_deref()) {
+            let k = ps.sections.len();
+            let l_bin = ps.logit(work[1] - work[0], &po[..k]);
+            work[0] = 0.0;
+            work[1] = l_bin;
+        }
+        if let Some(cc) = &self.class_cal {
+            for i in 0..no {
+                work[i] = work[i] * cc.scale[i] + cc.bias[i];
+            }
+        }
+        log_softmax_f64(&mut work);
+        let p_pre: Vec<f64> = work.iter().map(|v| v.exp()).collect();
+
+        // Backprop through optional prob_floor renorm
+        let mut d_p = d_p_final.to_vec();
+        if let Some(cc) = &self.class_cal {
+            if cc.prob_floor > 0.0 {
+                let mut c_vec = vec![0.0f64; no];
+                let mut s = 0.0f64;
+                for i in 0..no {
+                    c_vec[i] = p_pre[i].max(cc.prob_floor);
+                    s += c_vec[i];
+                }
+                let dot_c: f64 = (0..no).map(|i| d_p_final[i] * c_vec[i]).sum();
+                for i in 0..no {
+                    let d_ci = (d_p_final[i] * s - dot_c) / (s * s);
+                    d_p[i] = if p_pre[i] > cc.prob_floor { d_ci } else { 0.0 };
+                }
+            }
+        }
+
+        // Backprop through softmax
+        let dot: f64 = (0..no).map(|i| d_p[i] * p_pre[i]).sum();
+        let mut d_w: Vec<f64> = (0..no).map(|i| p_pre[i] * (d_p[i] - dot)).collect();
+
+        // Backprop through class_cal.scale
+        if let Some(cc) = &self.class_cal {
+            for i in 0..no {
+                d_w[i] *= cc.scale[i];
+            }
+        }
+
+        // If rate_patterns collapsed binary work into [0, l_bin] where l_bin = l + pattern_delta:
+        if self.patterns.is_some() && no == 2 {
+            let dl = d_w[1];
+            d_w[0] = -dl;
+            d_w[1] = dl;
+        }
+
+        // Chain through tree_factor and temperature
+        let scale = tree_factor * inv_t;
+        for i in 0..no {
+            d_logits[i] = d_w[i] * scale;
+        }
+    }
+}
+
+/// Zero-copy 1-row `RowSource` adapter for single-row section evaluation inside `Model::grad_row`.
+struct SingleRowSlice<'a> {
+    inner: &'a dyn RowSource,
+    row: usize,
+}
+impl RowSource for SingleRowSlice<'_> {
+    fn n_rows(&self) -> usize { 1 }
+    fn header(&self) -> &[String] { self.inner.header() }
+    fn cell(&self, _row: usize, col: usize) -> Cell<'_> { self.inner.cell(self.row, col) }
+    fn vector_cell(&self, _row: usize, col: usize) -> vector_field::VectorCell<'_> {
+        self.inner.vector_cell(self.row, col)
     }
 }
 

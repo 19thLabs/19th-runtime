@@ -103,6 +103,18 @@ impl Native {
             Self::Integer(m) => (m.file_bytes, m.weight_bytes(), "int-only", m.networks()),
         }
     }
+    pub fn ensemble_member_count(&self) -> usize {
+        match self {
+            Self::Float(m) => m.ensemble_member_count(),
+            Self::Integer(_) => 1,
+        }
+    }
+    pub fn epistemic_width(&self) -> usize {
+        match self {
+            Self::Float(m) => m.epistemic_width(),
+            Self::Integer(_) => 1,
+        }
+    }
     pub fn answer(
         &self,
         z: Vec<f32>,
@@ -111,8 +123,28 @@ impl Native {
         g: Option<Vec<Option<String>>>,
         sections: Sections,
     ) -> Result<Output> {
+        self.answer_with_epistemic(z, s, p, g, sections, None)
+    }
+    pub fn answer_with_epistemic(
+        &self,
+        z: Vec<f32>,
+        s: &[i32],
+        p: Option<Point>,
+        g: Option<Vec<Option<String>>>,
+        sections: Sections,
+        epistemic_std: Option<Vec<f64>>,
+    ) -> Result<Output> {
         match self {
-            Self::Float(m) => m.answer_full(z, p, g, sections.rate, sections.leaf, sections.pattern, sections.base),
+            Self::Float(m) => m.answer_full_with_epistemic(
+                z,
+                p,
+                g,
+                sections.rate,
+                sections.leaf,
+                sections.pattern,
+                sections.base,
+                epistemic_std,
+            ),
             Self::Integer(m) => m.answer(s, p, g),
         }
     }
@@ -142,6 +174,7 @@ impl Native {
             _ => Ok(None),
         }
     }
+    #[allow(clippy::too_many_arguments)]
     pub fn evaluate(
         &self,
         p: &Plan,
@@ -152,8 +185,25 @@ impl Native {
         z: &mut [f32],
         s: &mut [i32],
     ) -> Result<()> {
+        self.evaluate_with_epistemic(p, r, start, n, None, w, z, s, None)
+    }
+    #[allow(clippy::too_many_arguments)]
+    pub fn evaluate_with_epistemic(
+        &self,
+        p: &Plan,
+        r: &dyn RowSource,
+        start: usize,
+        n: usize,
+        point: Option<Point>,
+        w: &mut Work,
+        z: &mut [f32],
+        s: &mut [i32],
+        ep: Option<&mut [f64]>,
+    ) -> Result<()> {
         match (self, w) {
-            (Self::Float(m), Work::Float(w)) => m.try_logits_block(p, r, start, n, w, z),
+            (Self::Float(m), Work::Float(w)) => {
+                m.try_logits_and_epistemic_block(p, r, start, n, point, w, z, ep)
+            }
             (Self::Integer(m), Work::Integer(w)) => {
                 m.scores_block(p, r, start, n, w, s);
                 Ok(())
