@@ -22,15 +22,21 @@ Run 19th models locally in your application. 19th compiles examples of a structu
 ### Model inputs
 
 - **Tabular data** — Use numbers, categories, and dates together in a row. A plan name, account age, and signup date can all be inputs to the same model.
-- **Text, image, and audio vectors** — Bring fixed-length numeric embeddings from your own pipeline for images, audio, text, or other unstructured data. Use the same encoder at training and prediction time.
+- **Text, image, and audio vectors** — Bring fixed-length numeric embeddings from your own pipeline for images, audio, text, or other unstructured data (passed as a vector column or transparently split across per-coordinate scalar columns with partial-missing support). Use the same encoder at training and prediction time.
 - **Raw text** — Train directly on descriptions, reviews, or messages with `text_columns: "in_file"`, which runs from raw text inside the `.tfpb` file, fully offline. With `text_columns: "hosted"`, [hosted predictions](https://www.19th.com/docs/inference) take raw text; locally, pass each column's `<column>__emb` vector (see `tfp-run model.tfpb --info`). See the [Runtimes & SDK docs](https://www.19th.com/docs/runtimes) for details.
 
 ### Prediction types
 
 - **Classification** — Predict a yes-or-no outcome (binary), one of several categories (multiclass), an ordered level (ordinal), or several labels at once (multilabel).
-- **Regression** — Estimate a numeric value, such as a delivery time. Use **count regression** for an expected count, such as the number of arrivals.
+- **Regression** — Estimate a numeric value, such as a delivery time, or up to 16 correlated numeric targets in a single multi-target regression model. Use **count regression** for an expected count, such as the number of arrivals.
 - **Ranking** — Score and order candidates within a group, such as results for one search.
 - **Forecasting** — Use regression or count regression to predict a future value from information available today, such as next week’s orders from recent sales.
+- **Epistemic uncertainty** — Multi-member ensembles automatically emit zero-cost `epistemic_std` alongside predictions (in probability space for classification and target space for regression) with no model format change.
+
+### Interpretability, gradients, and offline decision analysis
+
+- **Per-row explanations and analytical gradients** — Compute local feature attributions (`tfp_explain` / `explain`) and analytical reverse-mode input gradients (`tfp_grad` / `grad`, including compact `columns` + `format="matrix"` mode and multi-threaded Python `Model.grad`) across numeric and split-column vector inputs.
+- **Offline Python SDK workflows (`v0.17.3`)** — Run global signed drivers with feature grouping and regime conditioning (`explain_global` with `feature_groups` and `condition_on`), gradient sensitivity (`explain_sensitivity`, `evaluate_point_sensitivity`), uncertainty-safe counterfactual recourse (`recourse`), conditional regime playbooks (`regime_playbook`), epistemic confidence PDPs and active-learning acquisition scoring (`confidence_pdp`, `acquisition_radar`), multi-objective Pareto frontiers (`pareto_map`), and error-slice or cohort/model-version diffs (`explain_errors`, `explain_diff`) completely offline.
 
 ## Try a prediction
 
@@ -67,11 +73,11 @@ Put one object per row in a JSON array, using the model’s column names as keys
 
 Native targets include Linux on x86-64 and ARM64, macOS on Apple silicon, and Windows on x86-64. Linux supports shared libraries with `glibc` and static linking with `musl`.
 
-- **Python** — Prebuilt wheels for Linux, macOS, and Windows with automatic bundled-library lookup (`model.predict` and `model.explain`). [Releases](https://github.com/19thLabs/19th-runtime/releases) · [Python snippets](https://www.19th.com/docs/runtimes)
-- **Browser and Node.js (WASM)** — Zero-dependency WebAssembly package for client-side and server-side JS/TS (`model.predict` and `model.explain`). [Releases](https://github.com/19thLabs/19th-runtime/releases) · [JavaScript snippets](https://www.19th.com/docs/runtimes)
+- **Python** — Prebuilt wheels for Linux, macOS, and Windows with automatic bundled-library lookup (`predict`, `explain`, multi-threaded `grad`, `explain_global`, `explain_sensitivity`, `evaluate_point_sensitivity`, `recourse`, `regime_playbook`, `confidence_pdp`, `acquisition_radar`, `pareto_map`, `explain_errors`, and `explain_diff`). [Releases](https://github.com/19thLabs/19th-runtime/releases) · [Python snippets](https://www.19th.com/docs/runtimes)
+- **Browser and Node.js (WASM)** — Zero-dependency WebAssembly package for client-side and server-side JS/TS (`model.predict`, `model.explain`, and `model.grad`). [Releases](https://github.com/19thLabs/19th-runtime/releases) · [JavaScript snippets](https://www.19th.com/docs/runtimes)
 - **iOS and Android** — Prebuilt Swift XCFramework and Android AAR packages for on-device inference. [Releases](https://github.com/19thLabs/19th-runtime/releases) · [Platform table](https://www.19th.com/docs/runtimes)
-- **Rust** — Open the model bytes with `tfp_sdk::Session::open(&model_bytes)`. Keep the session and call `predict_json` for each batch of rows. [Rust SDK](https://github.com/19thLabs/19th-runtime/tree/main/sdk/core)
-- **C, C++, Zig, and Go** — Use `tfp_open` to open a session, `tfp_predict` to score rows, and `tfp_explain` for per-row feature attributions. The CLI source shows the complete lifecycle, including how to free the result. [C example](https://github.com/19thLabs/19th-runtime/blob/main/sdk/native/tfp_run.c) · [Public header](https://github.com/19thLabs/19th-runtime/blob/main/sdk/include/tfp.h)
+- **Rust** — Open the model bytes with `tfp_sdk::Session::open(&model_bytes)`. Keep the session and call `predict_json`, `explain_json`, or `grad_json` for each batch of rows. [Rust SDK](https://github.com/19thLabs/19th-runtime/tree/main/sdk/core)
+- **C, C++, Zig, and Go** — Use `tfp_open` to open a session, `tfp_predict` to score rows, `tfp_explain` for per-row feature attributions, and `tfp_grad` for analytical input gradients. The CLI source shows the complete lifecycle, including how to free the result. [C example](https://github.com/19thLabs/19th-runtime/blob/main/sdk/native/tfp_run.c) · [Public header](https://github.com/19thLabs/19th-runtime/blob/main/sdk/include/tfp.h)
 - **Static Linux builds** — Link the `musl` archive with your target’s libc and unwinder. [Native linking guide](https://github.com/19thLabs/19th-runtime/blob/main/sdk/native/README.md) · [Zig link example](https://github.com/19thLabs/19th-runtime/blob/main/examples/zig_smoke.zig)
 
 <details>

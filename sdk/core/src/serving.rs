@@ -752,17 +752,19 @@ impl Contract {
             }
         }
         native_readers(m)?;
-        let (raw, raw_derived_text_like) = if vectors {
+        let (raw, raw_derived_text_like, n_non_vector) = if vectors {
             raw_field_inputs(m)?
         } else if let Some(fe) = &derived_spec {
-            raw_derived_inputs(fitted, fe)?
+            let (r, tl) = raw_derived_inputs(fitted, fe)?;
+            let n = r.len();
+            (r, tl, n)
         } else {
-            (fitted.clone(), BTreeSet::new())
+            let n = fitted.len();
+            (fitted.clone(), BTreeSet::new(), n)
         };
         // SDK 0.14.0 native text (tfp-runtime-0.14): the request sends the readers' text columns, never their outputs.
         // For "both" files (in_file reader + hosted embedding `<c>__emb` on one column), `<c>` appears once in the
         // contract at the hosted place while the session header also holds `<c>` at the reader's place (`session`).
-        let n_non_vector = raw.iter().take_while(|c| c["kind"] != "vector").count();
         let merged = merged_text_inputs(m, &raw);
         let session = native_inputs(m, raw.clone(), n_non_vector, &BTreeSet::new())?;
         let raw = native_inputs(m, raw, n_non_vector, &merged)?;
@@ -1445,8 +1447,9 @@ fn raw_derived_inputs(fitted: &[J], fe: &tfp_rt::fe::FeSpec) -> Result<(Vec<J>, 
 }
 
 /// Same raw inventory as Model::columns: ordinary inputs (with derived-feature expansion when present), then raw
-/// embedding columns. Pairs stay internal.
-fn raw_field_inputs(m: &J) -> Result<(Vec<J>, BTreeSet<String>)> {
+/// embedding columns (or individual numeric columns for transparent `allow_partial_missing: true` split-column
+/// vector fields). Pairs stay internal. Returns `(raw, raw_derived_text_like, n_non_vector)`.
+fn raw_field_inputs(m: &J) -> Result<(Vec<J>, BTreeSet<String>, usize)> {
     let format = if m["serving"]["schema"] == SCHEMA_V4 { FORMAT_V5 } else { "tfp-model-v4" };
     if m["format"] != format {
         return Err(err("tfp-serving/3 requires a tfp-model-v4 file"));
@@ -1459,6 +1462,8 @@ fn raw_field_inputs(m: &J) -> Result<(Vec<J>, BTreeSet<String>)> {
             .any(|a| m["serving"]["runtime_api"] == *a);
     let embedded_ok = m["serving"]["schema"] == SCHEMA_V4
         && matches!(m["serving"]["runtime_api"].as_str(), Some(API_V16 | API_V17));
+    let split_partial_ok = m["serving"]["schema"] == SCHEMA_V4
+        && m["serving"]["runtime_api"].as_str() == Some(API_V17);
     let vectors = array(&m["vector_fields"])?;
     if vectors.is_empty() || vectors.len() > 16 {
         return Err(err("invalid vector field count"));
@@ -1497,6 +1502,7 @@ fn raw_field_inputs(m: &J) -> Result<(Vec<J>, BTreeSet<String>)> {
         }
         (fitted.to_vec(), BTreeSet::new())
     };
+    let n_non_vector = raw.len();
     let mut raw_vectors: Vec<(&str, usize, Option<&J>)> = Vec::new();
     let mut pairs = BTreeSet::new();
     let mut pair_seen = false;
@@ -1525,6 +1531,11 @@ fn raw_field_inputs(m: &J) -> Result<(Vec<J>, BTreeSet<String>)> {
                     || field.get("text_prefix").is_some()
                 {
                     return Err(err(TEXT_ENCODERS_NEEDS));
+                }
+                if split_partial_ok {
+                    allowed.push("allow_partial_missing");
+                } else if field.get("allow_partial_missing").is_some() {
+                    return Err(err("allow_partial_missing needs tfp-runtime-0.17"));
                 }
             }
             "pair" => allowed.push("sources"),
@@ -1608,8 +1619,36 @@ fn raw_field_inputs(m: &J) -> Result<(Vec<J>, BTreeSet<String>)> {
             {
                 return Err(err("text_column/max_tokens/text_prefix require embedded_encoder"));
             }
+            let allow_partial_missing = match field.get("allow_partial_missing") {
+                None => false,
+                Some(v) => v.as_bool().ok_or_else(|| err("invalid allow_partial_missing"))?,
+            };
             raw_vectors.push((name, dimension, encoder));
-            raw.push(serde_json::json!({"name":name,"kind":"vector"}));
+            if allow_partial_missing {
+                if field.get("embedded_encoder").is_some()
+                    || field.get("text_column").is_some()
+                    || tfp_rt::vector_field::hosted_text_column(name, encoder).is_some()
+                {
+                    return Err(err("allow_partial_missing is not allowed on text vector fields"));
+                }
+                let cols = field
+                    .get("columns")
+                    .and_then(J::as_array)
+                    .filter(|a| a.len() == dimension)
+                    .ok_or_else(|| err("allow_partial_missing requires non-empty split columns matching dimension"))?;
+                for c in cols {
+                    let cname = c
+                        .as_str()
+                        .filter(|s| !s.is_empty() && s.chars().count() <= 4096)
+                        .ok_or_else(|| err("invalid split column name"))?;
+                    if !names.insert(cname.to_owned()) {
+                        return Err(err("split column name collision"));
+                    }
+                    raw.push(serde_json::json!({"name": cname, "kind": "numeric"}));
+                }
+            } else {
+                raw.push(serde_json::json!({"name":name,"kind":"vector"}));
+            }
         } else {
             pair_seen = true;
             let sources = array(&field["sources"])?;
@@ -1639,7 +1678,7 @@ fn raw_field_inputs(m: &J) -> Result<(Vec<J>, BTreeSet<String>)> {
             }
         }
     }
-    Ok((raw, raw_derived_text_like))
+    Ok((raw, raw_derived_text_like, n_non_vector))
 }
 
 /// Whether a manifest's first layer is folded into the encoder: tfp-model-v3.1, or a tfp-model-v5 file with `layer1`.
@@ -2562,6 +2601,7 @@ pub fn load(bytes: &[u8], verified: bool) -> Result<Option<Contract>> {
         keys.push("decision_threshold");
         keys.push("target_transform_scale");
         keys.push("target_transform_lambda");
+        keys.push("label_dtype");
     }
     object(m, &keys)?;
     if let Some(dt) = m.get("decision_threshold").filter(|v| !v.is_null()) {
@@ -2575,6 +2615,11 @@ pub fn load(bytes: &[u8], verified: bool) -> Result<Option<Contract>> {
             return Err(err(
                 "decision_threshold must be a finite number strictly between 0 and 1",
             ));
+        }
+    }
+    if let Some(dt) = m.get("label_dtype").filter(|v| !v.is_null()) {
+        if !dt.as_str().map_or(false, |s| !s.is_empty()) {
+            return Err(err("label_dtype must be a non-empty string"));
         }
     }
     object(

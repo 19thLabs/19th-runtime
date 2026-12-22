@@ -233,6 +233,12 @@ pub struct PrepScratch {
     /// a year outside 0001-9999), counted while reading so a reader can report them without a second parse.
     invalid_dates: Vec<usize>,
     vectors: Vec<Vec<f32>>,
+    /// Per vector field: per-coordinate imputed/missing mask for the last prepared row (true => derivative is 0).
+    vector_imputed: Vec<Vec<bool>>,
+    /// Per vector field: whether the whole vector was missing for the last prepared row.
+    vector_missing: Vec<bool>,
+    /// Per vector field: unnormalized raw values for the last prepared row (used for exact pair-vector backprop).
+    vector_raw: Vec<Vec<f32>>,
 }
 
 impl PrepScratch {
@@ -243,6 +249,10 @@ impl PrepScratch {
     }
     /// Aligned normalized blocks, with the exact missing flag in each last coordinate.
     pub fn vector_blocks(&self) -> &[Vec<f32>] { &self.vectors }
+    /// Per-coordinate imputed/missing mask for each vector field on the last prepared row.
+    pub fn vector_imputed(&self) -> &[Vec<bool>] { &self.vector_imputed }
+    /// Whole-vector missing flags for each vector field on the last prepared row.
+    pub fn vector_missing(&self) -> &[bool] { &self.vector_missing }
 }
 
 impl Prep {
@@ -409,7 +419,12 @@ impl Prep {
             .collect();
         let vectors: Vec<Option<usize>> = self.vectors.iter().map(|field| if field.sources.is_none() && field.text.is_none() { raw.get(field.name.as_str()).copied() } else { None }).collect();
         let splits = self.vectors.iter().zip(&vectors).map(|(field, own)| match (&field.columns, own) {
-            (Some(cols), None) if cols.iter().all(|c| raw.contains_key(c.as_str())) => Some(cols.iter().map(|c| raw.get(c.as_str()).copied()).collect()),
+            (Some(cols), None) if field.allow_partial_missing && cols.iter().any(|c| raw.contains_key(c.as_str())) => {
+                Some(cols.iter().map(|c| raw.get(c.as_str()).copied()).collect())
+            }
+            (Some(cols), None) if cols.iter().all(|c| raw.contains_key(c.as_str())) => {
+                Some(cols.iter().map(|c| raw.get(c.as_str()).copied()).collect())
+            }
             _ => None,
         }).collect();
         let texts = self.vectors.iter().map(|field| field.hosted_text.as_ref().and_then(|t| raw.get(t.as_str()).copied())).collect();
@@ -422,6 +437,9 @@ impl Prep {
             derived: vec![0.0; self.fe.as_ref().map(|f| f.features.len()).unwrap_or(0)],
             invalid_dates: vec![0; self.cols.len()],
             vectors: self.vectors.iter().map(|f| vec![0.0; f.dimension+1]).collect(),
+            vector_imputed: self.vectors.iter().map(|f| vec![false; f.dimension]).collect(),
+            vector_missing: vec![false; self.vectors.len()],
+            vector_raw: self.vectors.iter().map(|f| vec![0.0; f.dimension]).collect(),
         }
     }
 
@@ -445,7 +463,9 @@ impl Prep {
     pub fn try_row(&self, plan: &Plan, rows: &dyn RowSource, r: usize, s: &mut PrepScratch, out: &mut [f32]) -> Result<()> {
         if r >= rows.n_rows() || out.len() != self.width || plan.cols.len() != self.cols.len()
             || plan.vectors.len() != self.vectors.len() || plan.splits.len() != self.vectors.len() || plan.texts.len() != self.vectors.len()
-            || s.vectors.len() != self.vectors.len() || s.vectors.iter().zip(&self.vectors).any(|(v, f)| v.len() != f.dimension+1) || s.raw.len() != self.nf
+            || s.vectors.len() != self.vectors.len() || s.vectors.iter().zip(&self.vectors).any(|(v, f)| v.len() != f.dimension+1)
+            || s.vector_imputed.len() != self.vectors.len() || s.vector_missing.len() != self.vectors.len() || s.vector_raw.len() != self.vectors.len()
+            || s.raw.len() != self.nf
             || s.derived.len() != self.fe.as_ref().map(|f| f.features.len()).unwrap_or(0)
             || plan.fe.len() != s.derived.len() {
             return Err(err("row preparation shape mismatch"));
@@ -484,14 +504,21 @@ impl Prep {
             }
             // Parse every raw vector before constructing any pair, including missing pairs.
             let mut raw_vectors = Vec::with_capacity(self.vectors.len());
-            for (((field, source), split), text) in self.vectors.iter().zip(&plan.vectors).zip(&plan.splits).zip(&plan.texts) {
+            for (j, (((field, source), split), text)) in self.vectors.iter().zip(&plan.vectors).zip(&plan.splits).zip(&plan.texts).enumerate() {
+                s.vector_imputed[j].fill(false);
                 let mut raw = if field.text.is_some() {
                     crate::vector_v1::ParsedVector { values: vec![], missing: true } // populated from prepared features below
                 } else if let Some((a, b)) = field.sources {
                     crate::vector_v1::pair_vector(&raw_vectors[a], &raw_vectors[b]).map_err(|e| err(format!("{}: {e}", field.name)))?
                 } else if let (None, Some(cols)) = (source, split) {
                     let cells: Vec<Cell> = cols.iter().map(|c| c.map(|i| rows.cell(r, i)).unwrap_or(Cell::Missing)).collect();
-                    crate::vector_field::parse_split(&cells, field.dimension).map_err(|e| err(format!("{}: {}", field.name, e.0)))?
+                    if field.allow_partial_missing {
+                        crate::vector_field::parse_split_partial(&cells, field.mu(), &mut s.vector_imputed[j])
+                            .map_err(|e| err(format!("{}: {}", field.name, e.0)))?
+                    } else {
+                        crate::vector_field::parse_split(&cells, field.dimension)
+                            .map_err(|e| err(format!("{}: {}", field.name, e.0)))?
+                    }
                 } else {
                     let cell = source.map(|i| rows.vector_cell(r, i)).unwrap_or(crate::vector_field::VectorCell::Absent);
                     crate::vector_field::parse(cell, field.dimension).map_err(|e| err(format!("{}: {}", field.name, e.0)))?
@@ -510,6 +537,13 @@ impl Prep {
                             }
                         }
                     }
+                }
+                s.vector_missing[j] = raw.missing;
+                if raw.missing {
+                    s.vector_imputed[j].fill(true);
+                    s.vector_raw[j].fill(0.0);
+                } else if raw.values.len() == s.vector_raw[j].len() {
+                    s.vector_raw[j].copy_from_slice(&raw.values);
                 }
                 raw_vectors.push(raw);
             }
@@ -588,6 +622,7 @@ impl Prep {
     /// Cells are parsed as in try_row; an invalid cell is an error.
     pub fn vector_drift(&self, plan: &Plan, rows: &dyn RowSource) -> Result<Json> {
         let mut out = serde_json::Map::new();
+        let mut tmp_imp = Vec::new();
         for ((field, source), split) in self.vectors.iter().zip(&plan.vectors).zip(&plan.splits) {
             let Some(fp) = &field.fingerprint else { continue };
             if field.sources.is_some() || field.text.is_some() { continue; }
@@ -595,7 +630,11 @@ impl Prep {
             for r in 0..rows.n_rows() {
                 let raw = if let (None, Some(cols)) = (source, split) {
                     let cells: Vec<Cell> = cols.iter().map(|c| c.map(|i| rows.cell(r, i)).unwrap_or(Cell::Missing)).collect();
-                    crate::vector_field::parse_split(&cells, field.dimension)
+                    if field.allow_partial_missing {
+                        crate::vector_field::parse_split_partial(&cells, field.mu(), &mut tmp_imp)
+                    } else {
+                        crate::vector_field::parse_split(&cells, field.dimension)
+                    }
                 } else {
                     let cell = source.map(|i| rows.vector_cell(r, i)).unwrap_or(crate::vector_field::VectorCell::Absent);
                     crate::vector_field::parse(cell, field.dimension)
@@ -609,13 +648,24 @@ impl Prep {
     pub fn has_vectors(&self) -> bool { !self.vectors.is_empty() }
     pub fn raw_columns(&self, mut columns: Vec<String>) -> Vec<String> {
         for field in &self.vectors {
-            if field.sources.is_none() && field.text.is_none() && !columns.contains(&field.name) { columns.push(field.name.clone()); }
+            if field.sources.is_none() && field.text.is_none() {
+                if field.is_transparent_split() {
+                    if let Some(cols) = &field.columns {
+                        for c in cols {
+                            if !columns.contains(c) { columns.push(c.clone()); }
+                        }
+                    }
+                } else if !columns.contains(&field.name) {
+                    columns.push(field.name.clone());
+                }
+            }
         }
         columns
     }
 
     /// Raw numeric column names from `header` (columns directly read as `Kind::Numeric`, plus
-    /// raw columns consumed by smooth numeric derived features), in `header` order.
+    /// raw columns consumed by smooth numeric derived features, plus named split-column numeric
+    /// vector fields), in `header` order.
     pub fn numeric_raw_columns(&self, plan: &Plan, header: &[String]) -> Vec<(usize, String)> {
         let mut is_num = vec![false; header.len()];
         let mut is_non_num = vec![false; header.len()];
@@ -641,6 +691,19 @@ impl Prep {
                 }
             }
         }
+        for (j, field) in self.vectors.iter().enumerate() {
+            if field.is_split_columns() {
+                if let (None, Some(split_cols)) = (plan.vectors[j], &plan.splits[j]) {
+                    for col_opt in split_cols {
+                        if let Some(r) = *col_opt {
+                            if r < header.len() {
+                                is_num[r] = true;
+                            }
+                        }
+                    }
+                }
+            }
+        }
         header
             .iter()
             .enumerate()
@@ -660,6 +723,22 @@ impl Prep {
         r: usize,
         s: &PrepScratch,
         dx_enc: &[f64],
+        d_raw: &mut [f64],
+    ) {
+        self.backward_row_with_vectors(plan, rows, r, s, dx_enc, &[], d_raw);
+    }
+
+    /// Reverse-mode backpropagation from both prepared scalar feature gradients `dx_enc[0..self.width]`
+    /// and normalized vector gradients `d_vecs[j][0..dimension]` back to raw header column gradients `d_raw`.
+    /// Imputed/missing split-column entries contribute exact `0.0` derivative.
+    pub fn backward_row_with_vectors(
+        &self,
+        plan: &Plan,
+        rows: &dyn RowSource,
+        r: usize,
+        s: &PrepScratch,
+        dx_enc: &[f64],
+        d_vecs: &[Vec<f64>],
         d_raw: &mut [f64],
     ) {
         let mut d_derived = vec![0.0f64; self.fe.as_ref().map(|f| f.features.len()).unwrap_or(0)];
@@ -707,6 +786,91 @@ impl Prep {
                         Src::Raw(col_idx) if col_idx < d_raw.len() => d_raw[col_idx] += g,
                         Src::Derived(d_idx) if d_idx < d_derived.len() => d_derived[d_idx] += g,
                         _ => {}
+                    }
+                }
+            }
+        }
+        if !d_vecs.is_empty() && !self.vectors.is_empty() {
+            // Convert normalized-space gradients dL/dz_j into raw-vector-space gradients dL/dv_j,
+            // chaining any derived `pair` vector field back into its two raw source vectors first.
+            let mut d_raw_vec: Vec<Vec<f64>> = self.vectors.iter().enumerate().map(|(vi, field)| {
+                let mut dv = vec![0.0f64; field.dimension];
+                if vi < d_vecs.len() && !s.vector_missing[vi] {
+                    let sd = field.sd();
+                    for k in 0..field.dimension.min(d_vecs[vi].len()) {
+                        let g = d_vecs[vi][k];
+                        if g != 0.0 {
+                            dv[k] = g / (sd[k].max(crate::vector_v1::SD_FLOOR) as f64);
+                        }
+                    }
+                }
+                dv
+            }).collect();
+
+            for (vi, field) in self.vectors.iter().enumerate() {
+                if let Some((a, b)) = field.sources {
+                    if s.vector_missing[vi] || s.vector_missing[a] || s.vector_missing[b] {
+                        continue;
+                    }
+                    let d = self.vectors[a].dimension;
+                    let va = &s.vector_raw[a];
+                    let vb = &s.vector_raw[b];
+                    let dp = &d_raw_vec[vi];
+                    let (mut dot, mut na2, mut nb2) = (0.0f64, 0.0f64, 0.0f64);
+                    for k in 0..d {
+                        let (ak, bk) = (va[k] as f64, vb[k] as f64);
+                        dot += ak * bk;
+                        na2 += ak * ak;
+                        nb2 += bk * bk;
+                    }
+                    let na = na2.sqrt();
+                    let nb = nb2.sqrt();
+                    let denom = na * nb + 1e-12;
+                    let cos_v = dot / denom;
+                    let dp_cos = dp[2 * d];
+                    let mut da = vec![0.0f64; d];
+                    let mut db = vec![0.0f64; d];
+                    for k in 0..d {
+                        let (ak, bk) = (va[k] as f64, vb[k] as f64);
+                        let g_prod = dp[k];
+                        da[k] += g_prod * bk;
+                        db[k] += g_prod * ak;
+                        let g_abs = dp[d + k];
+                        if g_abs != 0.0 {
+                            let sgn = if ak > bk { 1.0 } else if ak < bk { -1.0 } else { 0.0 };
+                            da[k] += g_abs * sgn;
+                            db[k] -= g_abs * sgn;
+                        }
+                        if dp_cos != 0.0 {
+                            let dcos_da = (bk - if na > 0.0 { cos_v * nb * (ak / na) } else { 0.0 }) / denom;
+                            let dcos_db = (ak - if nb > 0.0 { cos_v * na * (bk / nb) } else { 0.0 }) / denom;
+                            da[k] += dp_cos * dcos_da;
+                            db[k] += dp_cos * dcos_db;
+                        }
+                    }
+                    for k in 0..d {
+                        d_raw_vec[a][k] += da[k];
+                        d_raw_vec[b][k] += db[k];
+                    }
+                }
+            }
+
+            for (vi, field) in self.vectors.iter().enumerate() {
+                if !field.is_split_columns() || s.vector_missing[vi] {
+                    continue;
+                }
+                if let (None, Some(split_cols)) = (plan.vectors[vi], &plan.splits[vi]) {
+                    let imp = &s.vector_imputed[vi];
+                    let dv = &d_raw_vec[vi];
+                    for (k, col_opt) in split_cols.iter().enumerate() {
+                        if k < imp.len() && imp[k] {
+                            continue; // imputed entry has exact 0.0 derivative
+                        }
+                        if let Some(col_idx) = *col_opt {
+                            if col_idx < d_raw.len() && k < dv.len() {
+                                d_raw[col_idx] += dv[k];
+                            }
+                        }
                     }
                 }
             }

@@ -1117,8 +1117,8 @@ fn rt016_v82_en_tbpe1_and_multi_tbpe2_epistemic_grad_and_explain_interop() {
         let req_bytes = serde_json::to_vec(&rows).unwrap();
         let ans: J = serde_json::from_slice(&sess.predict_json(&req_bytes, None).unwrap()).unwrap();
 
-        // 1) Exact epistemic_std vs individual single-member binary log-odds (z1 - z0)
-        let mut member_logits: Vec<Vec<f64>> = vec![Vec::new(); 2];
+        // 1) Exact epistemic_std vs individual single-member binary probabilities sigmoid(z1 - z0)
+        let mut member_probs: Vec<Vec<f64>> = vec![Vec::new(); 2];
         for m in 0..3 {
             let mb = build_v82_ensemble(use_tbpe2, 1, Some(m));
             let rt_m = tfp_rt::Model::from_bytes(&mb, tfp_rt::Mode::Int8Resident).unwrap();
@@ -1131,13 +1131,13 @@ fn rt016_v82_en_tbpe1_and_multi_tbpe2_epistemic_grad_and_explain_interop() {
             };
             let z = rt_m.try_logits(&parsed, tfp_rt::Threads::One).unwrap();
             for r in 0..2 {
-                member_logits[r].push((z[r * 2 + 1] - z[r * 2]) as f64);
+                member_probs[r].push(tfp_rt::sigmoid((z[r * 2 + 1] - z[r * 2]) as f64));
             }
         }
         for r in 0..2 {
             let ep = ans["predictions"][r]["epistemic_std"].as_f64().unwrap();
-            let mean = member_logits[r].iter().sum::<f64>() / 3.0;
-            let expected = (member_logits[r].iter().map(|v| (v - mean).powi(2)).sum::<f64>() / 3.0).sqrt();
+            let mean = member_probs[r].iter().sum::<f64>() / 3.0;
+            let expected = (member_probs[r].iter().map(|v| (v - mean).powi(2)).sum::<f64>() / 3.0).sqrt();
             assert!(expected > 1e-4, "{label} row {r}: expected non-trivial spread");
             assert!(
                 (ep - expected).abs() < 1e-6,

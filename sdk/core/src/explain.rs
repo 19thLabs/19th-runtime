@@ -94,8 +94,22 @@ impl SplitMix64 {
 /// across the expanded `0..nf` feature vector (accounting for multi-part `datetime`
 /// columns) so numeric medians never shift when a `datetime` precedes a `numeric`.
 /// Text (`in_file` and `hosted`) and `vector` columns always default to `null` (missing).
+#[cfg(test)]
 pub(crate) fn manifest_baseline(manifest: &J, header: &[String]) -> Map<String, J> {
+    manifest_baseline_with_splits(manifest, header, &[])
+}
+
+pub(crate) fn manifest_baseline_with_splits(
+    manifest: &J,
+    header: &[String],
+    split_baselines: &[(String, f64)],
+) -> Map<String, J> {
     let mut by_col: HashMap<String, J> = HashMap::new();
+    for (name, mu) in split_baselines {
+        if mu.is_finite() {
+            by_col.insert(name.clone(), json!(*mu));
+        }
+    }
     let impute = manifest.get("impute");
     let medians = impute.and_then(|v| v.get("median")).and_then(J::as_array);
     let numeric_offsets = impute.and_then(|v| v.get("numeric")).and_then(J::as_array);
@@ -720,7 +734,11 @@ impl Session {
                 (bg, "supplied")
             }
             _ => (
-                vec![manifest_baseline(self.model.manifest(), &header)],
+                vec![manifest_baseline_with_splits(
+                    self.model.manifest(),
+                    &header,
+                    &self.model.vector_split_baselines(),
+                )],
                 "manifest_baseline",
             ),
         };

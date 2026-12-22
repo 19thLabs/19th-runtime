@@ -22,6 +22,20 @@ pub const MAX_CELLS: usize = 1024 * 1024;
 /// Answer option bit (`Session::set_answer_options`, `tfp_set_answer_options`): prediction answers omit the
 /// `serving_contract` member; `tfp_info` still returns it.
 pub const ANSWER_OMIT_SERVING_CONTRACT: u32 = 1;
+/// True if manifest vector field `f` represents transparent named tabular numeric columns
+/// (`kind == "vector"`, `allow_partial_missing: true`, non-empty `columns`, no text/embedded encoder).
+pub(crate) fn is_transparent_split_field(f: &J) -> bool {
+    f["kind"] == "vector"
+        && f.get("allow_partial_missing").and_then(J::as_bool) == Some(true)
+        && f.get("columns").and_then(J::as_array).map_or(false, |c| !c.is_empty())
+        && f.get("embedded_encoder").and_then(J::as_str).is_none()
+        && f.get("text_column").and_then(J::as_str).is_none()
+        && tfp_rt::vector_field::hosted_text_column(
+            f["name"].as_str().unwrap_or(""),
+            f.get("encoder"),
+        )
+        .is_none()
+}
 /// One raw embedding field as `Session::vector_absence` reads it.
 struct VectorInput {
     name: String,
@@ -223,7 +237,7 @@ impl Session {
             .len()
             == header.len();
         let vectors = model.manifest()["vector_fields"].as_array().map_or(Ok(Vec::new()), |fields| {
-            fields.iter().filter(|f| f["kind"] == "vector").map(|f| {
+            fields.iter().filter(|f| f["kind"] == "vector" && !is_transparent_split_field(f)).map(|f| {
                 let name = f["name"].as_str().ok_or_else(|| err("invalid raw vector name"))?;
                 let c = header.iter().position(|h| h == name).ok_or_else(|| err("raw vector missing from runtime header"))?;
                 let d = f["dimension"].as_u64().and_then(|d| usize::try_from(d).ok()).ok_or_else(|| err("invalid raw vector dimension"))?;
@@ -231,7 +245,7 @@ impl Session {
             }).collect::<Result<Vec<_>>>()
         })?;
         let vector_inputs = model.manifest()["vector_fields"].as_array().map_or(Vec::new(), |fields| {
-            fields.iter().filter(|f| f["kind"] == "vector").filter_map(|f| {
+            fields.iter().filter(|f| f["kind"] == "vector" && !is_transparent_split_field(f)).filter_map(|f| {
                 let name = f["name"].as_str()?.to_owned();
                 let dimension = f["dimension"].as_u64()? as usize;
                 let split = f["columns"].as_array().map_or(Vec::new(), |c| c.iter().filter_map(|c| c.as_str().map(str::to_owned)).collect());
@@ -359,7 +373,11 @@ impl Session {
         if let Some(fields) = m.get("vector_fields") {
             info["vector_fields"] = fields.clone();
             if let Some(arr) = fields.as_array() {
-                let raw: Vec<J> = arr.iter().filter(|f| f["kind"] == "vector").cloned().collect();
+                let raw: Vec<J> = arr
+                    .iter()
+                    .filter(|f| f["kind"] == "vector" && !is_transparent_split_field(f))
+                    .cloned()
+                    .collect();
                 let pairs: Vec<J> = arr.iter().filter(|f| f["kind"] != "vector").cloned().collect();
                 info["raw_vector_fields"] = json!(raw);
                 info["derived_vector_pairs"] = json!(pairs);
@@ -369,6 +387,66 @@ impl Session {
             if !c.labels.is_empty() {
                 info["classes"] = json!(c.labels);
             }
+        }
+        if matches!(
+            self.model.task(),
+            Task::Binary | Task::Multiclass | Task::Ordinal
+        ) {
+            let effective_classes: Vec<J> = match &self.contract {
+                Some(c) if !c.labels.is_empty() => c.labels.clone(),
+                _ => m
+                    .get("classes")
+                    .and_then(J::as_array)
+                    .cloned()
+                    .unwrap_or_default(),
+            };
+            let explicit_dtype = m
+                .get("label_dtype")
+                .and_then(J::as_str)
+                .filter(|s| !s.is_empty());
+            let all_int_json = !effective_classes.is_empty()
+                && effective_classes
+                    .iter()
+                    .all(|v| v.is_i64() || v.is_u64());
+            let label_dtype = if let Some(dt) = explicit_dtype {
+                dt.to_owned()
+            } else if all_int_json {
+                "int64".to_owned()
+            } else {
+                "string".to_owned()
+            };
+            let probability_column_order: Vec<J> = if label_dtype == "int64" {
+                let parsed: Option<Vec<J>> = effective_classes
+                    .iter()
+                    .map(|v| {
+                        if v.is_i64() || v.is_u64() {
+                            Some(v.clone())
+                        } else {
+                            v.as_str()
+                                .and_then(|s| s.trim().parse::<i64>().ok())
+                                .map(|n| json!(n))
+                        }
+                    })
+                    .collect();
+                parsed.unwrap_or_else(|| effective_classes.clone())
+            } else {
+                effective_classes
+            };
+            let positive_label = if self.model.task() == Task::Binary {
+                let pos_idx = match &self.contract {
+                    Some(c) => c.positive,
+                    None => (probability_column_order.len() >= 2).then_some(1),
+                };
+                pos_idx
+                    .and_then(|idx| probability_column_order.get(idx).cloned())
+                    .unwrap_or(J::Null)
+            } else {
+                J::Null
+            };
+            info["resolved_task"] = json!(self.model.task().as_str());
+            info["label_dtype"] = json!(label_dtype);
+            info["probability_column_order"] = json!(probability_column_order);
+            info["positive_label"] = positive_label;
         }
         info
     }

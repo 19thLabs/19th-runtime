@@ -22,7 +22,7 @@ use std::collections::BTreeMap;
 use std::path::Path;
 use tfp_rt::format::{Array, ArrayData};
 use tfp_rt::{Mode, Model, Records, Threads, Value};
-use tfp_sdk::ffi::{tfp_buffer_free, tfp_destroy, tfp_grad, tfp_open, Buffer};
+use tfp_sdk::ffi::{tfp_buffer_free, tfp_destroy, tfp_grad, tfp_info, tfp_open, Buffer};
 use tfp_sdk::Session;
 
 const API_16: &str = "tfp-runtime-0.16";
@@ -146,6 +146,8 @@ fn build_v5_model(
         "regression" => (10usize, None),
         "binary" => (2usize, Some(json!(["neg", "pos"]))),
         "multiclass" => (3usize, Some(json!(["c0", "c1", "c2"]))),
+        "ordinal" => (3usize, Some(json!(["low", "mid", "high"]))),
+        "multilabel" => (3usize, None),
         _ => panic!("unsupported task {task}"),
     };
     let pb_h = 8usize;
@@ -199,6 +201,18 @@ fn build_v5_model(
             "label": {"type": "string", "value": c.as_str().unwrap()},
         })).collect::<Vec<_>>());
         serving["positive_class_index"] = json!(1);
+    } else if task == "ordinal" {
+        serving["output_kind"] = json!("ordered_class");
+        let cls_arr = classes.as_ref().unwrap().as_array().unwrap();
+        serving["classes"] = json!(cls_arr.iter().enumerate().map(|(i, c)| json!({
+            "index": i,
+            "canonical": c.as_str().unwrap(),
+            "label": {"type": "string", "value": c.as_str().unwrap()},
+        })).collect::<Vec<_>>());
+        serving["values"] = json!([1.0, 2.0, 3.0]);
+    } else if task == "multilabel" {
+        serving["output_kind"] = json!("label_set");
+        serving["target_columns"] = json!(["l0", "l1", "l2"]);
     } else {
         serving["output_kind"] = json!("class_label");
         let cls_arr = classes.as_ref().unwrap().as_array().unwrap();
@@ -241,6 +255,11 @@ fn build_v5_model(
     }
     if let Some(cls) = classes {
         manifest["classes"] = cls;
+    }
+    if task == "ordinal" {
+        manifest["ordinal"] = json!({"values": [1.0, 2.0, 3.0]});
+    } else if task == "multilabel" {
+        manifest["labels"] = json!(["l0", "l1", "l2"]);
     }
     if use_pbld {
         manifest["pbld"] = json!({
@@ -536,11 +555,11 @@ fn epistemic_std_absent_for_m1_and_exact_for_multinet_be_and_shared_stem() {
         let bytes = write_tfpb(&m, &a);
         let mut sess = Session::open(&bytes).unwrap();
         let ans: J = serde_json::from_slice(&sess.predict_json(&rows_bytes, None).unwrap()).unwrap();
-        let member_logits: Vec<Vec<f32>> = (0..3)
+        let member_probs: Vec<Vec<f32>> = (0..3)
             .map(|i| {
                 let b1 = extract_single_member_shared_stem(&m, &a, i);
                 let m1 = Model::from_bytes(&b1, Mode::F32).unwrap();
-                m1.try_logits(&rec, Threads::One).unwrap()
+                m1.predict(&rec, Threads::One).unwrap().probabilities
             })
             .collect();
         let mut max_err = 0.0f64;
@@ -549,15 +568,301 @@ fn epistemic_std_absent_for_m1_and_exact_for_multinet_be_and_shared_stem() {
             assert_eq!(ep_arr.len(), 3);
             for c in 0..3 {
                 let expected_std = pop_std(&[
-                    member_logits[0][r * 3 + c] as f64,
-                    member_logits[1][r * 3 + c] as f64,
-                    member_logits[2][r * 3 + c] as f64,
+                    member_probs[0][r * 3 + c] as f64,
+                    member_probs[1][r * 3 + c] as f64,
+                    member_probs[2][r * 3 + c] as f64,
                 ]);
                 let got_std = ep_arr[c].as_f64().unwrap();
+                assert!((0.0..=0.5).contains(&got_std));
                 max_err = max_err.max((got_std - expected_std).abs());
             }
         }
-        assert!(max_err < 1e-5, "shared_stem multiclass epistemic_std max_err={max_err}");
+        assert!(max_err < 1e-6, "shared_stem multiclass epistemic_std max_err={max_err}");
+    }
+}
+
+#[test]
+fn epistemic_std_binary_saturation_no_inversion() {
+    // Regression test for logit-space saturation inversion:
+    // Construct a 2-member binary model where:
+    //   - Saturated row (x0 = 1.0): z0 = [-10, +10] (diff=20), z1 = [-12, +12] (diff=24)
+    //     -> raw logit std = 2.0 (huge), yet both members predict p ~ 1.0 (prob std ~ 1e-9).
+    //   - Boundary row  (x0 = 0.0): z0 = [0, +0.5] (diff=+0.5), z1 = [0, -0.5] (diff=-0.5)
+    //     -> raw logit std = 0.5 (smaller!), yet probs are 0.622459 vs 0.377541 (prob std ~ 0.122459).
+    // Probability-space epistemic_std must satisfy epistemic_std(boundary) >> epistemic_std(saturated)!
+    let (m, mut a) = build_v5_model("binary", 1, 2, false, 1, false, false, "clamp", "none", 111);
+    let (h0, h1, d_spline, k_knots) = (16usize, 16usize, 4usize, 5usize);
+    // Spline maps x0=0.0 (knot 2) -> [0,0,0,0] and x0=1.0 (knot 3) -> [1,0,0,0].
+    let mut sp = vec![0.0f32; k_knots * d_spline];
+    sp[3 * d_spline] = 1.0;
+    // hidden0: h0[0] = GELU(x_enc[0] + 10.0) -> 10.0 at x0=0.0, 11.0 at x0=1.0 (exact in f32).
+    let mut h0w = vec![0.0f32; h0 * d_spline];
+    h0w[0] = 1.0;
+    let mut h0b = vec![0.0f32; h0];
+    h0b[0] = 10.0;
+    // hidden1: h1[0] = GELU(h0[0]) -> 10.0 at x0=0.0, 11.0 at x0=1.0.
+    let mut h1w = vec![0.0f32; h1 * h0];
+    h1w[0] = 1.0;
+    let h1b = vec![0.0f32; h1];
+
+    // Linear map from u in {10.0 (boundary), 11.0 (saturated)} to exact target logits:
+    //   w = z_sat - z_bnd, b = z_bnd - 10.0 * w.
+    let member_targets: [([f32; 2], [f32; 2]); 2] = [
+        ([0.0, 0.5], [-10.0, 10.0]),  // member 0: (boundary, saturated)
+        ([0.0, -0.5], [-12.0, 12.0]), // member 1: (boundary, saturated)
+    ];
+    for (net_i, (z_bnd, z_sat)) in member_targets.iter().enumerate() {
+        let pfx = if net_i == 0 { String::new() } else { format!("net{net_i}.") };
+        let mut hw = vec![0.0f32; 2 * h1];
+        let mut hb = vec![0.0f32; 2];
+        for c in 0..2 {
+            let w = z_sat[c] - z_bnd[c];
+            hw[c * h1] = w;
+            hb[c] = z_bnd[c] - 10.0 * w;
+        }
+        a.insert(format!("{pfx}spline"), f32_arr(&[1, k_knots, d_spline], sp.clone()));
+        a.insert(format!("{pfx}hidden0.weight"), f32_arr(&[h0, d_spline], h0w.clone()));
+        a.insert(format!("{pfx}hidden0.bias"), f32_arr(&[h0], h0b.clone()));
+        a.insert(format!("{pfx}hidden1.weight"), f32_arr(&[h1, h0], h1w.clone()));
+        a.insert(format!("{pfx}hidden1.bias"), f32_arr(&[h1], h1b.clone()));
+        a.insert(format!("{pfx}head.weight"), f32_arr(&[2, h1], hw));
+        a.insert(format!("{pfx}head.bias"), f32_arr(&[2], hb));
+    }
+
+    let rec = Records {
+        header: vec!["x0".into()],
+        rows: vec![vec![Value::Num(1.0)], vec![Value::Num(0.0)]], // row 0 = saturated, row 1 = boundary
+    };
+    // Sanity-check individual member logits match exact construction
+    for (net_i, (z_bnd, z_sat)) in member_targets.iter().enumerate() {
+        let b1 = extract_single_member_multinet(&m, &a, net_i);
+        let m1 = Model::from_bytes(&b1, Mode::F32).unwrap();
+        let z = m1.try_logits(&rec, Threads::One).unwrap();
+        assert!((z[0] - z_sat[0]).abs() < 1e-4 && (z[1] - z_sat[1]).abs() < 1e-4, "m{net_i} sat logits={:?}", &z[0..2]);
+        assert!((z[2] - z_bnd[0]).abs() < 1e-4 && (z[3] - z_bnd[1]).abs() < 1e-4, "m{net_i} bnd logits={:?}", &z[2..4]);
+    }
+
+    let bytes = write_tfpb(&m, &a);
+    let mut sess = Session::open(&bytes).unwrap();
+    let rows_bytes = serde_json::to_vec(&json!([{"x0": 1.0}, {"x0": 0.0}])).unwrap();
+    let ans: J = serde_json::from_slice(&sess.predict_json(&rows_bytes, None).unwrap()).unwrap();
+    let ep_sat = ans["predictions"][0]["epistemic_std"].as_f64().unwrap();
+    let ep_bnd = ans["predictions"][1]["epistemic_std"].as_f64().unwrap();
+
+    let want_sat = pop_std(&[tfp_rt::sigmoid(20.0), tfp_rt::sigmoid(24.0)]);
+    let want_bnd = pop_std(&[tfp_rt::sigmoid(0.5), tfp_rt::sigmoid(-0.5)]);
+    assert!((ep_sat - want_sat).abs() < 1e-6, "ep_sat={ep_sat} want={want_sat}");
+    assert!((ep_bnd - want_bnd).abs() < 1e-6, "ep_bnd={ep_bnd} want={want_bnd}");
+    assert!(ep_sat < 1e-5, "saturated epistemic_std must be tiny (<1e-5), got {ep_sat}");
+    assert!((ep_bnd - 0.12245933).abs() < 1e-5, "boundary epistemic_std expected ~0.122459, got {ep_bnd}");
+    assert!(ep_bnd > ep_sat * 1e5, "boundary ({ep_bnd}) must vastly exceed saturated ({ep_sat})");
+}
+
+#[test]
+fn epistemic_std_multiclass_shift_invariance() {
+    // Adding a constant +10.0 to all logits of member 1 leaves softmax probabilities identical,
+    // so probability-space epistemic_std is invariant to per-member constant logit shifts!
+    let rows_json = json!([
+        {"x0": -1.2, "x1": 0.3, "x2": 0.9},
+        {"x0":  0.5, "x1": -0.7, "x2": 1.4},
+        {"x0":  1.8, "x1": 1.1, "x2": -0.4},
+    ]);
+    let rows_bytes = serde_json::to_vec(&rows_json).unwrap();
+    let rec = Records {
+        header: vec!["x0".into(), "x1".into(), "x2".into()],
+        rows: rows_json
+            .as_array()
+            .unwrap()
+            .iter()
+            .map(|r| vec![
+                Value::Num(r["x0"].as_f64().unwrap()),
+                Value::Num(r["x1"].as_f64().unwrap()),
+                Value::Num(r["x2"].as_f64().unwrap()),
+            ])
+            .collect(),
+    };
+
+    // Part A: exact dyadic logits ([-1.5, 0.25, 1.75] vs [8.5, 10.25, 11.75]) -> bit-exact 0.0!
+    {
+        let (m, mut a) = build_v5_model("multiclass", 3, 2, false, 1, false, false, "clamp", "none", 131);
+        let h1 = 16usize;
+        for net_i in 0..2 {
+            let pfx = if net_i == 0 { String::new() } else { format!("net{net_i}.") };
+            a.insert(format!("{pfx}head.weight"), f32_arr(&[3, h1], vec![0.0; 3 * h1]));
+            let shift = if net_i == 0 { 0.0f32 } else { 10.0f32 };
+            a.insert(format!("{pfx}head.bias"), f32_arr(&[3], vec![-1.5 + shift, 0.25 + shift, 1.75 + shift]));
+        }
+        let bytes = write_tfpb(&m, &a);
+        let mut sess = Session::open(&bytes).unwrap();
+        let ans: J = serde_json::from_slice(&sess.predict_json(&rows_bytes, None).unwrap()).unwrap();
+        for (r, p) in ans["predictions"].as_array().unwrap().iter().enumerate() {
+            let ep = p["epistemic_std"].as_array().unwrap();
+            assert_eq!(ep.len(), 3);
+            for (c, v) in ep.iter().enumerate() {
+                assert_eq!(v.as_f64().unwrap(), 0.0, "exact dyadic row {r} class {c}: expected bit-exact 0.0, got {v}");
+            }
+        }
+    }
+
+    // Part B: arbitrary f32 network logits with +10.0 added to member 1 head.bias -> ~0 (< 1e-6, vs 5.0 in raw logit space!)
+    {
+        let (m, mut a) = build_v5_model("multiclass", 3, 2, false, 1, false, false, "clamp", "none", 133);
+        for k in ["spline", "hidden0.weight", "hidden0.bias", "hidden1.weight", "hidden1.bias", "head.weight"] {
+            a.insert(format!("net1.{k}"), a[k].clone());
+        }
+        let b0 = a["head.bias"].to_f32().unwrap();
+        let b1: Vec<f32> = b0.iter().map(|&v| v + 10.0).collect();
+        a.insert("net1.head.bias".into(), f32_arr(&[3], b1));
+
+        let z0 = Model::from_bytes(&extract_single_member_multinet(&m, &a, 0), Mode::F32).unwrap().try_logits(&rec, Threads::One).unwrap();
+        let z1 = Model::from_bytes(&extract_single_member_multinet(&m, &a, 1), Mode::F32).unwrap().try_logits(&rec, Threads::One).unwrap();
+        for (&u, &v) in z0.iter().zip(&z1) {
+            assert!(((v - u) - 10.0).abs() < 1e-5, "expected +10 logit shift, got {} vs {}", u, v);
+        }
+
+        let bytes = write_tfpb(&m, &a);
+        let mut sess = Session::open(&bytes).unwrap();
+        let ans: J = serde_json::from_slice(&sess.predict_json(&rows_bytes, None).unwrap()).unwrap();
+        for (r, p) in ans["predictions"].as_array().unwrap().iter().enumerate() {
+            let ep = p["epistemic_std"].as_array().unwrap();
+            assert_eq!(ep.len(), 3);
+            for (c, v) in ep.iter().enumerate() {
+                assert!(v.as_f64().unwrap() < 1e-6, "random f32 row {r} class {c}: expected < 1e-6, got {v}");
+            }
+        }
+    }
+}
+
+#[test]
+fn epistemic_std_classification_prob_space_exact_parity() {
+    let rows_json = json!([
+        {"x0": -1.35, "x1": 0.42, "x2": 1.15},
+        {"x0":  0.25, "x1": -0.88, "x2": -0.31},
+        {"x0":  1.72, "x1": 1.44, "x2": 0.63},
+        {"x0": -0.55, "x1": 0.10, "x2": -1.65},
+    ]);
+    let rows_bytes = serde_json::to_vec(&rows_json).unwrap();
+    let rec = Records {
+        header: vec!["x0".into(), "x1".into(), "x2".into()],
+        rows: rows_json
+            .as_array()
+            .unwrap()
+            .iter()
+            .map(|r| vec![
+                Value::Num(r["x0"].as_f64().unwrap()),
+                Value::Num(r["x1"].as_f64().unwrap()),
+                Value::Num(r["x2"].as_f64().unwrap()),
+            ])
+            .collect(),
+    };
+
+    for (task, seed, temp_cfg) in [
+        ("binary", 151usize, "temp"),
+        ("multiclass", 161usize, "temp"),
+        ("ordinal", 171usize, "temp"),
+        ("multilabel", 181usize, "label_temps"),
+    ] {
+        let (mut m, a) = build_v5_model(task, 3, 4, false, 1, false, false, "clamp", "none", seed);
+        if temp_cfg == "temp" {
+            m["temperature"] = json!(1.35);
+        } else {
+            m["temperatures"] = json!([0.75, 1.25, 1.80]);
+        }
+        let bytes = write_tfpb(&m, &a);
+        let mut sess = Session::open(&bytes).unwrap();
+        let ans: J = serde_json::from_slice(&sess.predict_json(&rows_bytes, None).unwrap()).unwrap();
+        let rt_model = Model::from_bytes(&bytes, Mode::F32).unwrap();
+        let out = rt_model.predict(&rec, Threads::One).unwrap();
+        assert!(out.epistemic_available);
+
+        let member_probs: Vec<Vec<f32>> = (0..4)
+            .map(|i| {
+                let b1 = extract_single_member_multinet(&m, &a, i);
+                Model::from_bytes(&b1, Mode::F32).unwrap().predict(&rec, Threads::One).unwrap().probabilities
+            })
+            .collect();
+
+        let mut max_err = 0.0f64;
+        for r in 0..4 {
+            if task == "binary" {
+                let expected = pop_std(&[
+                    member_probs[0][r * 2 + 1] as f64,
+                    member_probs[1][r * 2 + 1] as f64,
+                    member_probs[2][r * 2 + 1] as f64,
+                    member_probs[3][r * 2 + 1] as f64,
+                ]);
+                let got = ans["predictions"][r]["epistemic_std"].as_f64().unwrap();
+                assert!(got.is_finite() && (0.0..=0.5).contains(&got), "{task} r={r} got={got}");
+                assert!((got - out.epistemic_std[r]).abs() < 1e-12);
+                assert!(expected > 1e-4, "{task} r={r} expected non-trivial spread");
+                max_err = max_err.max((got - expected).abs());
+            } else {
+                let ep_arr = ans["predictions"][r]["epistemic_std"].as_array().unwrap();
+                assert_eq!(ep_arr.len(), 3);
+                for c in 0..3 {
+                    let expected = pop_std(&[
+                        member_probs[0][r * 3 + c] as f64,
+                        member_probs[1][r * 3 + c] as f64,
+                        member_probs[2][r * 3 + c] as f64,
+                        member_probs[3][r * 3 + c] as f64,
+                    ]);
+                    let got = ep_arr[c].as_f64().unwrap();
+                    assert!(got.is_finite() && (0.0..=0.5).contains(&got), "{task} r={r} c={c} got={got}");
+                    assert!((got - out.epistemic_std[r * 3 + c]).abs() < 1e-12);
+                    max_err = max_err.max((got - expected).abs());
+                }
+            }
+        }
+        assert!(max_err <= 1e-6, "{task} probability-space epistemic_std max_err={max_err}");
+    }
+}
+
+#[test]
+fn epistemic_std_classification_tree_blend_scaling() {
+    // Verify non-residual leaf_trees blend weight scaling on binary & multiclass probability-space epistemic_std.
+    let rec = Records {
+        header: vec!["x0".into(), "x1".into()],
+        rows: vec![vec![Value::Num(-0.6), Value::Num(0.9)], vec![Value::Num(1.2), Value::Num(-0.4)]],
+    };
+    for (task, n_out, seed) in [("binary", 2usize, 191usize), ("multiclass", 3usize, 201usize)] {
+        let (base_m, base_a) = build_v5_model(task, 2, 3, false, 1, false, false, "clamp", "none", seed);
+        let base_out = Model::from_bytes(&write_tfpb(&base_m, &base_a), Mode::F32)
+            .unwrap()
+            .predict(&rec, Threads::One)
+            .unwrap();
+        let tree_outputs = if task == "binary" { 1usize } else { n_out };
+
+        for (rule, weight, expected_scale) in [("logprob", 0.4f64, 0.4f64), ("logprob", 0.0f64, 0.0f64), ("residual", 1.0f64, 1.0f64)] {
+            let mut m = base_m.clone();
+            let mut a = base_a.clone();
+            m["leaf_trees"] = json!({
+                "spec": "tfp-leaf-trees/1",
+                "task": task,
+                "outputs": tree_outputs,
+                "blend": {"rule": rule, "weight": weight},
+                "inputs": [{"kind": "number", "column": 0, "thresholds": 0, "at": 0}],
+                "trees": 1,
+                "doubles": 0,
+                "bias": vec![0.0; tree_outputs],
+            });
+            let mut leaves_blob = vec![0.0f32; 1024];
+            leaves_blob[0] = 0.25;
+            a.insert("leaf.trees".into(), i32_arr(&[1, 2], vec![0, 1]));
+            a.insert("leaf.nodes".into(), i32_arr(&[1, 1024], vec![0; 1024]));
+            a.insert("leaf.leaves".into(), f32_arr(&[1, 1024], leaves_blob));
+            a.insert("leaf.doubles".into(), i32_arr(&[1, 1024], vec![0; 1024]));
+
+            let out = Model::from_bytes(&write_tfpb(&m, &a), Mode::F32)
+                .unwrap()
+                .predict(&rec, Threads::One)
+                .unwrap();
+            assert_eq!(out.epistemic_std.len(), base_out.epistemic_std.len());
+            for (&got, &base) in out.epistemic_std.iter().zip(&base_out.epistemic_std) {
+                assert!(got.is_finite() && (0.0..=0.5).contains(&got));
+                let want = base * expected_scale;
+                assert!((got - want).abs() < 1e-12, "{task} {rule} w={weight}: got={got} want={want}");
+            }
+        }
     }
 }
 
@@ -942,4 +1247,282 @@ fn tfp_grad_derived_features_and_leaf_trees_flag() {
     let row = json!({"x0": 0.75, "x1": -1.25}).as_object().unwrap().clone();
     let er = check_grad_vs_fd(&mut sess, &row, None, None, |p| p["prediction"].as_f64().unwrap(), 1e-3, 1e-4, "derived_fe_mul_signed_log1p");
     println!("grad_fd derived_fe_mul_signed_log1p: rel={er:.2e}");
+}
+
+#[test]
+fn class_order_contract_in_info_and_c_abi() {
+    // 1. Multiclass with integer labels [0, 1, 2, 10] (numeric ascending, NOT lexicographic)
+    let (mut m_mc, mut a_mc) = build_v5_model("multiclass", 3, 1, false, 1, false, false, "clamp", "none", 501);
+    let h1 = 16usize;
+    m_mc["student"]["n_classes"] = json!(4);
+    m_mc["classes"] = json!(["0", "1", "2", "10"]);
+    m_mc["serving"]["classes"] = json!([
+        {"index": 0, "canonical": "0", "label": {"type": "integer", "value": 0}},
+        {"index": 1, "canonical": "1", "label": {"type": "integer", "value": 1}},
+        {"index": 2, "canonical": "2", "label": {"type": "integer", "value": 2}},
+        {"index": 3, "canonical": "10", "label": {"type": "integer", "value": 10}},
+    ]);
+    a_mc.insert("head.weight".into(), f32_arr(&[4, h1], det_vec(4 * h1, 502, 0.4)));
+    a_mc.insert("head.bias".into(), f32_arr(&[4], vec![0.1, -0.2, 0.3, 1.5]));
+
+    let bytes_mc = write_tfpb(&m_mc, &a_mc);
+    let mut sess_mc = Session::open(&bytes_mc).unwrap();
+    let info_mc = sess_mc.info();
+    assert_eq!(info_mc["resolved_task"], json!("multiclass"));
+    assert_eq!(info_mc["label_dtype"], json!("int64"));
+    assert_eq!(info_mc["classes"], json!([0, 1, 2, 10]));
+    assert_eq!(info_mc["probability_column_order"], json!([0, 1, 2, 10]));
+    assert_eq!(info_mc["positive_label"], J::Null);
+    let pred_mc: J = serde_json::from_slice(&sess_mc.predict_json(br#"[{"x0":0.1,"x1":0.2,"x2":0.3}]"#, None).unwrap()).unwrap();
+    assert_eq!(pred_mc["classes"], json!([0, 1, 2, 10]));
+    assert!(pred_mc["predictions"][0]["label"].is_i64());
+
+    // Verify exact parity via C ABI `tfp_info`
+    let mut handle = std::ptr::null_mut();
+    let mut err_buf = Buffer { data: std::ptr::null_mut(), len: 0 };
+    unsafe {
+        assert_eq!(tfp_open(bytes_mc.as_ptr(), bytes_mc.len(), &mut handle, &mut err_buf), 0);
+        tfp_buffer_free(err_buf);
+        let mut out_buf = Buffer { data: std::ptr::null_mut(), len: 0 };
+        assert_eq!(tfp_info(handle, &mut out_buf), 0);
+        let c_info: J = serde_json::from_slice(std::slice::from_raw_parts(out_buf.data, out_buf.len)).unwrap();
+        assert_eq!(c_info, info_mc);
+        tfp_buffer_free(out_buf);
+        tfp_destroy(handle);
+    }
+
+    // 2. Explicit manifest `label_dtype: "int64"` with string canonical classes parses to integer probability_column_order
+    let (mut m_str_int, a_str_int) = build_v5_model("multiclass", 3, 1, false, 1, false, false, "clamp", "none", 505);
+    m_str_int["classes"] = json!(["0", "2", "10"]);
+    m_str_int["label_dtype"] = json!("int64");
+    m_str_int["serving"]["classes"] = json!([
+        {"index": 0, "canonical": "0", "label": {"type": "string", "value": "0"}},
+        {"index": 1, "canonical": "2", "label": {"type": "string", "value": "2"}},
+        {"index": 2, "canonical": "10", "label": {"type": "string", "value": "10"}},
+    ]);
+    let sess_str_int = Session::open(&write_tfpb(&m_str_int, &a_str_int)).unwrap();
+    let info_str_int = sess_str_int.info();
+    assert_eq!(info_str_int["label_dtype"], json!("int64"));
+    assert_eq!(info_str_int["probability_column_order"], json!([0, 2, 10]));
+    assert_eq!(info_str_int["positive_label"], J::Null);
+
+    // 3. Binary with integer labels [0, 1] -> positive_label = 1, label_dtype = "int64"
+    let (mut m_bin_int, a_bin_int) = build_v5_model("binary", 3, 1, false, 1, false, false, "clamp", "none", 510);
+    m_bin_int["classes"] = json!(["0", "1"]);
+    m_bin_int["serving"]["classes"] = json!([
+        {"index": 0, "canonical": "0", "label": {"type": "integer", "value": 0}},
+        {"index": 1, "canonical": "1", "label": {"type": "integer", "value": 1}},
+    ]);
+    m_bin_int["serving"]["positive_class_index"] = json!(1);
+    let sess_bin_int = Session::open(&write_tfpb(&m_bin_int, &a_bin_int)).unwrap();
+    let info_bin_int = sess_bin_int.info();
+    assert_eq!(info_bin_int["resolved_task"], json!("binary"));
+    assert_eq!(info_bin_int["label_dtype"], json!("int64"));
+    assert_eq!(info_bin_int["probability_column_order"], json!([0, 1]));
+    assert_eq!(info_bin_int["positive_label"], json!(1));
+
+    // 4. Binary with string labels ["neg", "pos"] -> positive_label = "pos", label_dtype = "string"
+    let (m_bin_str, a_bin_str) = build_v5_model("binary", 3, 1, false, 1, false, false, "clamp", "none", 515);
+    let info_bin_str = Session::open(&write_tfpb(&m_bin_str, &a_bin_str)).unwrap().info();
+    assert_eq!(info_bin_str["resolved_task"], json!("binary"));
+    assert_eq!(info_bin_str["label_dtype"], json!("string"));
+    assert_eq!(info_bin_str["probability_column_order"], json!(["neg", "pos"]));
+    assert_eq!(info_bin_str["positive_label"], json!("pos"));
+
+    // 5. Ordinal with integer labels [0, 1, 2, 10]
+    let (mut m_ord, mut a_ord) = build_v5_model("ordinal", 3, 1, false, 1, false, false, "clamp", "none", 520);
+    m_ord["student"]["n_classes"] = json!(4);
+    m_ord["classes"] = json!(["0", "1", "2", "10"]);
+    m_ord["ordinal"] = json!({"values": [0.0, 1.0, 2.0, 10.0]});
+    m_ord["serving"]["values"] = json!([0.0, 1.0, 2.0, 10.0]);
+    m_ord["serving"]["classes"] = json!([
+        {"index": 0, "canonical": "0", "label": {"type": "integer", "value": 0}},
+        {"index": 1, "canonical": "1", "label": {"type": "integer", "value": 1}},
+        {"index": 2, "canonical": "2", "label": {"type": "integer", "value": 2}},
+        {"index": 3, "canonical": "10", "label": {"type": "integer", "value": 10}},
+    ]);
+    a_ord.insert("head.weight".into(), f32_arr(&[4, h1], det_vec(4 * h1, 521, 0.4)));
+    a_ord.insert("head.bias".into(), f32_arr(&[4], vec![0.1, 0.2, 0.3, 0.4]));
+    let info_ord = Session::open(&write_tfpb(&m_ord, &a_ord)).unwrap().info();
+    assert_eq!(info_ord["resolved_task"], json!("ordinal"));
+    assert_eq!(info_ord["label_dtype"], json!("int64"));
+    assert_eq!(info_ord["probability_column_order"], json!([0, 1, 2, 10]));
+    assert_eq!(info_ord["positive_label"], J::Null);
+
+    // 6. Regression omits classification-only fields
+    let (m_reg, a_reg) = build_v5_model("regression", 3, 1, false, 1, false, false, "clamp", "none", 525);
+    let info_reg = Session::open(&write_tfpb(&m_reg, &a_reg)).unwrap().info();
+    assert!(info_reg.get("probability_column_order").is_none());
+    assert!(info_reg.get("label_dtype").is_none());
+
+    // 7. Invalid manifest label_dtype is rejected cleanly
+    let mut m_bad = m_str_int.clone();
+    m_bad["label_dtype"] = json!(123);
+    assert!(Session::open(&write_tfpb(&m_bad, &a_str_int)).is_err());
+}
+
+#[test]
+fn grad_compact_columns_and_matrix_mode_parity_and_errors() {
+    // 1. Regression model: rows+default, rows+"rows", columns+"rows", rows+"matrix", columns+"matrix"
+    let (m_reg, a_reg) = build_v5_model("regression", 4, 1, false, 1, true, false, "linear", "none", 601);
+    let mut sess = Session::open(&write_tfpb(&m_reg, &a_reg)).unwrap();
+    let rows = json!([
+        {"x0": -1.2, "x1": 0.4, "x2": 1.7, "x3": -0.3},
+        {"x0": 0.5, "x1": null, "x2": -0.9, "x3": 2.1},
+        {"x0": 1.8, "x1": -0.7, "x2": 0.2, "x3": 0.0},
+    ]);
+    let cols = json!({
+        "x0": [-1.2, 0.5, 1.8],
+        "x1": [0.4, null, -0.7],
+        "x2": [1.7, -0.9, 0.2],
+        "x3": [-0.3, 2.1, 0.0],
+    });
+
+    let b_rows_default = sess
+        .grad_json(&serde_json::to_vec(&json!({"rows": rows})).unwrap())
+        .unwrap();
+    let b_rows_explicit = sess
+        .grad_json(&serde_json::to_vec(&json!({"rows": rows, "format": "rows"})).unwrap())
+        .unwrap();
+    let b_cols_rows = sess
+        .grad_json(&serde_json::to_vec(&json!({"columns": cols, "format": "rows"})).unwrap())
+        .unwrap();
+    let b_rows_mat = sess
+        .grad_json(&serde_json::to_vec(&json!({"rows": rows, "format": "matrix"})).unwrap())
+        .unwrap();
+    let b_cols_mat = sess
+        .grad_json(&serde_json::to_vec(&json!({"columns": cols, "format": "matrix"})).unwrap())
+        .unwrap();
+
+    // Byte-for-byte identical across rows+default, rows+"rows", and columns+"rows"
+    assert_eq!(b_rows_default, b_rows_explicit);
+    assert_eq!(b_rows_default, b_cols_rows);
+    // Byte-for-byte identical between rows+"matrix" and columns+"matrix"
+    assert_eq!(b_rows_mat, b_cols_mat);
+
+    let d_rows: J = serde_json::from_slice(&b_rows_default).unwrap();
+    let d_mat: J = serde_json::from_slice(&b_cols_mat).unwrap();
+    assert_eq!(d_rows["runtime_api"], d_mat["runtime_api"]);
+    assert_eq!(d_rows["task"], d_mat["task"]);
+    assert_eq!(d_rows["numeric_features"], d_mat["numeric_features"]);
+    assert_eq!(d_rows["includes_leaf_trees"], d_mat["includes_leaf_trees"]);
+    assert_eq!(d_rows["includes_rate_trees"], d_mat["includes_rate_trees"]);
+    assert_eq!(d_rows["includes_rate_patterns"], d_mat["includes_rate_patterns"]);
+    assert_eq!(d_rows["includes_linear_base"], d_mat["includes_linear_base"]);
+    assert!(d_mat.get("gradients").is_none());
+
+    let feat_names: Vec<&str> = d_mat["numeric_features"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .map(|v| v.as_str().unwrap())
+        .collect();
+    let g_list = d_rows["gradients"].as_array().unwrap();
+    let preds = d_mat["predictions"].as_array().unwrap();
+    let targets = d_mat["targets"].as_array().unwrap();
+    let mat = d_mat["matrix"].as_array().unwrap();
+    assert_eq!(preds.len(), g_list.len());
+    assert_eq!(targets.len(), g_list.len());
+    assert_eq!(mat.len(), g_list.len());
+    for r in 0..g_list.len() {
+        assert_eq!(preds[r].as_f64().unwrap().to_bits(), g_list[r]["prediction"].as_f64().unwrap().to_bits());
+        assert_eq!(targets[r], g_list[r]["target"]);
+        let row_vec = mat[r].as_array().unwrap();
+        assert_eq!(row_vec.len(), feat_names.len());
+        for (j, fname) in feat_names.iter().enumerate() {
+            assert_eq!(
+                row_vec[j].as_f64().unwrap().to_bits(),
+                g_list[r]["grad"][*fname].as_f64().unwrap().to_bits()
+            );
+        }
+    }
+
+    // 2. Binary model with target_head="logit"
+    let (m_bin, a_bin) = build_v5_model("binary", 3, 1, false, 1, false, false, "clamp", "none", 602);
+    let mut sess_bin = Session::open(&write_tfpb(&m_bin, &a_bin)).unwrap();
+    let bin_rows = json!([{"x0": 0.2, "x1": -0.5, "x2": 1.1}, {"x0": -1.3, "x1": 0.9, "x2": -0.4}]);
+    let bin_cols = json!({"x0": [0.2, -1.3], "x1": [-0.5, 0.9], "x2": [1.1, -0.4]});
+    let bin_r: J = serde_json::from_slice(
+        &sess_bin
+            .grad_json(&serde_json::to_vec(&json!({"rows": bin_rows, "target_head": "logit"})).unwrap())
+            .unwrap(),
+    )
+    .unwrap();
+    let bin_m: J = serde_json::from_slice(
+        &sess_bin
+            .grad_json(
+                &serde_json::to_vec(&json!({"columns": bin_cols, "target_head": "logit", "format": "matrix"})).unwrap(),
+            )
+            .unwrap(),
+    )
+    .unwrap();
+    assert_eq!(bin_m["targets"], json!(["logit", "logit"]));
+    for r in 0..2 {
+        assert_eq!(
+            bin_m["predictions"][r].as_f64().unwrap().to_bits(),
+            bin_r["gradients"][r]["prediction"].as_f64().unwrap().to_bits()
+        );
+        for (j, f) in ["x0", "x1", "x2"].iter().enumerate() {
+            assert_eq!(
+                bin_m["matrix"][r][j].as_f64().unwrap().to_bits(),
+                bin_r["gradients"][r]["grad"][*f].as_f64().unwrap().to_bits()
+            );
+        }
+    }
+
+    // 3. Error handling
+    let err_both = sess
+        .grad_json(&serde_json::to_vec(&json!({"rows": rows, "columns": cols})).unwrap())
+        .unwrap_err()
+        .to_string();
+    assert!(err_both.contains("rows or columns"), "unexpected: {err_both}");
+
+    let err_neither = sess
+        .grad_json(&serde_json::to_vec(&json!({"format": "matrix"})).unwrap())
+        .unwrap_err()
+        .to_string();
+    assert!(err_neither.contains("rows or columns"), "unexpected: {err_neither}");
+
+    let err_mismatch = sess
+        .grad_json(
+            &serde_json::to_vec(&json!({"columns": {"x0": [1.0, 2.0], "x1": [1.0], "x2": [1.0, 2.0], "x3": [1.0, 2.0]}}))
+                .unwrap(),
+        )
+        .unwrap_err()
+        .to_string();
+    assert!(err_mismatch.contains("equal lengths"), "unexpected: {err_mismatch}");
+
+    let err_empty_cols = sess
+        .grad_json(&serde_json::to_vec(&json!({"columns": {}})).unwrap())
+        .unwrap_err()
+        .to_string();
+    assert!(err_empty_cols.contains("at least one row"), "unexpected: {err_empty_cols}");
+
+    let err_empty_arr = sess
+        .grad_json(&serde_json::to_vec(&json!({"columns": {"x0": [], "x1": [], "x2": [], "x3": []}})).unwrap())
+        .unwrap_err()
+        .to_string();
+    assert!(err_empty_arr.contains("at least one row"), "unexpected: {err_empty_arr}");
+
+    let err_fmt = sess
+        .grad_json(&serde_json::to_vec(&json!({"columns": cols, "format": "csv"})).unwrap())
+        .unwrap_err()
+        .to_string();
+    assert!(err_fmt.contains("rows or matrix"), "unexpected: {err_fmt}");
+
+    // Serving contract still enforced on columns mode (missing required column x3)
+    let err_absent = sess
+        .grad_json(&serde_json::to_vec(&json!({"columns": {"x0": [1.0], "x1": [2.0], "x2": [3.0]}})).unwrap())
+        .unwrap_err()
+        .to_string();
+    assert!(!err_absent.is_empty());
+
+    // Non-scalar cell in columns rejected
+    let err_nested = sess
+        .grad_json(
+            &serde_json::to_vec(&json!({"columns": {"x0": [[1.0]], "x1": [2.0], "x2": [3.0], "x3": [4.0]}})).unwrap(),
+        )
+        .unwrap_err()
+        .to_string();
+    assert!(err_nested.contains("scalar"), "unexpected: {err_nested}");
 }

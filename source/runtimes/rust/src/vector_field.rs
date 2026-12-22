@@ -75,6 +75,9 @@ pub struct VectorField {
     pub name: String,
     /// Split numeric columns the field was built from (optional): read when the field's own column is absent.
     pub columns: Option<Vec<String>>,
+    /// Explicit opt-in for per-column missing value imputation on split-column numeric vector fields (default false
+    /// to preserve strict `tfp-vec-v1` `VECTOR_LENGTH` semantics on legacy split embeddings).
+    pub allow_partial_missing: bool,
     pub dimension: usize,
     pub array_prefix: String,
     pub missing_indicator: bool,
@@ -99,6 +102,23 @@ pub struct VectorField {
     sd: Vec<f32>,
 }
 impl VectorField {
+    /// Stored per-coordinate training means `mu[0..dimension]`.
+    pub fn mu(&self) -> &[f32] { &self.mu }
+    /// Stored per-coordinate training standard deviations `sd[0..dimension]`.
+    pub fn sd(&self) -> &[f32] { &self.sd }
+    /// True when this field represents named split numeric columns (no pair, native text, hosted text, or embedded encoder).
+    pub fn is_split_columns(&self) -> bool {
+        self.columns.as_ref().map_or(false, |c| !c.is_empty())
+            && self.sources.is_none()
+            && self.text.is_none()
+            && self.text_encoder.is_none()
+            && self.hosted_text.is_none()
+    }
+    /// True when this split-column numeric vector field is transparent (exposes its individual named columns and
+    /// allows per-column missing imputation via `allow_partial_missing: true`).
+    pub fn is_transparent_split(&self) -> bool {
+        self.allow_partial_missing && self.is_split_columns()
+    }
     /// (row norm, z-energy = mean(((v - mu) / max(sd, 1e-6))^2)) of an observed raw vector, in float64.
     pub fn row_stats(&self, raw: &ParsedVector) -> Option<(f64, f64)> {
         if raw.missing { return None; }
@@ -183,6 +203,44 @@ pub fn parse_split(cells: &[Cell<'_>], dimension: usize) -> Result<ParsedVector>
     }
     if missing == dimension { return vector_v1::missing_vector(dimension).map_err(|e| err(e.code())); }
     if missing > 0 { return Err(err("VECTOR_LENGTH")); }
+    vector_v1::parse_numeric_array(&xs, dimension).map_err(|e| err(e.code()))
+}
+
+/// A vector from its split numeric columns with per-column missing imputation (`allow_partial_missing: true`):
+/// - all D columns missing -> missing vector (`missing = true`, `dst[..d] = 0.0`, `dst[d] = 1.0`)
+/// - some columns missing/NaN -> impute those entries to `mu[j]` (so normalized `z[j] = 0.0`, `dst[d] = 0.0`)
+/// - tracks imputed indices in `imputed_out` (`true` for missing/imputed entries, `false` for observed finite entries)
+/// - non-numeric / infinite cell -> `VECTOR_NOT_NUMERIC`
+pub fn parse_split_partial(cells: &[Cell<'_>], mu: &[f32], imputed_out: &mut Vec<bool>) -> Result<ParsedVector> {
+    let dimension = mu.len();
+    if cells.len() != dimension { return Err(err("VECTOR_LENGTH")); }
+    imputed_out.clear();
+    imputed_out.resize(dimension, false);
+    let mut xs = Vec::with_capacity(dimension);
+    let mut missing = 0usize;
+    for (k, c) in cells.iter().enumerate() {
+        match c {
+            Cell::Missing => { missing += 1; imputed_out[k] = true; xs.push(mu[k] as f64); }
+            Cell::Num(v) => {
+                if v.is_nan() { missing += 1; imputed_out[k] = true; xs.push(mu[k] as f64); }
+                else if !v.is_finite() { return Err(err("VECTOR_NOT_NUMERIC")); }
+                else { xs.push(*v); }
+            }
+            Cell::Int(v) => xs.push(*v as f64),
+            Cell::Bool(b) => xs.push(if *b { 1.0 } else { 0.0 }),
+            Cell::Str(s) => {
+                let t = crate::text::py_strip(s);
+                if t.is_empty() { missing += 1; imputed_out[k] = true; xs.push(mu[k] as f64); }
+                else {
+                    let v = t.parse::<f64>().map_err(|_| err("VECTOR_NOT_NUMERIC"))?;
+                    if v.is_nan() { missing += 1; imputed_out[k] = true; xs.push(mu[k] as f64); }
+                    else if !v.is_finite() { return Err(err("VECTOR_NOT_NUMERIC")); }
+                    else { xs.push(v); }
+                }
+            }
+        }
+    }
+    if missing == dimension { return vector_v1::missing_vector(dimension).map_err(|e| err(e.code())); }
     vector_v1::parse_numeric_array(&xs, dimension).map_err(|e| err(e.code()))
 }
 
@@ -325,7 +383,7 @@ pub fn from_model_with_encoders(
         let kind = f["kind"].as_str().ok_or_else(|| err("invalid vector kind"))?;
         let required = ["name", "kind", "dimension", "array_prefix", "spec", "projection_width", "missing_indicator"];
         if required.iter().any(|k| !object.contains_key(*k)) || object.keys().any(|k| !required.contains(&k.as_str()) && !match kind {
-            "vector" => matches!(k.as_str(), "encoder" | "columns" | "fingerprint" | "embedded_encoder" | "text_column" | "max_tokens" | "text_prefix"),
+            "vector" => matches!(k.as_str(), "encoder" | "columns" | "allow_partial_missing" | "fingerprint" | "embedded_encoder" | "text_column" | "max_tokens" | "text_prefix"),
             "pair" => k == "sources",
             "text" => matches!(k.as_str(), "inputs" | "missing_input"),
             _ => false,
@@ -413,6 +471,10 @@ pub fn from_model_with_encoders(
                 Some(c)
             }
         };
+        let allow_partial_missing = match f.get("allow_partial_missing") {
+            None => false,
+            Some(v) => v.as_bool().ok_or_else(|| err("invalid allow_partial_missing"))?,
+        };
         let (text_encoder, text_max_tokens, text_prefix) = if kind == "vector" {
             match f.get("embedded_encoder") {
                 None => {
@@ -468,8 +530,22 @@ pub fn from_model_with_encoders(
         } else {
             None
         };
+        if allow_partial_missing {
+            let Some(cols) = columns.as_ref().filter(|c| !c.is_empty()) else {
+                return Err(err("allow_partial_missing requires non-empty split columns"));
+            };
+            if text_encoder.is_some() || hosted_text.is_some() {
+                return Err(err("allow_partial_missing is not allowed on text vector fields"));
+            }
+            for c in cols {
+                if c == &name || occupied.contains(c) || names.contains_key(c) {
+                    return Err(err("split column name collision"));
+                }
+                occupied.insert(c.clone());
+            }
+        }
         names.insert(name.clone(), j); encoders.push(encoder);
-        out.push(VectorField { fingerprint, name, columns, dimension, array_prefix: p, missing_indicator, projection_width, sources, text, hosted_text, text_encoder, text_max_tokens, text_prefix, mu, sd });
+        out.push(VectorField { fingerprint, name, columns, allow_partial_missing, dimension, array_prefix: p, missing_indicator, projection_width, sources, text, hosted_text, text_encoder, text_max_tokens, text_prefix, mu, sd });
     }
     if arrays.keys().any(|k| is_vector_array(k) && !declared.contains(k)) { return Err(err("undeclared vector array")); }
     Ok(out)

@@ -2370,9 +2370,55 @@ impl Net {
         }
     }
 
+    /// Backpropagate upstream encoder gradient `dh0[0..width0]` into normalized vector input gradients `d_vecs[j][0..w]`.
+    fn backward_vectors_f64(&self, dh0: &[f64], d_vecs: &mut [Vec<f64>]) {
+        if self.vectors.is_empty() || d_vecs.is_empty() {
+            return;
+        }
+        let mut offset = self.ordinary_width;
+        for (j, (layer, w, indicator)) in self.vectors.iter().enumerate() {
+            let w = *w;
+            let p = match layer {
+                Some(layer) => {
+                    let p = layer.out();
+                    if j < d_vecs.len() && d_vecs[j].len() >= w {
+                        let mut dv = vec![0.0f64; w];
+                        layer.backward_row_f64(&dh0[offset..offset + p], &mut dv);
+                        for k in 0..w {
+                            d_vecs[j][k] += dv[k];
+                        }
+                    }
+                    p
+                }
+                None => {
+                    if j < d_vecs.len() && d_vecs[j].len() >= w {
+                        for k in 0..w {
+                            d_vecs[j][k] += dh0[offset + k];
+                        }
+                    }
+                    w
+                }
+            };
+            offset += p + usize::from(*indicator);
+        }
+    }
+
     /// Exact analytical reverse-mode backpropagation for one row `x` through this network:
     /// accumulates `d_logits^T * d(logits)/dx` into `dx[0..prep_width]`.
     pub fn backward_row(&self, x: &[f32], vectors: &[Vec<f32>], d_logits: &[f64], dx: &mut [f64]) {
+        self.backward_row_with_vectors(x, vectors, d_logits, dx, &mut []);
+    }
+
+    /// Exact analytical reverse-mode backpropagation for one row `x` and normalized vector blocks `vectors`:
+    /// accumulates `d_logits^T * d(logits)/dx` into `dx[0..prep_width]` and `d_logits^T * d(logits)/dz_j` into `d_vecs[j]`.
+    pub fn backward_row_with_vectors(
+        &self,
+        x: &[f32],
+        vectors: &[Vec<f32>],
+        d_logits: &[f64],
+        dx: &mut [f64],
+        d_vecs: &mut [Vec<f64>],
+    ) {
         if self.folded {
             self.backward_folded_row(x, d_logits, dx);
             return;
@@ -2465,6 +2511,7 @@ impl Net {
             dh0.copy_from_slice(&grad);
         }
         self.backward_encode_row_f64(x, &dh0, dx);
+        self.backward_vectors_f64(&dh0, d_vecs);
     }
 
     /// Analytical reverse-mode backpropagation for a folded `tfp-model-v3.1` / folded `v5` network.
@@ -2593,6 +2640,7 @@ impl Net {
     }
 
     /// Exact analytical reverse-mode backpropagation for a `shared_stem` ensemble (`self` + `tails`).
+    #[allow(dead_code)]
     pub(crate) fn backward_shared_stem_row(
         &self,
         x: &[f32],
@@ -2600,6 +2648,20 @@ impl Net {
         tails: &[StemTail],
         d_logits: &[f64],
         dx: &mut [f64],
+    ) {
+        self.backward_shared_stem_row_with_vectors(x, vectors, tails, d_logits, dx, &mut []);
+    }
+
+    /// Exact analytical reverse-mode backpropagation for a `shared_stem` ensemble (`self` + `tails`),
+    /// also accumulating normalized vector gradients into `d_vecs`.
+    pub(crate) fn backward_shared_stem_row_with_vectors(
+        &self,
+        x: &[f32],
+        vectors: &[Vec<f32>],
+        tails: &[StemTail],
+        d_logits: &[f64],
+        dx: &mut [f64],
+        d_vecs: &mut [Vec<f64>],
     ) {
         let mut h0 = vec![0.0f64; self.width0];
         self.encode_row_f64(x, vectors, &mut h0);
@@ -2633,6 +2695,7 @@ impl Net {
         let mut dh0 = vec![0.0f64; self.width0];
         self.layers[0].backward_row_f64(&d_stem, &mut dh0);
         self.backward_encode_row_f64(x, &dh0, dx);
+        self.backward_vectors_f64(&dh0, d_vecs);
     }
 }
 

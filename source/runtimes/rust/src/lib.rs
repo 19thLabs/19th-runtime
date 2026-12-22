@@ -375,6 +375,8 @@ pub struct Output {
     /// Epistemic standard deviation across ensemble members (population std, ddof=0) when
     /// `ensemble_member_count >= 2`; empty when `ensemble_member_count <= 1`.
     /// Width per row: 1 for regression/count/ranking/binary; `n_out` for multiclass/ordinal/multilabel/multi_regression.
+    /// Units: probability space (`[0.0, 0.5]`) for classification (`binary`/`multiclass`/`ordinal`/`multilabel`);
+    /// decoded target units for `regression`/`count`/`ranking`/`multi_regression`.
     pub epistemic_std: Vec<f64>,
 }
 
@@ -1334,22 +1336,40 @@ impl Model {
                     Some(t) => (v / t) as f64,
                     None => v as f64,
                 };
-                dst[0] = zt(z[pos]) - zt(z[neg]);
+                dst[0] = sigmoid(zt(z[pos]) - zt(z[neg]));
             }
             Task::Multiclass | Task::Ordinal => {
+                let k = z.len();
+                let mut mx = f64::NEG_INFINITY;
                 for (i, &zv) in z.iter().enumerate() {
-                    dst[i] = match self.temperature {
+                    let v = match self.temperature {
                         Some(t) => (zv / t) as f64,
                         None => zv as f64,
                     };
+                    dst[i] = v;
+                    if v > mx {
+                        mx = v;
+                    }
+                }
+                let mut s = 0.0f64;
+                for v in &mut dst[..k] {
+                    let e = (*v - mx).exp();
+                    *v = e;
+                    s += e;
+                }
+                if s > 0.0 {
+                    for v in &mut dst[..k] {
+                        *v /= s;
+                    }
                 }
             }
             Task::Multilabel => {
                 for (i, &zv) in z.iter().enumerate() {
-                    dst[i] = match &self.label_temperatures {
+                    let x = match &self.label_temperatures {
                         Some(t) => (zv / t[i]) as f64,
                         None => zv as f64,
                     };
+                    dst[i] = sigmoid(x);
                 }
             }
             Task::MultiRegression => {
@@ -2096,10 +2116,14 @@ impl Model {
                 if ep.len() != n * ew || ep.iter().any(|v| !v.is_finite() || *v < 0.0) {
                     return Err(err("invalid/nonfinite epistemic_std"));
                 }
-                // Scale neural epistemic spread by non-residual tree blend weight(s) so it matches
-                // exact std of blended member predictions when rate_trees / leaf_trees blend linearly.
+                // Scale neural epistemic spread by non-residual tree blend weight(s) (weight in [0, 1]):
+                // exact for linear Regression/Count blends and proportional neural-share scaling for
+                // probability-space classification blends (0.0 at weight=0, unchanged at weight=1, in [0, 0.5]).
                 let mut blend_scale = 1.0f64;
-                if matches!(self.task, Task::Regression | Task::Count | Task::Binary) {
+                if matches!(
+                    self.task,
+                    Task::Regression | Task::Count | Task::Binary | Task::Multiclass | Task::Ordinal
+                ) {
                     if let Some((tb, _)) = rt {
                         if !tb.residual {
                             blend_scale *= tb.weight.abs();
@@ -2386,6 +2410,12 @@ impl Model {
 
         // Reverse-mode backprop through neural stack (+ optional PLR-DCNv2 side-committee)
         let mut dx_enc = vec![0.0f64; w];
+        let mut d_vecs: Vec<Vec<f64>> = self
+            .prep
+            .vector_fields()
+            .iter()
+            .map(|f| vec![0.0f64; f.dimension])
+            .collect();
         let mut d_logits_main = d_logits.clone();
         if let Some(dcn) = &self.plr_dcn {
             dcn.backward_row(&x_row, self.temperature, &d_logits, &mut dx_enc);
@@ -2394,21 +2424,28 @@ impl Model {
             }
         }
         if !self.stem_tails.is_empty() {
-            self.net.backward_shared_stem_row(&x_row, &vectors_row, &self.stem_tails, &d_logits_main, &mut dx_enc);
+            self.net.backward_shared_stem_row_with_vectors(
+                &x_row,
+                &vectors_row,
+                &self.stem_tails,
+                &d_logits_main,
+                &mut dx_enc,
+                &mut d_vecs,
+            );
         } else if !self.more_nets.is_empty() {
             let inv_n = 1.0 / ((1 + self.more_nets.len()) as f64);
             let d_net: Vec<f64> = d_logits_main.iter().map(|&v| v * inv_n).collect();
-            self.net.backward_row(&x_row, &vectors_row, &d_net, &mut dx_enc);
+            self.net.backward_row_with_vectors(&x_row, &vectors_row, &d_net, &mut dx_enc, &mut d_vecs);
             for extra in &self.more_nets {
-                extra.backward_row(&x_row, &vectors_row, &d_net, &mut dx_enc);
+                extra.backward_row_with_vectors(&x_row, &vectors_row, &d_net, &mut dx_enc, &mut d_vecs);
             }
         } else {
-            self.net.backward_row(&x_row, &vectors_row, &d_logits_main, &mut dx_enc);
+            self.net.backward_row_with_vectors(&x_row, &vectors_row, &d_logits_main, &mut dx_enc, &mut d_vecs);
         }
 
-        // Backprop through Prep (+ smooth derived features) to raw header columns
+        // Backprop through Prep (+ smooth derived features + split-column vector fields) to raw header columns
         let mut d_raw = vec![0.0f64; rows_eff.header().len()];
-        self.prep.backward_row(&plan, rows_eff, r_eff, &s.prep, &dx_enc, &mut d_raw);
+        self.prep.backward_row_with_vectors(&plan, rows_eff, r_eff, &s.prep, &dx_enc, &d_vecs, &mut d_raw);
         // Truncate to caller's raw header length (NativeRows appends internal __nt_* columns after caller's header)
         d_raw.truncate(header.len());
 

@@ -174,6 +174,21 @@ impl Native {
             _ => Ok(None),
         }
     }
+    /// Default training-mean baseline `(col_name, mu[j])` for transparent split-column numeric vector fields.
+    pub fn vector_split_baselines(&self) -> Vec<(String, f64)> {
+        let Self::Float(m) = self else { return Vec::new() };
+        let mut out = Vec::new();
+        for f in m.prep.vector_fields() {
+            if f.is_transparent_split() {
+                if let Some(cols) = &f.columns {
+                    for (col, &mu) in cols.iter().zip(f.mu()) {
+                        out.push((col.clone(), mu as f64));
+                    }
+                }
+            }
+        }
+        out
+    }
     #[allow(clippy::too_many_arguments)]
     pub fn evaluate(
         &self,
